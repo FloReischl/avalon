@@ -5,7 +5,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Protocol
 
-from app.mail.models import Mail, MailAttachmentContent, MailMessage, MailProviderStats
+from app.mail.models import (
+    BatchCategoryItem,
+    BatchCategoryResult,
+    Mail,
+    MailAttachmentContent,
+    MailMessage,
+    MailProviderStats,
+)
 
 
 class MailError(RuntimeError):
@@ -49,5 +56,9 @@ class MailProvider(Protocol):
         archive: bool = False,
         mark_unread: bool | None = None,
     ) -> None: ...
+    def set_categories_batch(
+        self,
+        items: list[BatchCategoryItem],
+    ) -> BatchCategoryResult: ...
     def unset_categories(self, message_id: str, categories: list[str]) -> None: ...
     def invalidate_categories_cache(self) -> None: ...

@@ -692,6 +692,181 @@ Get one mail with its preferred body, as LLM-friendly plaintext by default.
 }
 ```
 
+### `mail.set_categories_batch`
+
+**Input schema**
+
+```json
+{
+  "$defs": {
+    "BatchCategoryItem": {
+      "properties": {
+        "archive": {
+          "default": false,
+          "title": "Archive",
+          "type": "boolean"
+        },
+        "categories": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Categories",
+          "type": "array"
+        },
+        "mark_unread": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mark Unread"
+        },
+        "message_id": {
+          "title": "Message Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message_id",
+        "categories"
+      ],
+      "title": "BatchCategoryItem",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/BatchCategoryItem"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "title": "set_categories_batchArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "$defs": {
+    "BatchCategoryFailedItem": {
+      "properties": {
+        "archive": {
+          "title": "Archive",
+          "type": "boolean"
+        },
+        "categories": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Categories",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "mark_unread": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mark Unread"
+        },
+        "message_id": {
+          "title": "Message Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message_id",
+        "categories",
+        "archive",
+        "mark_unread",
+        "error"
+      ],
+      "title": "BatchCategoryFailedItem",
+      "type": "object"
+    },
+    "BatchCategorySuccessItem": {
+      "properties": {
+        "archive": {
+          "title": "Archive",
+          "type": "boolean"
+        },
+        "categories": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Categories",
+          "type": "array"
+        },
+        "mark_unread": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mark Unread"
+        },
+        "message_id": {
+          "title": "Message Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message_id",
+        "categories",
+        "archive",
+        "mark_unread"
+      ],
+      "title": "BatchCategorySuccessItem",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "failed": {
+      "items": {
+        "$ref": "#/$defs/BatchCategoryFailedItem"
+      },
+      "title": "Failed",
+      "type": "array"
+    },
+    "succeeded": {
+      "items": {
+        "$ref": "#/$defs/BatchCategorySuccessItem"
+      },
+      "title": "Succeeded",
+      "type": "array"
+    }
+  },
+  "required": [
+    "succeeded",
+    "failed"
+  ],
+  "title": "BatchCategoryResult",
+  "type": "object"
+}
+```
+
 ### `mail.set_provider`
 
 **Input schema**

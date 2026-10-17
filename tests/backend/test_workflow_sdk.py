@@ -167,6 +167,7 @@ def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> No
         "mail.get_mail": {"message_id": "message-1"},
         "mail.get_attachment": {"content_base64": "Ynl0ZXM="},
         "mail.get_categories": {"result": ["Project"]},
+        "mail.set_categories_batch": {"succeeded": [], "failed": []},
     }
 
     async def fake_call_tool(name: str, arguments: dict[str, object]) -> object:
@@ -196,6 +197,9 @@ def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> No
     assert asyncio.run(
         client.set_mail_categories("message-1", ["Project"], archive=True, mark_unread=True)
     ) is None
+    assert asyncio.run(
+        client.set_mail_categories_batch([{"message_id": "message-1", "categories": ["Project"]}])
+    ) == {"succeeded": [], "failed": []}
     assert asyncio.run(client.unset_mail_categories("message-1", ["Project"])) is None
 
     assert calls == [
@@ -214,6 +218,12 @@ def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> No
                 "categories": ["Project"],
                 "archive": True,
                 "mark_unread": True,
+            },
+        ),
+        (
+            "mail.set_categories_batch",
+            {
+                "items": [{"message_id": "message-1", "categories": ["Project"]}],
             },
         ),
         ("mail.unset_categories", {"message_id": "message-1", "categories": ["Project"]}),

@@ -167,6 +167,15 @@ class AvalonWorkflowClient:
             },
         )
 
+    async def set_mail_categories_batch(
+        self,
+        items: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        return await self.call_tool(
+            "mail.set_categories_batch",
+            {"items": items},
+        )
+
     async def unset_mail_categories(
         self,
         message_id: str,

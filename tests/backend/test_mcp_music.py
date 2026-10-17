@@ -41,6 +41,7 @@ def test_mcp_server_exposes_music_and_web_tools():
         "mail.get_categories",
         "mail.create_categories",
         "mail.set_categories",
+        "mail.set_categories_batch",
         "mail.unset_categories",
     ]
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+from collections import defaultdict
 import imaplib
 import json
 import os
@@ -22,6 +23,10 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 from app.mail.models import (
+    BatchCategoryFailedItem,
+    BatchCategoryItem,
+    BatchCategoryResult,
+    BatchCategorySuccessItem,
     Mail,
     MailAttachment,
     MailAttachmentContent,
@@ -56,6 +61,7 @@ class GmailMailProvider:
         imap_factory: Callable[..., imaplib.IMAP4_SSL] = imaplib.IMAP4_SSL,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        batch_chunk_limit: int = 50,
     ) -> None:
         # Kept solely for the dormant OAuth2 helpers below.  Gmail connections
         # deliberately never consult it.
@@ -63,6 +69,7 @@ class GmailMailProvider:
         self._imap_factory = imap_factory
         self._clock = clock
         self._sleep = sleep
+        self._batch_chunk_limit = batch_chunk_limit
         self._client: imaplib.IMAP4_SSL | None = None
         self._last_command_at: float | None = None
         self._category_cache: list[tuple[str, bool]] | None = None
@@ -224,6 +231,212 @@ class GmailMailProvider:
             self._store_labels(identifier, "-X-GM-LABELS", ["INBOX"])
         if mark_unread is not None:
             self._store_flags(identifier, "-FLAGS" if mark_unread else "+FLAGS", ["\\Seen"])
+
+    def set_categories_batch(
+        self,
+        items: list[BatchCategoryItem],
+    ) -> BatchCategoryResult:
+        if not items:
+            return BatchCategoryResult(succeeded=[], failed=[])
+
+        succeeded: list[tuple[int, BatchCategorySuccessItem]] = []
+        failed: list[tuple[int, BatchCategoryFailedItem]] = []
+        valid_items: list[tuple[int, BatchCategoryItem]] = []
+
+        # 1. Pre-validation per item
+        for idx, item in enumerate(items):
+            if item.archive and "INBOX" in item.categories:
+                failed.append((idx, BatchCategoryFailedItem(
+                    message_id=item.message_id,
+                    categories=item.categories,
+                    archive=item.archive,
+                    mark_unread=item.mark_unread,
+                    error="INBOX cannot be set while archive is true.",
+                )))
+                continue
+            try:
+                self._validate_writable_categories(item.categories)
+            except ValueError as exc:
+                failed.append((idx, BatchCategoryFailedItem(
+                    message_id=item.message_id,
+                    categories=item.categories,
+                    archive=item.archive,
+                    mark_unread=item.mark_unread,
+                    error=str(exc),
+                )))
+                continue
+            valid_items.append((idx, item))
+
+        if not valid_items:
+            failed.sort(key=lambda x: x[0])
+            return BatchCategoryResult(
+                succeeded=[],
+                failed=[f for _, f in failed],
+            )
+
+        # 2. Select All Mail and resolve message identifiers
+        try:
+            self._select(self._all_mailbox())
+        except (MailConnectionError, MailAuthenticationError):
+            raise
+        except Exception as exc:
+            for idx, item in valid_items:
+                failed.append((idx, BatchCategoryFailedItem(
+                    message_id=item.message_id,
+                    categories=item.categories,
+                    archive=item.archive,
+                    mark_unread=item.mark_unread,
+                    error=str(exc),
+                )))
+            failed.sort(key=lambda x: x[0])
+            return BatchCategoryResult(
+                succeeded=[],
+                failed=[f for _, f in failed],
+            )
+
+        msg_id_cache: dict[str, bytes | None] = {}
+        items_with_ident: list[tuple[int, BatchCategoryItem, bytes]] = []
+
+        for idx, item in valid_items:
+            ident = msg_id_cache.get(item.message_id)
+            if ident is None and item.message_id not in msg_id_cache:
+                try:
+                    identifiers = self._search("X-GM-MSGID", item.message_id)
+                    if not identifiers:
+                        msg_id_cache[item.message_id] = None
+                    else:
+                        ident = identifiers[0]
+                        msg_id_cache[item.message_id] = ident
+                except (MailConnectionError, MailAuthenticationError):
+                    raise
+                except Exception as exc:
+                    msg_id_cache[item.message_id] = None
+                    failed.append((idx, BatchCategoryFailedItem(
+                        message_id=item.message_id,
+                        categories=item.categories,
+                        archive=item.archive,
+                        mark_unread=item.mark_unread,
+                        error=str(exc),
+                    )))
+                    continue
+
+            if ident is None:
+                failed.append((idx, BatchCategoryFailedItem(
+                    message_id=item.message_id,
+                    categories=item.categories,
+                    archive=item.archive,
+                    mark_unread=item.mark_unread,
+                    error="Gmail message ID was not found.",
+                )))
+                continue
+
+            items_with_ident.append((idx, item, ident))
+
+        # 3. Grouping / Bucket-Bildung by identical operations/states
+        buckets: dict[tuple, list[tuple[int, BatchCategoryItem, bytes]]] = defaultdict(list)
+        for entry in items_with_ident:
+            _, item, _ = entry
+            key = (tuple(sorted(set(item.categories))), item.mark_unread, item.archive)
+            buckets[key].append(entry)
+
+        # 4. Process each bucket in chunks of at most _batch_chunk_limit
+        for (categories_tuple, mark_unread, archive), bucket_items in buckets.items():
+            categories_to_set = list(categories_tuple)
+            chunk_size = self._batch_chunk_limit
+
+            for i in range(0, len(bucket_items), chunk_size):
+                chunk = bucket_items[i : i + chunk_size]
+                active_chunk = list(chunk)
+
+                # Step 1: Set categories (+X-GM-LABELS)
+                if categories_to_set and active_chunk:
+                    active_chunk = self._apply_batch_step(
+                        active_chunk,
+                        lambda idents, cats=categories_to_set: self._store_labels(idents, "+X-GM-LABELS", cats),
+                        failed,
+                    )
+
+                # Step 2: Handle mark_unread (-FLAGS or +FLAGS)
+                if mark_unread is not None and active_chunk:
+                    flag_op = "-FLAGS" if mark_unread else "+FLAGS"
+                    active_chunk = self._apply_batch_step(
+                        active_chunk,
+                        lambda idents, op=flag_op: self._store_flags(idents, op, ["\\Seen"]),
+                        failed,
+                    )
+
+                # Step 3: Archive (-X-GM-LABELS ("INBOX"))
+                if archive and active_chunk:
+                    active_chunk = self._apply_batch_step(
+                        active_chunk,
+                        lambda idents: self._store_labels(idents, "-X-GM-LABELS", ["INBOX"]),
+                        failed,
+                    )
+
+                # All surviving items in active_chunk succeeded
+                for idx, item, _ in active_chunk:
+                    succeeded.append((idx, BatchCategorySuccessItem(
+                        message_id=item.message_id,
+                        categories=item.categories,
+                        archive=item.archive,
+                        mark_unread=item.mark_unread,
+                    )))
+
+        succeeded.sort(key=lambda x: x[0])
+        failed.sort(key=lambda x: x[0])
+        return BatchCategoryResult(
+            succeeded=[item for _, item in succeeded],
+            failed=[item for _, item in failed],
+        )
+
+    def _apply_batch_step(
+        self,
+        active_items: list[tuple[int, BatchCategoryItem, bytes]],
+        action: Callable[[bytes], None],
+        failed: list[tuple[int, BatchCategoryFailedItem]],
+    ) -> list[tuple[int, BatchCategoryItem, bytes]]:
+        if not active_items:
+            return []
+        if len(active_items) == 1:
+            idx, item, ident = active_items[0]
+            try:
+                action(ident)
+                return active_items
+            except (MailConnectionError, MailAuthenticationError):
+                raise
+            except Exception as exc:
+                failed.append((idx, BatchCategoryFailedItem(
+                    message_id=item.message_id,
+                    categories=item.categories,
+                    archive=item.archive,
+                    mark_unread=item.mark_unread,
+                    error=str(exc),
+                )))
+                return []
+
+        joined_idents = b",".join(ident for _, _, ident in active_items)
+        try:
+            action(joined_idents)
+            return active_items
+        except (MailConnectionError, MailAuthenticationError):
+            raise
+        except Exception:
+            surviving: list[tuple[int, BatchCategoryItem, bytes]] = []
+            for idx, item, ident in active_items:
+                try:
+                    action(ident)
+                    surviving.append((idx, item, ident))
+                except (MailConnectionError, MailAuthenticationError):
+                    raise
+                except Exception as exc:
+                    failed.append((idx, BatchCategoryFailedItem(
+                        message_id=item.message_id,
+                        categories=item.categories,
+                        archive=item.archive,
+                        mark_unread=item.mark_unread,
+                        error=str(exc),
+                    )))
+            return surviving
 
     def unset_categories(self, message_id: str, categories: list[str]) -> None:
         self._validate_writable_categories(categories)

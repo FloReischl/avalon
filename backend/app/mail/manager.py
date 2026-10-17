@@ -6,7 +6,14 @@ import logging
 from datetime import datetime
 from typing import Callable
 
-from app.mail.models import Mail, MailAttachmentContent, MailMessage, MailProviderStats
+from app.mail.models import (
+    BatchCategoryItem,
+    BatchCategoryResult,
+    Mail,
+    MailAttachmentContent,
+    MailMessage,
+    MailProviderStats,
+)
 from app.mail.providers import MailProvider, NoActiveMailProviderError, UnsupportedMailProviderError
 from app.state import AvalonState
 
@@ -74,6 +81,12 @@ class MailProviderManager:
         mark_unread: bool | None = None,
     ) -> None:
         self._active().set_categories(message_id, categories, archive, mark_unread)
+
+    def set_categories_batch(
+        self,
+        items: list[BatchCategoryItem],
+    ) -> BatchCategoryResult:
+        return self._active().set_categories_batch(items)
 
     def unset_categories(self, message_id: str, categories: list[str]) -> None:
         self._active().unset_categories(message_id, categories)

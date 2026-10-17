@@ -133,7 +133,10 @@ class AuthorizedMcpServer(MCPServer):
     ) -> tuple[str, str, int] | None:
         if name.startswith("mail."):
             key = "write" if name in {
-                "mail.create_categories", "mail.set_categories", "mail.unset_categories"
+                "mail.create_categories",
+                "mail.set_categories",
+                "mail.set_categories_batch",
+                "mail.unset_categories",
             } else "read"
             permission_catalog_id = repository.get_permission_catalog_id("mail", key)
             return (
