@@ -93,12 +93,12 @@ if __name__ == "__main__":
     # args = parser.parse_args()
     wfe = WorkflowExecutionManager()
     invocation_id = str(datetime.now().isoformat())
-    wfe_id = wfe.create_execution("New 2026-10-16 11:13:36", "gmail-organizer", "Cortana", invocation_id)
+    wfe_id = wfe.create_execution("New 2026-10-19 13:06:41", "gmail-organizer", "Cortana", invocation_id)
 
     config = get_agent_config("Cortana")
     config["workflow_execution_id"] = wfe_id
     config["bearer_token"] = get_agent_token(BACKEND_URL, 4)
-    run_workflow("workflows/gmail-organizer.py", config, None)
+    run_workflow("workflows/gmail-organizer.py", config, [ "2025-08-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z" ])
 
     # run_workflow(args.script)
 

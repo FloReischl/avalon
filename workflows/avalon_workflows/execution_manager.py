@@ -1,8 +1,16 @@
 """Local persistence setup for debugging registered workflows."""
 
+import asyncio
+from datetime import datetime
+from io import StringIO
+import json
 from pathlib import Path
 
 from sqlalchemy import select
+import sys
+from typing import Any, Callable, Coroutine
+import yaml
+import httpx
 
 from app.agents_config import load_agents_config
 from app.persistence.database import create_database_engine, create_session_factory
@@ -13,10 +21,17 @@ from app.workflows_config import load_workflows_config
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS_CONFIG_PATH = PROJECT_ROOT / "data/blueprints/user.avalon/workflows.yaml"
 AGENTS_CONFIG_PATH = PROJECT_ROOT / "data/blueprints/user.avalon/agents.yaml"
+BACKEND_URL = "http://127.0.0.1:8095"
+DEFAULT_AGENT_ID = 1  # Standard Agent ID in Avalon
 
 
 class WorkflowExecutionManager:
     """Create persisted workflow executions for local debugging."""
+
+    def __init__(self) -> None:
+        self.agents_yaml = Path(Path(__file__).parent, "../../data/blueprints/user.avalon/agents.yaml")
+        self.invocation_id = str(datetime.now().isoformat())
+        pass
 
     def create_execution(
         self,
@@ -74,3 +89,68 @@ class WorkflowExecutionManager:
                 return execution.id
         finally:
             engine.dispose()
+
+
+    def get_agent_config(self, name: str) -> dict :
+        # blueprint file
+        with self.agents_yaml.open("r") as fs:
+            y = yaml.safe_load(fs)
+
+        for _, section in enumerate(y["agents"]):
+            if section["name"] != name: continue
+
+            return { 
+                "model_persona": section["persona"],
+                "model_instructions": section["instructions"]
+            }
+
+        raise KeyError(f"Agent '{name}' not found.")
+
+
+    def get_agent_token(self, agent_id: int) -> str:
+        resp = httpx.get(f"{BACKEND_URL}/api/v1/ui/token", params={"agent_id": agent_id})
+        resp.raise_for_status()
+        return resp.json()["agentBearerToken"]
+
+
+    def run_workflow(self, callback: Callable[[], Coroutine[Any, Any, None]], agent: dict, execution_id: int, payload: list | dict | None = None, **kwargs):
+        agent_name = agent["name"]
+        agent_id = int(agent["agent_id"] if "agent_id" in agent else agent["id"])
+        agent_config = self.get_agent_config(agent_name)
+        token = self.get_agent_token(agent_id)
+
+        def get_kwarg(key: str, default: object):
+            return { key: kwargs.get(key, default) }
+
+        # Das Envelope, das Avalon normalerweise via stdin an den Workflow übergibt
+        envelope = {
+            "avalon": {
+                "backend_url": BACKEND_URL,
+                "bearer_token": token,
+                "workflow_execution_id": execution_id,
+                "model_persona": agent_config["model_persona"],
+                "model_instructions": agent_config["model_instructions"],
+                **get_kwarg("model_context", None),
+                **get_kwarg("current_datetime", datetime.now().isoformat()),
+            },
+            "payload": payload or [],
+        }
+
+        envelope_json = json.dumps(envelope)
+
+        print(f"🚀 Starte Workflow-Skript")
+        print(f"📡 Backend: {BACKEND_URL}")
+        print("=" * 60)
+
+        fake_in = StringIO(envelope_json)
+        sys.stdin = fake_in
+
+        try:
+            asyncio.run(callback())
+
+            print("✅ Workflow erfolgreich beendet (Exit Code 0).")
+        except Exception as e:
+            print(f"❌ Fehler beim Ausführen des Skripts: {e}")
+
+
+

@@ -2,6 +2,467 @@
 
 Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeitsnavigation und Auswahl der vor einer Änderung zu prüfenden Dateien. Keine autoritative Dokumentation: Vor jeder Umsetzung Quellcode prüfen. Nur aus akzeptiertem Endstand inkrementell aktualisieren; bei strukturellem Drift Repository neu analysieren.
 
+## File Tree
+
+```
+.
+├── AGENTS.md
+├── AIDER_INSTRUCTIONS.md
+├── .aider.model.settings.yml
+├── alembic
+│   ├── env.py
+│   ├── script.py.mako
+│   └── versions
+│       ├── 0001_create_chat_schema.py
+│       ├── 0002_add_auto_title_attempted.py
+│       ├── 0003_add_chat_pinned.py
+│       ├── 0004_add_context_compression_state.py
+│       ├── 0005_add_authorization_schema.py
+│       ├── 0006_reconcile_agent_permission_identity.py
+│       ├── 0007_add_attachments.py
+│       ├── 0008_add_workflow_executions.py
+│       ├── 0009_generalize_conversation_messages.py
+│       ├── 0010_remove_workflow_runtime_token.py
+│       ├── 0011_add_agent_name.py
+│       ├── 0012_remove_principal_entity.py
+│       └── 0013_add_agent_icon.py
+├── backend
+│   └── app
+│       ├── agents_config.py
+│       ├── api
+│       │   ├── __init__.py
+│       │   ├── router.py
+│       │   ├── routes
+│       │   │   ├── assets.py
+│       │   │   ├── attachments.py
+│       │   │   ├── audio.py
+│       │   │   ├── authorization.py
+│       │   │   ├── chat.py
+│       │   │   ├── chats.py
+│       │   │   ├── events.py
+│       │   │   ├── health.py
+│       │   │   ├── __init__.py
+│       │   │   ├── llm.py
+│       │   │   ├── runtime.py
+│       │   │   ├── tts.py
+│       │   │   ├── ui.py
+│       │   │   └── workflows.py
+│       │   └── schemas.py
+│       ├── application
+│       │   ├── chat_service.py
+│       │   └── __init__.py
+│       ├── audio
+│       │   ├── capture.py
+│       │   ├── __init__.py
+│       │   └── input.py
+│       ├── authorization
+│       │   ├── exceptions.py
+│       │   ├── guard.py
+│       │   ├── __init__.py
+│       │   ├── permissions.py
+│       │   ├── requests.py
+│       │   ├── runtime.py
+│       │   └── types.py
+│       ├── avatars_config.py
+│       ├── commands
+│       │   ├── agent.py
+│       │   ├── avatar_set.py
+│       │   ├── base.py
+│       │   ├── factory.py
+│       │   ├── help.py
+│       │   ├── __init__.py
+│       │   ├── llm_set.py
+│       │   ├── parser.py
+│       │   └── registry.py
+│       ├── config.py
+│       ├── __init__.py
+│       ├── mail
+│       │   ├── body.py
+│       │   ├── gmail.py
+│       │   ├── __init__.py
+│       │   ├── manager.py
+│       │   ├── models.py
+│       │   └── providers.py
+│       ├── main.py
+│       ├── mcp
+│       │   ├── client.py
+│       │   ├── content.py
+│       │   ├── file.py
+│       │   ├── __init__.py
+│       │   ├── mail.py
+│       │   ├── music.py
+│       │   ├── security.py
+│       │   ├── server.py
+│       │   ├── web.py
+│       │   └── workflow.py
+│       ├── models_config.py
+│       ├── music
+│       │   ├── __init__.py
+│       │   ├── player.py
+│       │   └── playlist.py
+│       ├── persistence
+│       │   ├── attachment_repository.py
+│       │   ├── authorization_repository.py
+│       │   ├── chat_repository.py
+│       │   ├── database.py
+│       │   ├── migrations.py
+│       │   ├── models.py
+│       │   ├── music_repository.py
+│       │   └── workflow_execution_repository.py
+│       ├── runtime
+│       │   ├── base.py
+│       │   ├── __init__.py
+│       │   ├── llama_cpp.py
+│       │   └── ollama.py
+│       ├── services
+│       │   ├── attachments.py
+│       │   ├── audio_call.py
+│       │   ├── audio_creation.py
+│       │   ├── audio_text_chat.py
+│       │   ├── chat.py
+│       │   ├── context_compression.py
+│       │   ├── file_copy.py
+│       │   ├── music.py
+│       │   ├── notification_hub.py
+│       │   ├── tool_runner.py
+│       │   ├── tts.py
+│       │   ├── web_content.py
+│       │   ├── web_search.py
+│       │   ├── workflow_events.py
+│       │   └── workflows.py
+│       ├── state.py
+│       ├── stt
+│       │   ├── __init__.py
+│       │   └── whisper.py
+│       ├── tts
+│       │   ├── base.py
+│       │   ├── chatterbox.py
+│       │   ├── factory.py
+│       │   ├── __init__.py
+│       │   └── kokoro.py
+│       ├── user_config.py
+│       ├── user_settings.py
+│       ├── workflow_confirmations.py
+│       └── workflows_config.py
+├── .clinerules
+├── data
+│   └── blueprints
+│       ├── desktop
+│       │   └── avalon.desktop
+│       └── user.avalon
+│           ├── agents.yaml
+│           ├── avalon.sqlite
+│           ├── avatars
+│           │   ├── nsfw
+│           │   │   ├── bend-forward.png
+│           │   │   ├── greeting.wav
+│           │   │   ├── listening.png
+│           │   │   ├── speaking.png
+│           │   │   ├── standard.png
+│           │   │   └── thinking.png
+│           │   └── standard
+│           │       ├── bend-forward.png
+│           │       ├── greeting.wav
+│           │       ├── listening.png
+│           │       ├── speaking.png
+│           │       ├── standard.png
+│           │       └── thinking.png
+│           ├── avatars.yaml
+│           ├── config.yaml
+│           ├── models.yaml
+│           └── workflows.yaml
+├── deploy
+│   └── install-desktop-entry.sh
+├── docs
+│   ├── adrs
+│   │   ├── 00-architecture-high-level.md
+│   │   ├── 01-desktop-process-architecture.md
+│   │   ├── 02-frontend-vue.md
+│   │   ├── 03-backend-fastapi.md
+│   │   ├── 04-local-llm-runtime.md
+│   │   ├── 05-loopback-http-communication.md
+│   │   ├── 06-native-gemma-audio.md
+│   │   ├── 07-tts-output.md
+│   │   ├── 08-incremental-repo-map-as-ai-working-index.md
+│   │   ├── 09-prompt2code-source-patching.md
+│   │   └── 10-mcp-as-unified-capability-interface.md
+│   ├── api
+│   │   ├── fastapi.md
+│   │   ├── mcp.md
+│   │   └── openapi.json
+│   ├── dev
+│   │   ├── aider-sample-call.md
+│   │   └── way-of-working-frieda2frieda-with-local-llm-bootstrap.md
+│   ├── letter-of-intend.md
+│   ├── p2c-how-to.md
+│   ├── pm
+│   │   └── way-of-working.md
+│   ├── repomap.md
+│   └── req
+│       ├── authorization-model.ods
+│       ├── features
+│       │   ├── 01-text-chat.md
+│       │   ├── 02-audio-spike.md
+│       │   ├── 03-agents.md
+│       │   ├── 04-web-search.md
+│       │   └── 05-auth-model.md
+│       └── scree-mocks
+│           └── avatar-with-chat.odp
+├── frontend
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── src
+│   │   ├── App.vue
+│   │   ├── assets
+│   │   │   └── watermark.png
+│   │   ├── ChatWindow.vue
+│   │   ├── components
+│   │   │   ├── confirmationGridModel.ts
+│   │   │   ├── ConfirmationGrid.vue
+│   │   │   ├── MarkdownComposerEditor.vue
+│   │   │   ├── MarkdownComposer.vue
+│   │   │   ├── MarkdownMessage.vue
+│   │   │   └── WorkflowDecorator.vue
+│   │   ├── composables
+│   │   │   └── useTransientChat.ts
+│   │   ├── ConfirmationWindow.vue
+│   │   ├── env.d.ts
+│   │   ├── main.ts
+│   │   ├── services
+│   │   │   ├── appLifecycle.ts
+│   │   │   ├── audioCallBinding.ts
+│   │   │   ├── audioCallEvents.ts
+│   │   │   ├── avatarState.ts
+│   │   │   ├── backendLifecycle.ts
+│   │   │   ├── backend.ts
+│   │   │   ├── chatExport.ts
+│   │   │   ├── chatWindow.ts
+│   │   │   ├── confirmationWindow.ts
+│   │   │   ├── eventBroker.ts
+│   │   │   ├── externalLinks.ts
+│   │   │   ├── inputShape.ts
+│   │   │   ├── messageTime.ts
+│   │   │   ├── runtimeWarmup.ts
+│   │   │   ├── windowDrag.ts
+│   │   │   └── windowTitle.ts
+│   │   ├── styles.css
+│   │   ├── types
+│   │   │   └── chat.ts
+│   │   └── uiConfig.ts
+│   ├── tsconfig.app.json
+│   ├── tsconfig.json
+│   ├── tsconfig.node.json
+│   └── vite.config.ts
+├── .geminiignore
+├── GEMINI.md
+├── .gitignore
+├── MEMORY.md
+├── playwright.config.ts
+├── pyproject.toml
+├── README.md
+├── scripts
+│   ├── aider
+│   │   ├── gemini-lite.sh
+│   │   ├── gemini-pro.sh
+│   │   ├── qwen14b.sh
+│   │   └── qwen7b.sh
+│   ├── base
+│   │   ├── create-model-cpu-offload.sh
+│   │   ├── create-model-ctx32k.sh
+│   │   ├── prompt2code.py
+│   │   ├── test-data
+│   │   │   ├── atomic-failure.p2c
+│   │   │   ├── file-create-delete.p2c
+│   │   │   ├── sandbox-escape.p2c
+│   │   │   ├── sequential.p2c
+│   │   │   ├── string-remove.p2c
+│   │   │   └── string-replace.p2c
+│   │   └── test_prompt2code.py
+│   ├── diff.sh
+│   ├── get-file-list.sh
+│   ├── inline-patch.sh
+│   ├── others
+│   │   ├── code2prompt-adrs.sh
+│   │   ├── code2prompt-code.sh
+│   │   ├── config_overwrite.sh
+│   │   ├── start-backend.sh
+│   │   └── start-frontend.sh
+│   ├── p2c.py
+│   ├── patch.sh
+│   └── start-tauri.sh
+├── spikes
+│   ├── imaplib
+│   │   ├── helpers.py
+│   │   ├── spike-results.md
+│   │   ├── test_gmail_read.py
+│   │   └── test_mailbox_read.py
+│   ├── tts_comparison
+│   │   ├── config.json
+│   │   ├── __init__.py
+│   │   ├── README.md
+│   │   ├── requirements.txt
+│   │   ├── run.py
+│   │   └── texts.json
+│   └── whisper_cpu
+│       ├── requirements.txt
+│       ├── test_transcribe.py
+│       └── transcribe.py
+├── src-tauri
+│   ├── build.rs
+│   ├── capabilities
+│   │   └── default.json
+│   ├── Cargo.lock
+│   ├── Cargo.toml
+│   ├── gen
+│   │   └── schemas
+│   │       ├── acl-manifests.json
+│   │       ├── capabilities.json
+│   │       ├── desktop-schema.json
+│   │       └── linux-schema.json
+│   ├── icons
+│   │   └── icon.png
+│   ├── src
+│   │   ├── backend.rs
+│   │   ├── input_shape.rs
+│   │   └── main.rs
+│   ├── target
+│   │   └── CACHEDIR.TAG
+│   └── tauri.conf.json
+├── tests
+│   ├── backend
+│   │   ├── test_agent_command.py
+│   │   ├── test_agent_permission_reconcile.py
+│   │   ├── test_agents_config.py
+│   │   ├── test_agent_security.py
+│   │   ├── test_attachments.py
+│   │   ├── test_audio_call.py
+│   │   ├── test_audio_capture.py
+│   │   ├── test_audio_chat_contract.py
+│   │   ├── test_audio_creation.py
+│   │   ├── test_audio_dialog.py
+│   │   ├── test_audio_text_chat.py
+│   │   ├── test_authorization.py
+│   │   ├── test_avatar_assets_contract.py
+│   │   ├── test_avatar_command.py
+│   │   ├── test_avatars_config.py
+│   │   ├── test_chat_contract.py
+│   │   ├── test_chat_permission_reconcile.py
+│   │   ├── test_chat_repository.py
+│   │   ├── test_chats_contract.py
+│   │   ├── test_chat_service.py
+│   │   ├── test_commands.py
+│   │   ├── test_config.py
+│   │   ├── test_confirmation_table.py
+│   │   ├── test_context_compression.py
+│   │   ├── test_context_compression_service.py
+│   │   ├── test_conversation_migration.py
+│   │   ├── test_file_copy.py
+│   │   ├── test_health.py
+│   │   ├── test_help_command.py
+│   │   ├── test_inbox_confirmation.py
+│   │   ├── test_inbox_organizer.py
+│   │   ├── test_inbox_taxonomy_normalizer.py
+│   │   ├── test_inbox_thread_analyzer.py
+│   │   ├── test_inbox_thread_collector.py
+│   │   ├── test_llm_api.py
+│   │   ├── test_llm_command.py
+│   │   ├── test_mail.py
+│   │   ├── test_main_startup.py
+│   │   ├── test_mcp_client.py
+│   │   ├── test_mcp_content.py
+│   │   ├── test_mcp_music.py
+│   │   ├── test_mcp_web.py
+│   │   ├── test_mcp_workflow.py
+│   │   ├── test_models_config.py
+│   │   ├── test_music_adapters.py
+│   │   ├── test_music_repository.py
+│   │   ├── test_music_service.py
+│   │   ├── test_notification_hub.py
+│   │   ├── test_ollama_runtime.py
+│   │   ├── test_persistence.py
+│   │   ├── test_proactive_permissions.py
+│   │   ├── test_runtime_blueprint.py
+│   │   ├── test_state.py
+│   │   ├── test_tool_runner.py
+│   │   ├── test_tts_blueprint.py
+│   │   ├── test_tts_comparison_spike.py
+│   │   ├── test_tts_contract.py
+│   │   ├── test_tts_factory.py
+│   │   ├── test_tts_kokoro.py
+│   │   ├── test_tts_service.py
+│   │   ├── test_ui_config_contract.py
+│   │   ├── test_user_config.py
+│   │   ├── test_user_settings.py
+│   │   ├── test_web_content_service.py
+│   │   ├── test_web_search_service.py
+│   │   ├── test_whisper_stt.py
+│   │   ├── test_workflow_confirmations.py
+│   │   ├── test_workflow_execution_manager.py
+│   │   ├── test_workflow_execution_repository.py
+│   │   ├── test_workflow_runtime_contract.py
+│   │   ├── test_workflows_config.py
+│   │   ├── test_workflow_sdk.py
+│   │   └── test_workflow_service.py
+│   ├── data
+│   │   ├── german-transcription.wav
+│   │   ├── long-text.txt
+│   │   └── long-text.wav
+│   ├── e2e
+│   │   └── avatar-thinking.spec.ts
+│   ├── frontend
+│   │   ├── App.spec.ts
+│   │   ├── audioCallBinding.spec.ts
+│   │   ├── backend.dialog.spec.ts
+│   │   ├── backend.spec.ts
+│   │   ├── chatExport.spec.ts
+│   │   ├── ChatWindow.spec.ts
+│   │   ├── ConfirmationGrid.spec.ts
+│   │   ├── ConfirmationWindow.spec.ts
+│   │   ├── eventBroker.spec.ts
+│   │   ├── externalLinks.spec.ts
+│   │   ├── MarkdownComposer.spec.ts
+│   │   ├── MarkdownMessage.spec.ts
+│   │   ├── messageTime.spec.ts
+│   │   ├── runtimeWarmup.spec.ts
+│   │   ├── uiConfig.spec.ts
+│   │   ├── useTransientChat.dialog.spec.ts
+│   │   ├── useTransientChat.spec.ts
+│   │   └── WorkflowDecorator.spec.ts
+│   └── integration
+│       ├── test_api_documentation.py
+│       ├── test_audio_capture_integration.py
+│       ├── test_chatterbox_tts_integration.py
+│       ├── test_kokoro_tts_integration.py
+│       ├── test_mcp_mail.py
+│       ├── test_mcp_ollama_tool_calling_spike.py
+│       ├── test_music_mcp.py
+│       ├── test_ollama_audio_input_streaming_spike.py
+│       ├── test_ollama_integration.py
+│       ├── test_ollama_tool_calling_integration.py
+│       └── test_text_chat_blueprint.py
+├── uv.lock
+└── workflows
+    ├── avalon_workflows
+    │   ├── client.py
+    │   ├── confirmation.py
+    │   ├── execution_manager.py
+    │   ├── inbox_confirmation.py
+    │   ├── inbox_organizer.py
+    │   ├── inbox_taxonomy_normalizer.py
+    │   ├── inbox_thread_analyzer.py
+    │   ├── inbox_thread_collector.py
+    │   └── __init__.py
+    ├── confirmation-test.py
+    ├── create-podcast-list.py
+    ├── gmail-inbox-organizer.py
+    ├── gmail-organizer.py
+    ├── run_workflow_local.py
+    └── test-workflow.py
+
+66 directories, 388 files
+```
+
 ## System
 
 - **Ziel:** lokaler Desktop-Companion mit Text-Chat, lokalem Speech-to-Text und lokalem TTS.

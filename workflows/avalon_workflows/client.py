@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from datetime import datetime
+from dataclasses import dataclass, field
 from typing import Any, Literal, Optional, cast
 
 import httpx2
@@ -15,6 +16,24 @@ from .confirmation import ConfirmationTable
 
 DEFAULT = object()
 
+
+
+@dataclass
+class MailCategoriesBatchItem:
+    """DTO for a single item in a mail categories batch operation."""
+
+    message_id: str
+    categories: list[str] = field(default_factory=list)
+    archive: bool = False
+    mark_unread: bool | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "message_id": self.message_id,
+            "categories": self.categories,
+            "archive": self.archive,
+            "mark_unread": self.mark_unread,
+        }
 
 
 class ConfirmationCancelled(Exception):
@@ -169,11 +188,15 @@ class AvalonWorkflowClient:
 
     async def set_mail_categories_batch(
         self,
-        items: list[dict[str, Any]],
+        items: list[MailCategoriesBatchItem] | list[dict[str, Any]],
     ) -> dict[str, Any]:
+        serialized_items = [
+            item.to_dict() if isinstance(item, MailCategoriesBatchItem) else item
+            for item in items
+        ]
         return await self.call_tool(
             "mail.set_categories_batch",
-            {"items": items},
+            {"items": serialized_items},
         )
 
     async def unset_mail_categories(

@@ -65,6 +65,7 @@ class MailProviderStats:
     inbox_unread_count: int
     oldest_message_date: datetime | None
     newest_message_date: datetime | None
+    oldest_inbox_message_date: datetime | None
 
 
 @dataclass(frozen=True)

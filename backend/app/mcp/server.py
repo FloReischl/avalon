@@ -34,6 +34,11 @@ from app.state import get_avalon_state
 
 logger = logging.getLogger(__name__)
 
+LLM_HIDDEN_TOOLS = { 
+    "mail.get_mails",
+    "mail.set_categories_batch", 
+}
+
 class AuthorizedMcpServer(MCPServer):
     """Central agent-based discovery and authorization for MCP tools."""
 
@@ -51,7 +56,8 @@ class AuthorizedMcpServer(MCPServer):
             return [
                 tool
                 for tool in tools
-                if (resolved := self._resolve_permission(tool.name, repository)) is not None
+                if not tool.name in LLM_HIDDEN_TOOLS 
+                    and (resolved := self._resolve_permission(tool.name, repository)) is not None
                 and resolved[2] in allowed
             ]
         finally:

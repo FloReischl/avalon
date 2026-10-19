@@ -5,20 +5,21 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from typing import Tuple
 from dateutil.relativedelta import relativedelta
 from pathlib import Path
 
-from avalon_workflows import AvalonWorkflowClient
+from avalon_workflows import AvalonWorkflowClient, MailCategoriesBatchItem
 
 # ------------------------------------------------------------------------------
 # Workflow Header Configuration
 # ------------------------------------------------------------------------------
 SOURCE_CATEGORY = "INBOX"
 FALLBACK_CATEGORY = "Unkategorisiert"
-ARCHIVE_AFTER_LABELING = False
-MARK_UNREAD = True
-MAX_LLM_CATEGORY_COUNT = 4
+ARCHIVE_AFTER_LABELING:bool = True
+MARK_UNREAD:bool = True
+MAX_LLM_CATEGORY_COUNT:int = 4
 
 # Exkludierte System-Labels, die nicht als Taxonomie verwendet werden dürfen
 SYSTEM_LABELS = {
@@ -78,6 +79,25 @@ def _clean_json_response(raw_text: str, allowed_categories: list[str]) -> list[s
     return [FALLBACK_CATEGORY]
 
 
+async def get_date_range(workflow: AvalonWorkflowClient) -> Tuple[datetime, datetime]:
+    if workflow.payload != None and len(workflow.payload_as_list()) != 0:
+        custom_range = workflow.payload_as_list()
+        assert len(custom_range) == 2
+        since = datetime.fromisoformat(custom_range[0])
+        if since.tzinfo == None: since = since.replace(tzinfo=timezone.utc)
+        until = datetime.fromisoformat(custom_range[1])
+        if until.tzinfo == None: until = until.replace(tzinfo=timezone.utc)
+    else:
+        stats = await workflow.get_mail_provider_stats()
+
+        since_str = str(stats.get("oldest_inbox_message_date"))
+        since = datetime.fromisoformat(since_str).replace(day=1, hour=0, second=0, microsecond=0, tzinfo=timezone.utc)
+
+        until = (datetime.now() - timedelta(days=100)) \
+                         .replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=timezone.utc)
+
+    return since, until
+
 async def main() -> None:
     workflow = AvalonWorkflowClient.from_stdin()
     workflow.model_context = None  # Kein störender Chat-Kontext
@@ -95,22 +115,15 @@ async def main() -> None:
     ]
     workflow.log(f"Taxonomie geladen ({len(allowed_categories)} erlaubte Labels)")
 
-    # Provider Stats abrufen, um ältestes E-Mail-Datum zu ermitteln
-    stats = await workflow.get_mail_provider_stats()
-    oldest_date_str = stats.get("oldest_message_date")
+    since, until = await get_date_range(workflow)
+    workflow.log(f"Verarbeite Mails von {since} bis {until}")
 
-    if not oldest_date_str or not isinstance(oldest_date_str, str):
-        await workflow.progress("Keine Mails oder kein ältestes Datum in Postbox gefunden.")
-        return
-
-    # UTC-Zeitstempel parsen
-    current_batch_start = datetime.fromisoformat(oldest_date_str.replace("Z", "+00:00")) \
-                                  .replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    until = (datetime.now(current_batch_start.tzinfo) - timedelta(days=100)) \
-                     .replace(hour=0, minute=0, second=0, microsecond=0)
+    current_batch_start = since
 
     processed_threads: set[str] = set()
     total_messages_processed = 0
+
+    batch_items = list[MailCategoriesBatchItem]()
 
     # Monatsweise Iteration von alt nach neu
     while current_batch_start < until:
@@ -148,12 +161,6 @@ async def main() -> None:
                 await workflow.create_mail_categories([year_category])
                 all_categories.append(year_category)
 
-            await workflow.set_mail_categories(
-                message_id=msg_id,
-                categories=[year_category],
-                archive=False,
-            )
-
             # --- B. Themen-Kategorisierung auf Thread-Ebene ---
             if thread_id in processed_threads:
                 total_messages_processed += 1
@@ -161,6 +168,13 @@ async def main() -> None:
 
             # Thread-Kontext für LLM aufbereiten
             thread_messages = await workflow.get_mail_messages_by_thread(thread_id)
+
+            if thread_messages:
+                raw_subject = thread_messages[0].get("subject", "Kein Betreff")
+            else:
+                raw_subject = msg.get("subject", "Kein Betreff")
+
+            thread_root_subject = re.sub(r'^(?i:\s*(?:re|fwd|fw|wg|aw)\s*:\s*)+', '', str(raw_subject)).strip() or "Kein Betreff"
 
             # Thread-Inhalte zusammenstellen
             thread_summary = []
@@ -171,7 +185,6 @@ async def main() -> None:
                 thread_summary.append(f"Von: {sender}\nInhalt: {body}")
 
             combined_thread_text = "\n---\n".join(thread_summary)
-            subject = msg.get("subject", "Kein Betreff")
 
             prompt = (
                 f"ERLAUBTE KATEGORIEN:\n"
@@ -192,28 +205,33 @@ async def main() -> None:
 
             # Themen-Labels auf alle Nachrichten des Threads setzen
             for t_msg in thread_messages:
-                await workflow.set_mail_categories(
-                    message_id=str(t_msg["message_id"]),
-                    categories=chosen_categories,
-                    archive=ARCHIVE_AFTER_LABELING,
-                    mark_unread=MARK_UNREAD
-                )
+                batch_items.append(MailCategoriesBatchItem(str(t_msg["message_id"]), chosen_categories, ARCHIVE_AFTER_LABELING, MARK_UNREAD))
 
             processed_threads.add(thread_id)
             total_messages_processed += 1
 
             await workflow.progress(
-                f"[{month_label}] Thread verarbeitet: '{subject[:40]}...' -> {chosen_categories}"
+                f"[{month_label}] Thread verarbeitet: '{thread_root_subject[:40]}...' -> {chosen_categories}"
             )
+            workflow.log(f"Mail {total_messages_processed}: {thread_root_subject}")
+
+            await progress_categories_batch(workflow, batch_items)
+            # if len(batch_items) >= 100:
+            #     await progress_categories_batch(workflow, batch_items)
+
+        await progress_categories_batch(workflow, batch_items)
 
         # Nächster Monat
         current_batch_start = batch_end
 
-        break # FLO TODO
-
     await workflow.progress(
         f"Mail-Organisation abgeschlossen! Insgesamt {total_messages_processed} Mails / {len(processed_threads)} Threads verarbeitet."
     )
+
+async def progress_categories_batch(client: AvalonWorkflowClient, batch_items: list[MailCategoriesBatchItem]):
+    if len(batch_items) != 0:
+        await client.set_mail_categories_batch(batch_items)
+        batch_items.clear()
 
 def deduplicate_hierarchical_categories(categories: list[str]) -> list[str]:
     """
@@ -233,7 +251,7 @@ def deduplicate_hierarchical_categories(categories: list[str]) -> list[str]:
 
 async def create_gmail_labels() -> None:
     taxonomy_categories = [
-        "Finanzen", "Finanzen/BMW Bank", "Finanzen/C24 Bank", "Finanzen/DKB Bank", "Finanzen/Finanzen Zero", 
+        "Finanzen", "Finanzen/BMW Bank", "Finanzen/C24 Bank", "Finanzen/DKB Bank", "Finanzen/Finanzen Zero",
         "Finanzen/S Broker", "Finanzen/Scalable", "Finanzen/Sparkasse",
         "Business", "Business/LinkedIn", "Business/Munich Re",
         "Privat", "Privat/Geburtstage", "Privat/Oktoberfest", "Privat/Todesfälle",
@@ -264,5 +282,14 @@ async def create_gmail_labels() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(create_gmail_labels())
-    # asyncio.run(main())
+    from avalon_workflows.execution_manager import WorkflowExecutionManager
+
+    agent = {
+        "agent_id": 4,
+        "name": "Cortana"
+    }
+
+    wfe = WorkflowExecutionManager()
+    wfe_id = wfe.create_execution("New 2026-10-19 13:06:41", "gmail-organizer", agent["name"], wfe.invocation_id)
+    wfe.run_workflow(callback=main, agent=agent, execution_id=wfe_id, payload=None)
+
