@@ -7,7 +7,6 @@ from typing import Protocol
 
 from app.mail.models import (
     BatchCategoryItem,
-    BatchCategoryResult,
     Mail,
     MailAttachmentContent,
     MailMessage,
@@ -59,6 +58,6 @@ class MailProvider(Protocol):
     def set_categories_batch(
         self,
         items: list[BatchCategoryItem],
-    ) -> BatchCategoryResult: ...
+    ) -> None: ...
     def unset_categories(self, message_id: str, categories: list[str]) -> None: ...
     def invalidate_categories_cache(self) -> None: ...

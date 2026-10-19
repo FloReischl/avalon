@@ -10,7 +10,6 @@ from mcp.server.mcpserver.exceptions import ToolError
 from app.mail.manager import MailProviderManager
 from app.mail.models import (
     BatchCategoryItem,
-    BatchCategoryResult,
     Mail,
     MailAttachmentResponse,
     MailMessage,
@@ -86,8 +85,11 @@ def register_mail_tools(mcp: MCPServer, manager: MailProviderManager) -> None:
     @mcp.tool(name="mail.set_categories_batch")
     async def set_categories_batch(
         items: list[BatchCategoryItem],
-    ) -> BatchCategoryResult:
-        return manager.set_categories_batch(items)
+    ) -> None:
+        try:
+            manager.set_categories_batch(items)
+        except (MailError, ValueError) as exc:
+            raise ToolError(str(exc)) from exc
 
     @mcp.tool(name="mail.unset_categories")
     async def unset_categories(message_id: str, categories: list[str]) -> None:

@@ -189,7 +189,7 @@ class AvalonWorkflowClient:
     async def set_mail_categories_batch(
         self,
         items: list[MailCategoriesBatchItem] | list[dict[str, Any]],
-    ) -> dict[str, Any]:
+    ) -> None:
         serialized_items = [
             item.to_dict() if isinstance(item, MailCategoriesBatchItem) else item
             for item in items

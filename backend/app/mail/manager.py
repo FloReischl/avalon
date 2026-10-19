@@ -8,7 +8,6 @@ from typing import Callable
 
 from app.mail.models import (
     BatchCategoryItem,
-    BatchCategoryResult,
     Mail,
     MailAttachmentContent,
     MailMessage,
@@ -85,8 +84,8 @@ class MailProviderManager:
     def set_categories_batch(
         self,
         items: list[BatchCategoryItem],
-    ) -> BatchCategoryResult:
-        return self._active().set_categories_batch(items)
+    ) -> None:
+        self._active().set_categories_batch(items)
 
     def unset_categories(self, message_id: str, categories: list[str]) -> None:
         self._active().unset_categories(message_id, categories)

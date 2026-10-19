@@ -75,26 +75,3 @@ class BatchCategoryItem:
     archive: bool = False
     mark_unread: bool | None = None
 
-
-@dataclass(frozen=True)
-class BatchCategorySuccessItem:
-    message_id: str
-    categories: list[str]
-    archive: bool
-    mark_unread: bool | None
-
-
-@dataclass(frozen=True)
-class BatchCategoryFailedItem:
-    message_id: str
-    categories: list[str]
-    archive: bool
-    mark_unread: bool | None
-    error: str
-
-
-@dataclass(frozen=True)
-class BatchCategoryResult:
-    succeeded: list[BatchCategorySuccessItem]
-    failed: list[BatchCategoryFailedItem]
-

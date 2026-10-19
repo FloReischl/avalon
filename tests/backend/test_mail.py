@@ -13,10 +13,7 @@ import app.mail.gmail as gmail_module
 from app.mail.body import looks_like_html, render_body, select_preferred_body
 from app.mail.manager import MailProviderManager
 from app.mail.models import (
-    BatchCategoryFailedItem,
     BatchCategoryItem,
-    BatchCategoryResult,
-    BatchCategorySuccessItem,
     Mail,
     MailAttachmentContent,
     MailMessage,
@@ -66,7 +63,7 @@ class FakeProvider:
     def get_categories(self): return []
     def create_categories(self, *_): return None
     def set_categories(self, *_): return None
-    def set_categories_batch(self, *_): return BatchCategoryResult([], [])
+    def set_categories_batch(self, *_): return None
     def unset_categories(self, *_): return None
     def invalidate_categories_cache(self): self.cache_invalidations += 1
 
@@ -132,13 +129,21 @@ class FakeImap:
         self.calls.append(("search", criteria)); return "OK", [b"1 2"] if criteria != ("UNSEEN",) else [b"2"]
     def fetch(self, identifier, query):
         self.calls.append(("fetch", identifier))
-        date = b"01-Jan-2026 12:00:00 +0000" if identifier == b"1" else b"01-Jan-2026 12:00:01 +0000"
         if identifier in (b"1", b"*") and query == "(INTERNALDATE)":
+            date = b"01-Jan-2026 12:00:00 +0000" if identifier == b"1" else b"01-Jan-2026 12:00:01 +0000"
             return "OK", [(b'1 (INTERNALDATE "' + date + b'")', b"")]
-        suffix = b"\\Seen" if identifier == b"1" else b""
-        message_id = b"99" if identifier == b"1" else b"100"
-        metadata = b'1 (X-GM-MSGID ' + message_id + b' X-GM-THRID 77 FLAGS (' + suffix + b') INTERNALDATE "' + date + b'")'
-        return "OK", [(metadata, b"From: Alice <alice@example.test>\r\nSubject: Hallo\r\n\r\n")]
+        idents = identifier.split(b",")
+        results = []
+        for ident in idents:
+            date = b"01-Jan-2026 12:00:00 +0000" if ident == b"1" else b"01-Jan-2026 12:00:01 +0000"
+            suffix = b"\\Seen" if ident == b"1" else b""
+            message_id = b"99" if ident == b"1" else b"100"
+            if query == "(X-GM-MSGID)":
+                results.append((ident + b" (X-GM-MSGID " + message_id + b")", b""))
+            else:
+                metadata = ident + b' (X-GM-MSGID ' + message_id + b' X-GM-THRID 77 FLAGS (' + suffix + b') INTERNALDATE "' + date + b'")'
+                results.append((metadata, b"From: Alice <alice@example.test>\r\nSubject: Hallo\r\n\r\n"))
+        return "OK", results
     def logout(self): return "BYE", []
 
 
@@ -345,7 +350,7 @@ def test_gmail_get_attachment_rejects_unknown_or_wrong_message_attachment_id(tmp
 
     with pytest.raises(MailProtocolError, match="attachment ID"):
         provider.get_attachment("99", "2")
-    with pytest.raises(MailProtocolError, match="message ID was not found"):
+    with pytest.raises(MailProtocolError, match="message ID.*was not found"):
         provider.get_attachment("100", "2")
 
 
@@ -590,18 +595,6 @@ def test_mail_mcp_registers_new_tools_and_delegates_to_manager():
 
         def set_categories_batch(self, items):
             calls.append(("set_batch", items))
-            return BatchCategoryResult(
-                succeeded=[
-                    BatchCategorySuccessItem(
-                        message_id=item.message_id,
-                        categories=item.categories,
-                        archive=item.archive,
-                        mark_unread=item.mark_unread,
-                    )
-                    for item in items
-                ],
-                failed=[],
-            )
 
         def unset_categories(self, message_id, categories):
             calls.append(("unset", message_id, categories))
@@ -615,7 +608,7 @@ def test_mail_mcp_registers_new_tools_and_delegates_to_manager():
     asyncio.run(mcp.call_tool("mail.create_categories", {"categories": ["Project"]}))
     asyncio.run(mcp.call_tool("mail.set_categories", {"message_id": "99", "categories": ["Project"], "archive": True, "mark_unread": True}))
     asyncio.run(mcp.call_tool("mail.set_categories", {"message_id": "100", "categories": []}))
-    batch_result = asyncio.run(mcp.call_tool("mail.set_categories_batch", {
+    asyncio.run(mcp.call_tool("mail.set_categories_batch", {
         "items": [{"message_id": "99", "categories": ["Project"], "archive": True, "mark_unread": False}]
     }))
     asyncio.run(mcp.call_tool("mail.unset_categories", {"message_id": "99", "categories": ["Project"]}))
@@ -627,22 +620,35 @@ def test_mail_mcp_registers_new_tools_and_delegates_to_manager():
     assert calls[6][0] == "set_batch"
     assert calls[6][1][0] == BatchCategoryItem(message_id="99", categories=["Project"], archive=True, mark_unread=False)
     assert calls[7] == ("unset", "99", ["Project"])
-    assert batch_result.structured_content == {
-        "succeeded": [
-            {
-                "message_id": "99",
-                "categories": ["Project"],
-                "archive": True,
-                "mark_unread": False,
-            }
-        ],
-        "failed": [],
-    }
     assert "body" not in result.structured_content
     assert result.structured_content["body_mime_type"] == "text/plain"
     assert attachment_result.structured_content == {
         "file_name": "invoice.pdf", "mime_type": "application/pdf", "content_base64": "AP8=",
     }
+
+
+def test_mail_set_categories_batch_surfaces_provider_errors_as_mcp_tool_errors():
+    class Manager:
+        def set_categories_batch(self, items):
+            raise MailProtocolError("Gmail IMAP command failed.")
+
+    mcp = MCPServer("Test")
+    register_mail_tools(mcp, Manager())
+
+    with pytest.raises(ToolError, match="Gmail IMAP command failed"):
+        asyncio.run(mcp.call_tool("mail.set_categories_batch", {"items": [{"message_id": "99", "categories": ["Project"]}]}))
+
+
+def test_mail_set_categories_batch_surfaces_validation_errors_as_mcp_tool_errors():
+    class Manager:
+        def set_categories_batch(self, items):
+            raise ValueError("INBOX cannot be set while archive is true.")
+
+    mcp = MCPServer("Test")
+    register_mail_tools(mcp, Manager())
+
+    with pytest.raises(ToolError, match="INBOX cannot be set while archive is true"):
+        asyncio.run(mcp.call_tool("mail.set_categories_batch", {"items": [{"message_id": "99", "categories": ["INBOX"], "archive": True}]}))
 
 
 def test_mail_get_attachment_surfaces_provider_errors_as_mcp_tool_errors():
@@ -889,7 +895,7 @@ def test_gmail_stats_uses_special_use_all_mail_and_empty_mailbox(tmp_path, monke
     monkeypatch.setattr(provider, "_credentials", lambda: SimpleNamespace(token="token", to_json=lambda: "{}"))
     provider.connect()
     stats = provider.get_provider_stats()
-    assert stats == MailProviderStats(2, 2, 1, datetime(2026, 1, 1, 12, tzinfo=timezone.utc), datetime(2026, 1, 1, 12, 0, 1, tzinfo=timezone.utc))
+    assert stats == MailProviderStats(2, 2, 1, datetime(2026, 1, 1, 12, tzinfo=timezone.utc), datetime(2026, 1, 1, 12, 0, 1, tzinfo=timezone.utc), datetime(2026, 1, 1, 12, tzinfo=timezone.utc))
 
 
 def test_gmail_search_and_get_messages_process_a_large_complete_imap_result(tmp_path, monkeypatch):
@@ -909,9 +915,12 @@ def test_gmail_search_and_get_messages_process_a_large_complete_imap_result(tmp_
     messages = provider.get_messages("INBOX", None, None)
 
     assert len(messages) == 1001
-    assert [call[1] for call in fake.calls if isinstance(call, tuple) and call[0] == "fetch"] == [
-        str(value).encode() for value in range(1, 1002)
+    chunk_size = provider._batch_chunk_limit
+    expected_fetch_calls = [
+        b",".join(str(value).encode() for value in range(i, min(i + chunk_size, 1002)))
+        for i in range(1, 1002, chunk_size)
     ]
+    assert [call[1] for call in fake.calls if isinstance(call, tuple) and call[0] == "fetch"] == expected_fetch_calls
 
 
 def test_mail_mcp_validates_dates_before_provider_access():
@@ -932,7 +941,7 @@ def test_gmail_accepts_naive_time_and_rejects_missing_flags(tmp_path, monkeypatc
     assert provider._utc_timestamp(datetime(2026, 1, 1)).tzinfo == timezone.utc
     fake.fetch = lambda *_: ("OK", [(b'1 (X-GM-MSGID 1 X-GM-THRID 1 INTERNALDATE "01-Jan-2026 12:00:00 +0000")', b"\r\n")])
     with pytest.raises(MailProtocolError, match="FLAGS"):
-        provider._message(b"1", None, None)
+        provider._messages([b"1"], None, None)
 
 
 def test_get_messages_interprets_naive_values_locally_and_defaults_before(monkeypatch):
@@ -1075,7 +1084,7 @@ def test_gmail_stats_handles_empty_mailbox(tmp_path, monkeypatch):
     config = SimpleNamespace(account="a@example.test", oauth_token=tmp_path / "token.json", client_secret=tmp_path / "client.json")
     provider = GmailMailProvider(config, imap_factory=EmptyImap, sleep=lambda _: None)
     provider.connect()
-    assert provider.get_provider_stats() == MailProviderStats(0, 0, 0, None, None)
+    assert provider.get_provider_stats() == MailProviderStats(0, 0, 0, None, None, None)
 
 
 def test_gmail_converts_imap_command_failures_to_protocol_errors(tmp_path, monkeypatch):
@@ -1148,7 +1157,7 @@ def test_gmail_set_categories_batch_empty_items(tmp_path):
     provider = GmailMailProvider(config, imap_factory=lambda *_: FakeImap(), sleep=lambda _: None)
     provider.connect()
     result = provider.set_categories_batch([])
-    assert result == BatchCategoryResult(succeeded=[], failed=[])
+    assert result is None
 
 
 def test_gmail_set_categories_batch_bucket_grouping_and_order_of_operations(tmp_path):
@@ -1189,20 +1198,17 @@ def test_gmail_set_categories_batch_bucket_grouping_and_order_of_operations(tmp_
     ]
 
     result = provider.set_categories_batch(items)
-
-    assert len(result.succeeded) == 4
-    assert len(result.failed) == 0
-    assert [item.message_id for item in result.succeeded] == ["1", "2", "3", "4"]
+    assert result is None
 
     # Bucket 1: ("Project",), mark_unread=True, archive=True
     # Strict order: 1. Categories -> 2. mark_unread -> 3. archive
     assert (b"1,2", "+X-GM-LABELS", '("Project")') in fake.stores
     assert (b"1,2", "-FLAGS", "(\\Seen)") in fake.stores
-    assert (b"1,2", "-X-GM-LABELS", '("INBOX")') in fake.stores
+    assert (b"1,2", "-X-GM-LABELS", '("\\Inbox")') in fake.stores
 
     idx_cat = fake.stores.index((b"1,2", "+X-GM-LABELS", '("Project")'))
     idx_flag = fake.stores.index((b"1,2", "-FLAGS", "(\\Seen)"))
-    idx_arch = fake.stores.index((b"1,2", "-X-GM-LABELS", '("INBOX")'))
+    idx_arch = fake.stores.index((b"1,2", "-X-GM-LABELS", '("\\Inbox")'))
     assert idx_cat < idx_flag < idx_arch
 
     # Bucket 2: Categories -> mark_unread (no archive)
@@ -1211,7 +1217,7 @@ def test_gmail_set_categories_batch_bucket_grouping_and_order_of_operations(tmp_
 
     # Bucket 3: Categories -> archive (no flags)
     assert (b"4", "+X-GM-LABELS", '("Review")') in fake.stores
-    assert (b"4", "-X-GM-LABELS", '("INBOX")') in fake.stores
+    assert (b"4", "-X-GM-LABELS", '("\\Inbox")') in fake.stores
 
 
 def test_gmail_set_categories_batch_chunking_limit_120_items(tmp_path):
@@ -1247,8 +1253,7 @@ def test_gmail_set_categories_batch_chunking_limit_120_items(tmp_path):
     ]
 
     result = provider.set_categories_batch(items)
-    assert len(result.succeeded) == 120
-    assert len(result.failed) == 0
+    assert result is None
 
     # STORE must be called exactly 3 times (chunks of 50, 50, 20 UIDs)
     assert len(fake.stores) == 3
@@ -1287,11 +1292,10 @@ def test_gmail_set_categories_batch_idempotence(tmp_path):
         BatchCategoryItem(message_id="1", categories=["Project"], archive=False, mark_unread=False),
     ]
     result = provider.set_categories_batch(items)
-    assert len(result.succeeded) == 2
-    assert len(result.failed) == 0
+    assert result is None
 
 
-def test_gmail_set_categories_batch_partial_failure_at_step_1_skips_subsequent_steps(tmp_path):
+def test_gmail_set_categories_batch_step_1_failure_propagates_immediately_and_aborts(tmp_path):
     class Step1FailureImap(FakeImap):
         def __init__(self, *_):
             super().__init__()
@@ -1310,9 +1314,8 @@ def test_gmail_set_categories_batch_partial_failure_at_step_1_skips_subsequent_s
 
         def store(self, identifier, operation, value):
             self.stores.append((identifier, operation, value))
-            # Step 1 (+X-GM-LABELS) fails for message 2
-            if operation == "+X-GM-LABELS" and b"2" in identifier:
-                raise MailProtocolError("Cannot set category for message 2")
+            if operation == "+X-GM-LABELS":
+                raise MailProtocolError("Cannot set category")
             return "OK", []
 
     config = SimpleNamespace(account="a@example.test", oauth_token=tmp_path / "token.json", client_secret=tmp_path / "client.json")
@@ -1325,22 +1328,12 @@ def test_gmail_set_categories_batch_partial_failure_at_step_1_skips_subsequent_s
         BatchCategoryItem(message_id="2", categories=["Project"], archive=True, mark_unread=True),
     ]
 
-    result = provider.set_categories_batch(items)
+    with pytest.raises(MailProtocolError, match="Cannot set category"):
+        provider.set_categories_batch(items)
 
-    assert len(result.succeeded) == 1
-    assert result.succeeded[0].message_id == "1"
-    assert len(result.failed) == 1
-    assert result.failed[0].message_id == "2"
-    assert "Cannot set category for message 2" in result.failed[0].error
-
-    # For message 2: step 2 (mark_unread) and step 3 (archive) must have been SKIPPED.
-    flag_stores = [s for s in fake.stores if s[1] == "-FLAGS"]
-    archive_stores = [s for s in fake.stores if s[1] == "-X-GM-LABELS" and '("INBOX")' in s[2]]
-
-    assert len(flag_stores) == 1
-    assert flag_stores[0][0] == b"1"
-    assert len(archive_stores) == 1
-    assert archive_stores[0][0] == b"1"
+    # Fail-fast: flags and archive operations must not be executed
+    assert not any(s[1] == "-FLAGS" for s in fake.stores)
+    assert not any(s[1] == "-X-GM-LABELS" for s in fake.stores)
 
 
 def test_gmail_set_categories_batch_prevalidation_failure_without_imap_calls(tmp_path):
@@ -1378,19 +1371,12 @@ def test_gmail_set_categories_batch_prevalidation_failure_without_imap_calls(tmp
         BatchCategoryItem(message_id="2", categories=["Project"], archive=False),
     ]
 
-    result = provider.set_categories_batch(items)
+    with pytest.raises(ValueError, match="INBOX cannot be set while archive is true"):
+        provider.set_categories_batch(items)
 
-    assert len(result.succeeded) == 1
-    assert result.succeeded[0].message_id == "2"
-    assert len(result.failed) == 1
-    assert result.failed[0].message_id == "1"
-    assert "INBOX cannot be set while archive is true" in result.failed[0].error
-
-    # Verify no IMAP search or store calls were made for invalid item 1
-    searched_msg_ids = [c[1] for c in fake.searches if c and c[0] == "X-GM-MSGID"]
-    assert "1" not in searched_msg_ids
-    assert "2" in searched_msg_ids
-    assert all(b"1" not in s[0].split(b",") for s in fake.stores)
+    # Fail-fast: no IMAP search or store calls were made
+    assert len(fake.searches) == 0
+    assert len(fake.stores) == 0
 
 
 def test_gmail_set_categories_batch_escalates_connection_error_during_batch_call(tmp_path):
@@ -1486,19 +1472,16 @@ def test_gmail_set_categories_batch_with_empty_categories_executes_flags_and_arc
     ]
 
     result = provider.set_categories_batch(items)
-
-    assert len(result.succeeded) == 1
-    assert result.succeeded[0].message_id == "1"
-    assert len(result.failed) == 0
+    assert result is None
 
     # No +X-GM-LABELS store command should have been executed
     assert not any(s[1] == "+X-GM-LABELS" for s in fake.stores)
     # But mark_unread and archive must be executed
     assert (b"1", "-FLAGS", "(\\Seen)") in fake.stores
-    assert (b"1", "-X-GM-LABELS", '("INBOX")') in fake.stores
+    assert (b"1", "-X-GM-LABELS", '("\\Inbox")') in fake.stores
 
 
-def test_gmail_set_categories_batch_partial_failure_prevalidation_and_missing_id(tmp_path):
+def test_gmail_set_categories_batch_fail_fast_validations(tmp_path):
     class ValidationImap(FakeImap):
         def list(self):
             return "OK", [
@@ -1521,29 +1504,21 @@ def test_gmail_set_categories_batch_partial_failure_prevalidation_and_missing_id
     provider = GmailMailProvider(config, imap_factory=lambda *_: ValidationImap(), sleep=lambda _: None)
     provider.connect()
 
-    items = [
-        # Valid item
-        BatchCategoryItem(message_id="1", categories=["Project"], archive=False),
-        # Invalid item: unknown category
-        BatchCategoryItem(message_id="2", categories=["Unknown"], archive=False),
-        # Invalid item: archive=True with INBOX
-        BatchCategoryItem(message_id="3", categories=["INBOX"], archive=True),
-        # Invalid item: system label
-        BatchCategoryItem(message_id="4", categories=["[Gmail]/Trash"], archive=False),
-        # Invalid item: missing message_id
-        BatchCategoryItem(message_id="missing", categories=["Project"], archive=False),
-    ]
+    # 1. Invalid item: unknown category
+    with pytest.raises(ValueError, match="Gmail label 'Unknown' does not exist"):
+        provider.set_categories_batch([BatchCategoryItem(message_id="1", categories=["Unknown"])])
 
-    result = provider.set_categories_batch(items)
+    # 2. Invalid item: archive=True with INBOX
+    with pytest.raises(ValueError, match="INBOX cannot be set while archive is true"):
+        provider.set_categories_batch([BatchCategoryItem(message_id="1", categories=["INBOX"], archive=True)])
 
-    assert len(result.succeeded) == 1
-    assert result.succeeded[0].message_id == "1"
+    # 3. Invalid item: system label
+    with pytest.raises(ValueError, match=r"Gmail system label '\[Gmail\]/Trash' cannot be changed"):
+        provider.set_categories_batch([BatchCategoryItem(message_id="1", categories=["[Gmail]/Trash"])])
 
-    assert len(result.failed) == 4
-    failed_ids = {f.message_id: f.error for f in result.failed}
-    assert "Gmail label 'Unknown' does not exist" in failed_ids["2"]
-    assert "INBOX cannot be set while archive is true" in failed_ids["3"]
-    assert "Gmail system label '[Gmail]/Trash' cannot be changed" in failed_ids["4"]
-    assert "Gmail message ID was not found" in failed_ids["missing"]
+    # 4. Invalid item: missing message_id
+    with pytest.raises(MailProtocolError, match="Gmail message ID 'missing' was not found"):
+        provider.set_categories_batch([BatchCategoryItem(message_id="missing", categories=["Project"])])
+
 
 
