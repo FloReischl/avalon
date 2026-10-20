@@ -16,6 +16,7 @@ import {
   getChatMarkdown,
   sanitizeChatExportFilename,
 } from "../../frontend/src/services/chatExport";
+import type { Agent } from "../../frontend/src/services/backend";
 
 describe("chat export", () => {
   beforeEach(() => {
@@ -54,13 +55,88 @@ describe("chat export", () => {
       "# User\n\n"
       + "**Frage**\n\n- eins\n- zwei\n"
       + "---\n"
-      + "# Frieda\n\n"
+      + "### Assistant (Frieda)\n\n"
       + "## Antwort\n\n`code`\n"
       + "---\n"
       + "# User\n\n"
       + "Weiter\n",
     );
     expect(markdown.endsWith("---\n")).toBe(false);
+  });
+
+  it("builds Markdown with distinct agent names for each assistant block based on agent_id", () => {
+    const agents: Agent[] = [
+      { id: 1, key: "default", name: "Frieda", icon: "🤖", portrait_url: "/portraits/default" },
+      { id: 2, key: "hedwig", name: "Hedwig", icon: "🦉", portrait_url: "/portraits/hedwig" },
+      { id: 3, key: "coder", name: "Coder Agent", icon: "💻", portrait_url: "/portraits/coder" },
+    ];
+
+    const markdown = buildChatMarkdown(
+      [
+        {
+          id: 1,
+          kind: "text",
+          role: "user",
+          content: "Erste Frage",
+          created_at: "2026-09-08T10:00:00",
+          attachments: [],
+        },
+        {
+          id: 2,
+          kind: "text",
+          role: "assistant",
+          agent_id: 1,
+          content: "Antwort von Frieda",
+          created_at: "2026-09-08T10:00:01",
+          attachments: [],
+        },
+        {
+          id: 3,
+          kind: "text",
+          role: "user",
+          content: "/agent invite hedwig",
+          created_at: "2026-09-08T10:00:02",
+          attachments: [],
+        },
+        {
+          id: 4,
+          kind: "text",
+          role: "assistant",
+          agent_id: 2,
+          content: "Hallo, ich bin Hedwig!",
+          created_at: "2026-09-08T10:00:03",
+          attachments: [],
+        },
+        {
+          id: 5,
+          kind: "progress",
+          agent_id: 3,
+          created_at: "2026-09-08T10:00:04",
+          updated_at: "2026-09-08T10:00:05",
+          messages: ["Schritt 1", "Schritt 2"],
+          workflow_execution: { id: 1, workflow_key: "wf", state: "completed" },
+        },
+      ],
+      "DefaultFallback",
+      agents,
+    );
+
+    expect(markdown).toBe(
+      "# User\n\n"
+      + "Erste Frage\n"
+      + "---\n"
+      + "### Assistant (Frieda)\n\n"
+      + "Antwort von Frieda\n"
+      + "---\n"
+      + "# User\n\n"
+      + "/agent invite hedwig\n"
+      + "---\n"
+      + "### Assistant (Hedwig)\n\n"
+      + "Hallo, ich bin Hedwig!\n"
+      + "---\n"
+      + "### Assistant (Coder Agent)\n\n"
+      + "Schritt 1\nSchritt 2\n",
+    );
   });
 
   it("loads persisted chat Markdown using the shared Markdown builder", async () => {
@@ -92,7 +168,7 @@ describe("chat export", () => {
         getChatMock,
       ),
     ).resolves.toBe(
-      "# User\n\nFrage\n---\n# Frieda\n\nAntwort\n",
+      "# User\n\nFrage\n---\n### Assistant (Frieda)\n\nAntwort\n",
     );
 
     expect(getChatMock).toHaveBeenCalledWith(42);
@@ -149,7 +225,7 @@ describe("chat export", () => {
     });
     expect(writeTextFileMock).toHaveBeenCalledWith(
       "/tmp/Persistenter Chat.md",
-      "# User\n\nFrage\n---\n# Frieda\n\nAntwort\n",
+      "# User\n\nFrage\n---\n### Assistant (Frieda)\n\nAntwort\n",
     );
   });
 

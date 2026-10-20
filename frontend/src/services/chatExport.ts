@@ -5,25 +5,45 @@ import {
   getChat,
   type PersistentMessage,
 } from "./backend";
+import {
+  findAgentById,
+  loadAgents,
+  type Agent,
+} from "./agents";
 
 export function buildChatMarkdown(
   messages: PersistentMessage[],
   avatarName: string,
+  agents?: Agent[],
 ): string {
   if (messages.length === 0) {
     return "";
   }
 
+  const resolveName = (agentId?: number | null): string => {
+    if (agentId !== null && agentId !== undefined) {
+      if (agents) {
+        const found = agents.find((a) => a.id === agentId);
+        if (found?.name) return found.name;
+      }
+      const cached = findAgentById(agentId);
+      if (cached?.name) return cached.name;
+    }
+    return avatarName;
+  };
+
   const sections = messages.map((message) => {
     if ("kind" in message && message.kind === "progress") {
-      return `# ${avatarName}\n\n${message.messages.join("\n")}`;
+      const agentName = resolveName(message.agent_id);
+      return `### Assistant (${agentName})\n\n${message.messages.join("\n")}`;
     }
-    const role = "role" in message && message.role === "user"
-      ? "User"
-      : avatarName;
+    if ("role" in message && message.role === "user") {
+      return `# User\n\n${message.content}`;
+    }
+    const agentName = resolveName(message.agent_id);
     const content = "content" in message ? message.content : "";
 
-    return `# ${role}\n\n${content}`;
+    return `### Assistant (${agentName})\n\n${content}`;
   });
 
   return `${sections.join("\n---\n")}\n`;
@@ -33,9 +53,16 @@ export async function getChatMarkdown(
   chatId: number,
   avatarName: string,
   getChatFn: typeof getChat = getChat,
+  loadAgentsFn: () => Promise<Agent[]> = loadAgents,
 ): Promise<string> {
+  let agents: Agent[] | undefined;
+  try {
+    agents = await loadAgentsFn();
+  } catch {
+    // Graceful fallback to cache or avatarName
+  }
   const chat = await getChatFn(chatId);
-  return buildChatMarkdown(chat.messages, avatarName);
+  return buildChatMarkdown(chat.messages, avatarName, agents);
 }
 
 export function sanitizeChatExportFilename(
@@ -49,16 +76,18 @@ export function sanitizeChatExportFilename(
   return `${sanitized || "chat"}.md`;
 }
 
-interface ChatExportDependencies {
+export interface ChatExportDependencies {
   getChat: typeof getChat;
   save: typeof save;
   writeTextFile: typeof writeTextFile;
+  loadAgents?: () => Promise<Agent[]>;
 }
 
 const defaultChatExportDependencies: ChatExportDependencies = {
   getChat,
   save,
   writeTextFile,
+  loadAgents,
 };
 
 export async function exportChatToMarkdown(
@@ -66,6 +95,13 @@ export async function exportChatToMarkdown(
   avatarName: string,
   dependencies: ChatExportDependencies = defaultChatExportDependencies,
 ): Promise<void> {
+  const loadAgentsFn = dependencies.loadAgents ?? loadAgents;
+  let agents: Agent[] | undefined;
+  try {
+    agents = await loadAgentsFn();
+  } catch {
+    // Graceful fallback
+  }
   const chat = await dependencies.getChat(chatId);
 
   const filePath = await dependencies.save({
@@ -84,6 +120,6 @@ export async function exportChatToMarkdown(
 
   await dependencies.writeTextFile(
     filePath,
-    buildChatMarkdown(chat.messages, avatarName),
+    buildChatMarkdown(chat.messages, avatarName, agents),
   );
 }

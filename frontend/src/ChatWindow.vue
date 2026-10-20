@@ -46,6 +46,11 @@ import {
 import { boundCallChatToSelect } from "./services/audioCallBinding";
 import { setChatWindowTitle } from "./services/windowTitle";
 import { listenToBrokerEvent } from "./services/eventBroker";
+import {
+  loadAgents,
+  resolveAgentPortraitUrl,
+  resolveAgentName,
+} from "./services/agents";
 
 
 const uiConfig = ref<UiConfig>();
@@ -195,6 +200,20 @@ const selectedChat = computed(() => {
 const activeAgentKey = computed(
   () => selectedChat.value?.agent_key ?? "default",
 );
+
+function resolveMessagePortrait(message: { agent_id?: number | null }): string {
+  return resolveAgentPortraitUrl(message.agent_id, activeAgentKey.value);
+}
+
+function resolveMessageRole(message: { role: string; agent_id?: number | null }): string {
+  if (message.role === "user") {
+    return "Du";
+  }
+  return resolveAgentName(message.agent_id)
+    ?? selectedChat.value?.agent_name
+    ?? uiConfig.value?.name
+    ?? "";
+}
 
 const chatWindowTitle = computed(() => {
   return `${selectedChat.value?.title ?? "New Chat"} - Avalon`;
@@ -515,6 +534,10 @@ onMounted(async () => {
     }`;
     return;
   }
+
+  void loadAgents().catch((error) => {
+    console.error("[startup] failed to load agents", error);
+  });
 
   try {
     const unlisten = await listenToBrokerEvent(
@@ -1427,7 +1450,7 @@ function handleInputKeydown(event: KeyboardEvent) {
             <img
               v-if="message.role === 'assistant'"
               class="message-portrait message-portrait--agent"
-              :src="`${BACKEND_BASE_URL}/api/v1/assets/portraits/agents/${activeAgentKey}`"
+              :src="resolveMessagePortrait(message)"
               alt="Agent Portrait"
               data-testid="message-portrait-agent"
             >
@@ -1441,7 +1464,7 @@ function handleInputKeydown(event: KeyboardEvent) {
               :data-testid="`message-${message.role}`"
             >
               <div v-if="message.kind !== 'progress'" class="message-role">
-                {{ message.role === "user" ? "Du" : uiConfig?.name ?? "" }}
+                {{ resolveMessageRole(message) }}
               </div>
               <MarkdownMessage
                 v-if="message.kind !== 'progress'"

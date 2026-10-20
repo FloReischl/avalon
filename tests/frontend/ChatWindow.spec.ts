@@ -12,6 +12,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { clearAgentsCache } from "../../frontend/src/services/agents";
 
 enableAutoUnmount(afterEach);
 
@@ -22,6 +23,7 @@ Object.defineProperty(URL, "revokeObjectURL", {
 
 const {
   abortAudioRecordingMock,
+  getAgentsMock,
   getChatMock,
   getChatsMock,
   notifyTtsPlaybackEndedMock,
@@ -46,6 +48,7 @@ const {
 } = vi.hoisted(() => ({
 
   abortAudioRecordingMock: vi.fn(),
+  getAgentsMock: vi.fn(),
   getChatMock: vi.fn(),
   getChatsMock: vi.fn(),
   notifyTtsPlaybackEndedMock: vi.fn(),
@@ -79,6 +82,7 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
   return {
     ...original,
     abortAudioRecording: abortAudioRecordingMock,
+    getAgents: getAgentsMock,
     getChat: getChatMock,
     getChats: getChatsMock,
     notifyTtsPlaybackEnded: notifyTtsPlaybackEndedMock,
@@ -176,6 +180,32 @@ describe("ChatWindow", () => {
   beforeEach(() => {
     abortAudioRecordingMock.mockReset();
     abortAudioRecordingMock.mockResolvedValue(undefined);
+
+    getAgentsMock.mockReset();
+    getAgentsMock.mockResolvedValue([
+      {
+        id: 1,
+        key: "default",
+        name: "Frieda",
+        icon: "🤖",
+        portrait_url: "/api/v1/assets/portraits/agents/default",
+      },
+      {
+        id: 2,
+        key: "hedwig",
+        name: "Hedwig",
+        icon: "🦉",
+        portrait_url: "/api/v1/assets/portraits/agents/hedwig",
+      },
+      {
+        id: 3,
+        key: "coder",
+        name: "Coder",
+        icon: "💻",
+        portrait_url: "/api/v1/assets/portraits/agents/coder",
+      },
+    ]);
+    clearAgentsCache();
 
     getChatMock.mockReset();
 
@@ -2088,5 +2118,166 @@ describe("ChatWindow", () => {
     expect(agentPortrait.attributes("src")).toBe(
       "http://127.0.0.1:8095/api/v1/assets/portraits/agents/coder",
     );
+  });
+
+  it("renders respective agent portraits and metadata for messages from different agents in the same chat", async () => {
+    getChatsMock.mockResolvedValue([
+      {
+        id: 42,
+        agent_id: 2,
+        agent_key: "hedwig",
+        agent_name: "Hedwig",
+        title: "Multi-Agent Chat",
+        pinned: false,
+        created_at: "2026-09-07T10:00:00",
+      },
+    ]);
+
+    getChatMock.mockResolvedValue({
+      id: 42,
+      agent_id: 2,
+      agent_key: "hedwig",
+      agent_name: "Hedwig",
+      title: "Multi-Agent Chat",
+      pinned: false,
+      created_at: "2026-09-07T10:00:00",
+      messages: [
+        {
+          id: 1,
+          kind: "text",
+          role: "user",
+          content: "Hallo Frieda",
+          created_at: "2026-09-07T10:00:01",
+        },
+        {
+          id: 2,
+          kind: "text",
+          role: "assistant",
+          agent_id: 1,
+          content: "Hallo, ich bin Frieda!",
+          created_at: "2026-09-07T10:00:02",
+        },
+        {
+          id: 3,
+          kind: "text",
+          role: "user",
+          content: "/agent invite hedwig",
+          created_at: "2026-09-07T10:00:03",
+        },
+        {
+          id: 4,
+          kind: "text",
+          role: "assistant",
+          agent_id: 2,
+          content: "Hallo, ich bin Hedwig!",
+          created_at: "2026-09-07T10:00:04",
+        },
+        {
+          id: 5,
+          kind: "progress",
+          agent_id: 3,
+          created_at: "2026-09-07T10:00:05",
+          updated_at: "2026-09-07T10:00:06",
+          messages: ["Building code..."],
+          workflow_execution: {
+            id: 99,
+            workflow_key: "code-workflow",
+            state: "running",
+          },
+        },
+      ],
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+
+    const assistantRows = wrapper.findAll('[data-testid="message-row-assistant"]');
+    expect(assistantRows).toHaveLength(3);
+
+    // Turn 1 by Frieda (agent_id: 1)
+    const friedaPortrait = assistantRows[0].get('[data-testid="message-portrait-agent"]');
+    expect(friedaPortrait.attributes("src")).toBe(
+      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/default",
+    );
+    expect(
+      assistantRows[0].get('[data-testid="message-assistant"] .message-role').text(),
+    ).toBe("Frieda");
+
+    // Turn 2 by Hedwig (agent_id: 2)
+    const hedwigPortrait = assistantRows[1].get('[data-testid="message-portrait-agent"]');
+    expect(hedwigPortrait.attributes("src")).toBe(
+      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+    );
+    expect(
+      assistantRows[1].get('[data-testid="message-assistant"] .message-role').text(),
+    ).toBe("Hedwig");
+
+    // Turn 3 by Coder (agent_id: 3, progress message)
+    const coderPortrait = assistantRows[2].get('[data-testid="message-portrait-agent"]');
+    expect(coderPortrait.attributes("src")).toBe(
+      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/coder",
+    );
+  });
+
+  it("renders portrait of the active chat agent during streaming fallback", async () => {
+    getChatsMock.mockResolvedValue([
+      {
+        id: 42,
+        agent_id: 2,
+        agent_key: "hedwig",
+        agent_name: "Hedwig",
+        title: "Hedwig Chat",
+        pinned: false,
+        created_at: "2026-09-07T10:00:00",
+      },
+    ]);
+
+    getChatMock.mockResolvedValue({
+      id: 42,
+      agent_id: 2,
+      agent_key: "hedwig",
+      agent_name: "Hedwig",
+      title: "Hedwig Chat",
+      pinned: false,
+      created_at: "2026-09-07T10:00:00",
+      messages: [],
+    });
+
+    let streamResolve: () => void = () => {};
+    streamChatMessageMock.mockImplementation(async (_payload, handlers) => {
+      handlers.onChunk("Hedwig antwortet gerade...");
+      await new Promise<void>((resolve) => {
+        streamResolve = resolve;
+      });
+      handlers.onDone?.();
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+
+    const input = wrapper.get('[data-testid="chat-input"]');
+    await input.setValue("Frage an Hedwig");
+    await wrapper.get('[data-testid="send-chat"]').trigger("click");
+    await flushPromises();
+
+    // While stream is in progress:
+    const assistantRow = wrapper.get('[data-testid="message-row-assistant"]');
+    const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
+    expect(agentPortrait.attributes("src")).toBe(
+      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+    );
+    expect(
+      assistantRow.get('[data-testid="message-assistant"] .message-role').text(),
+    ).toBe("Hedwig");
+
+    // Finish streaming
+    streamResolve();
+    await flushPromises();
   });
 });

@@ -11,11 +11,32 @@ export interface ChatSummary {
   created_at: string;
 }
 
+export interface TextMessage {
+  id: number;
+  kind: "text";
+  role: "user" | "assistant";
+  content: string;
+  agent_id?: number | null;
+  created_at: string;
+  attachments: Attachment[];
+}
+
+export interface ProgressMessage {
+  id: number;
+  kind: "progress";
+  agent_id?: number | null;
+  created_at: string;
+  updated_at: string;
+  messages: string[];
+  workflow_execution: WorkflowExecution;
+}
+
 export interface ChatMessage {
   id?: number;
   kind?: "text" | "progress" | "audio";
   role: "user" | "assistant";
   content: string;
+  agent_id?: number | null;
   created_at?: string;
   attachments?: Attachment[];
   progress_messages?: string[];

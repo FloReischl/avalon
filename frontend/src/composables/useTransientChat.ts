@@ -75,6 +75,7 @@ function toChatMessage(message: PersistentMessage): ChatMessage {
     id: message.id,
     kind: "progress",
     role: "assistant",
+    agent_id: message.agent_id,
     content: "",
     created_at: message.created_at,
     progress_messages: message.messages,

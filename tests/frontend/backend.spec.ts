@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   abortAudioRecording,
+  getAgents,
   notifyTtsPlaybackEnded,
   startAudioRecording,
   streamAudioResponse,
@@ -218,3 +219,56 @@ describe("streamChatMessage", () => {
     );
   });
 });
+
+describe("getAgents", () => {
+  beforeEach(() => setAgentBearerToken("test-token"));
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("fetches and returns the list of agents", async () => {
+    const mockAgents = [
+      {
+        id: 1,
+        key: "default",
+        name: "Frieda",
+        icon: "🤖",
+        portrait_url: "/api/v1/assets/portraits/agents/default",
+      },
+      {
+        id: 2,
+        key: "hedwig",
+        name: "Hedwig",
+        icon: "🦉",
+        portrait_url: "/api/v1/assets/portraits/agents/hedwig",
+      },
+    ];
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(mockAgents), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const result = await getAgents();
+    expect(result).toEqual(mockAgents);
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:8095/api/v1/agents",
+      expect.objectContaining({
+        headers: expect.any(Headers),
+      }),
+    );
+  });
+
+  it("throws an error when agent list request fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("Internal Server Error", { status: 500 }),
+    );
+
+    await expect(getAgents()).rejects.toThrow(
+      "Agent list request failed with 500",
+    );
+  });
+});
+

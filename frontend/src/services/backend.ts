@@ -77,25 +77,15 @@ export interface ConversationMessage {
   content: string;
 }
 
-import type { ChatSummary } from "../types/chat";
-export type { ChatSummary };
+import type { ChatSummary, TextMessage, ProgressMessage } from "../types/chat";
+export type { ChatSummary, TextMessage, ProgressMessage };
 
-export interface TextMessage {
+export interface Agent {
   id: number;
-  kind: "text";
-  role: "user" | "assistant";
-  content: string;
-  created_at: string;
-  attachments: Attachment[];
-}
-
-export interface ProgressMessage {
-  id: number;
-  kind: "progress";
-  created_at: string;
-  updated_at: string;
-  messages: string[];
-  workflow_execution: WorkflowExecution;
+  key: string;
+  name: string;
+  icon: string;
+  portrait_url: string;
 }
 
 export type PersistentMessage = TextMessage | ProgressMessage;
@@ -170,6 +160,16 @@ export async function warmUpRuntime(): Promise<void> {
   if (!response.ok) {
     throw new Error(`Runtime warm-up failed with ${response.status}`);
   }
+}
+
+export async function getAgents(): Promise<Agent[]> {
+  const fetchFn = agentBearerToken ? authenticatedFetch : fetch;
+  const response = await fetchFn(`${BACKEND_BASE_URL}/api/v1/agents`);
+  if (!response.ok) {
+    throw new Error(`Agent list request failed with ${response.status}`);
+  }
+
+  return response.json() as Promise<Agent[]>;
 }
 
 export async function getChats(): Promise<ChatSummary[]> {
