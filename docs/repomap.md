@@ -150,7 +150,16 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── desktop
 │       │   └── avalon.desktop
 │       └── user.avalon
+│           ├── agents
+│           │   ├── frieda
+│           │   │   └── portrait.png
+│           │   ├── hedwig
+│           │   │   └── portrait.png
+│           │   └── mai-ling
+│           │       └── portrait.png
 │           ├── agents.yaml
+│           ├── assets
+│           │   └── unknown-portrait.png
 │           ├── avalon.sqlite
 │           ├── avatars
 │           │   ├── nsfw
@@ -170,6 +179,9 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │           ├── avatars.yaml
 │           ├── config.yaml
 │           ├── models.yaml
+│           ├── user
+│           │   └── user-portrait.png
+│           ├── user-settings.yaml
 │           └── workflows.yaml
 ├── deploy
 │   └── install-desktop-entry.sh
@@ -283,13 +295,14 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   ├── get-file-list.sh
 │   ├── inline-patch.sh
 │   ├── others
-│   │   ├── code2prompt-adrs.sh
-│   │   ├── code2prompt-code.sh
+│   │   ├── adrs.sh
+│   │   ├── all-code.sh
 │   │   ├── config_overwrite.sh
 │   │   ├── start-backend.sh
 │   │   └── start-frontend.sh
 │   ├── p2c.py
 │   ├── patch.sh
+│   ├── repomap-file-tree.sh
 │   └── start-tauri.sh
 ├── spikes
 │   ├── imaplib
@@ -360,11 +373,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_file_copy.py
 │   │   ├── test_health.py
 │   │   ├── test_help_command.py
-│   │   ├── test_inbox_confirmation.py
-│   │   ├── test_inbox_organizer.py
-│   │   ├── test_inbox_taxonomy_normalizer.py
-│   │   ├── test_inbox_thread_analyzer.py
-│   │   ├── test_inbox_thread_collector.py
 │   │   ├── test_llm_api.py
 │   │   ├── test_llm_command.py
 │   │   ├── test_mail.py
@@ -381,6 +389,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_notification_hub.py
 │   │   ├── test_ollama_runtime.py
 │   │   ├── test_persistence.py
+│   │   ├── test_portrait_assets_contract.py
 │   │   ├── test_proactive_permissions.py
 │   │   ├── test_runtime_blueprint.py
 │   │   ├── test_state.py
@@ -447,11 +456,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
     │   ├── client.py
     │   ├── confirmation.py
     │   ├── execution_manager.py
-    │   ├── inbox_confirmation.py
-    │   ├── inbox_organizer.py
-    │   ├── inbox_taxonomy_normalizer.py
-    │   ├── inbox_thread_analyzer.py
-    │   ├── inbox_thread_collector.py
     │   └── __init__.py
     ├── confirmation-test.py
     ├── create-podcast-list.py
@@ -460,7 +464,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
     ├── run_workflow_local.py
     └── test-workflow.py
 
-66 directories, 388 files
+72 directories, 386 files
 ```
 
 ## System
@@ -570,7 +574,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `backend/app/config.py`: eingefrorene `LlmConfig(key, model)`, `Settings`-Singleton. Relevante Felder: Netz/DB/CORS/Sprache, Audio-Silence, Kontextkompressions-Parameter, Ollama, `llm_models`, TTS-Engine/Device/Revision/Idle sowie Logging. `configure_logging()` konfiguriert Root-Logging auf INFO mit Logdatei und stderr-Stream. Für Start, Health, Runtime, Audio, TTS.
 - `backend/app/state.py`: prozesslokaler Avatar, aktives LLM, Inferenzzähler, Switch-Guard; Standard-LLM beim Start, nicht persistent; Modellwechsel während Inferenz blockieren.
 - `backend/app/commands`: async Commands mit registrierten, whitespace-normalisierten Keys variabler Länge; Registry löst Invocations case-insensitiv per längstem passenden Key auf Token-Grenzen auf, Rest bleibt Payload. Aktuell `/avatar set <key>`, `/llm set <key>`, `/agent invite <key-or-name-prefix> [-force]`, `/agent unload`, `/help [command-prefix]`. Commands liefern über `get_help()` ihre eigene Usage/Beschreibung/Optionen und dynamischen verfügbaren Werte; `HelpCommand` aggregiert diese Registry-basiert, ohne Command-Wissen zu duplizieren, und filtert exakt bzw. nach vollständigem Key-Prefix. Agent-Invite löst zuerst exakte Keys, dann eindeutige Namenspräfixe auf; `-force` ersetzt einen bereits zugeordneten Agenten. Invite/Unload wechseln die persistierte Chat/Agent-Autorisierungsidentität; der bestehende Chatverlauf bleibt erhalten. LLM: unbekannt/nicht verfügbar ablehnen, gleiches Modell No-op, altes unloaden, Ziel aufwärmen, erst dann publizieren; bei Warm-up-Fehler altes wiederherstellen, bei Fehlschlag terminieren.
-- `backend/app/main.py`: `create_app() -> FastAPI`, `StderrExceptionMiddleware`, Agent-ASGI-Grenze, `app`; validiert Konfiguration, initialisiert State, verlangt Standard-LLM in Ollama, warnt bei anderen, Alembic + MCP-Session-Lifespan, mountet `/mcp`. Fachliche API-/MCP-Requests lösen den lokalen unsigned Bearer-Token zentral zur `agent_id` auf; API-Requests erhalten sie im ASGI-Scope, MCP über request-lokalen Agent-Kontext.
+- `backend/app/main.py`: `create_app() -> FastAPI`, `StderrExceptionMiddleware`, Agent-ASGI-Grenze, `app`; validiert Konfiguration, initialisiert State und AgentsConfig, verlangt Standard-LLM in Ollama, warnt bei anderen, Alembic + MCP-Session-Lifespan, mountet `/mcp`. Fachliche API-/MCP-Requests lösen den lokalen unsigned Bearer-Token zentral zur `agent_id` auf; API-Requests erhalten sie im ASGI-Scope, MCP über request-lokalen Agent-Kontext; alle Pfade unter `/api/v1/assets/` sind tokenfrei.
 - `backend/app/mcp/security.py`: gemeinsames lokales Bearer-Tokenformat zur Agent-Identifikation; erzeugt Tokens aus `agent_id` und löst sie wieder auf. Der Token ist innerhalb Avalons Local-Only/Linux-User-Security-Grenze ein Identitätstransport, kein externes Security-Credential; keine Signatur oder Expiry.
 - `backend/app/api/router.py`: Health root; UI, Assets, Runtime, Chat, Chatmanagement, Authorization, zentraler Notification-SSE, Audio/Call, TTS unter `/api/v1`.
 - `backend/app/authorization`: `PermissionGuard`, konkrete Permission-Checks/Formatter, Authorization-Request-Manager, Typen/Exceptions und Runtime-Wiring.
@@ -581,7 +585,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `backend/app/api/routes/events.py`, `backend/app/services/notification_hub.py`: zentraler tokenfreier Notification-SSE `GET /api/v1/events`; aggregiert Authorization-Requests, Workflow-Confirmations und Workflow-Executions aus den bestehenden prozesslokalen Event-Managern. Eventtypen `authorization_requests_changed`, `workflow_confirmations_changed`, `workflow_execution`; initiale Invalidierung aller drei Typen, Keepalive nach 15 s Inaktivität, Subscription-Cleanup bei Disconnect/Cancellation. Keine Event-Persistenz oder Replay.
 - `backend/app/api/routes/runtime.py` — runtime control endpoints (warm-up).
 - `backend/app/api/routes/llm.py` — stateless LLM inference; `POST /api/v1/llm/text` accepts caller-supplied `system`/`user`/`assistant` messages and returns non-streaming text without chat context, persistence, or tool calling.
-- `backend/app/api/schemas.py`: öffentliche Verträge. `ChatRequest(chat_id?: positive int, message: non-empty)`, `ConversationMessage(role user|assistant, content)`, `AudioResponseRequest(messages, chat_id?)`, `HealthResponse`, Chat summary/detail (inkl. `pinned`, `compression_error_code`, Message-Attachments), Rename (max. 200), Pin, TTS, Playback-ended, UI-Konfiguration/Avatar/Sprite-Regionen.
+- `backend/app/api/schemas.py`: öffentliche Verträge. `ChatRequest(chat_id?: positive int, message: non-empty)`, `ConversationMessage(role user|assistant, content)`, `AudioResponseRequest(messages, chat_id?)`, `HealthResponse`, Chat summary/detail (inkl. `agent_key`, `pinned`, `compression_error_code`, Message-Attachments), Rename (max. 200), Pin, TTS, Playback-ended, UI-Konfiguration/Avatar/Sprite-Regionen.
 - `routes/health.py`: `health() -> HealthResponse`.
 - `routes/runtime.py`: `POST /api/v1/runtime/warm-up`, stateless best-effort, Inhalt verwerfen.
 - `routes/chat.py`: request-scoped ChatService mit Ollama/Persistenz und ToolRunner; `format_sse_event`, Chat-/Authorization-SSE und Fehlerabbildung; Cancellation unverändert.
@@ -590,11 +594,11 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `routes/audio.py`: Call status/start/end/turn-complete/speech-consume; recording start/abort/stop; dialog turn. Nutzt `AudioChatService`, `AudioCallState`, `ChatRepository`.
 - `routes/tts.py`: Synthese und Playback-Lifecycle; `TtsService`, Factory.
 - `routes/ui.py`: `GET /ui/config`, nur frontend-sichere effektive Standardavatar-Daten; fertige absolute Asset-URLs mit Prozess-Cache-Token, keine Persona/Instruktionen/Pfade/TTS.
-- `routes/assets.py`: Bilder `GET /assets/avatar/images/{key}`, Greeting `GET /assets/avatar/greeting`; nur validierter effektiver Avatar, keine Client-Pfade; fehlendes Greeting protokollieren/404.
-- `backend/app/user_config.py`: `~/.avalon/config.yaml` einmal laden, immutable; unbekannte Felder ablehnen. Relative Artefakte relativ zum Projekt; aktive Kokoro-Artefakte beim Start prüfen, inaktives Chatterbox-Referenzaudio nicht.
-- `backend/app/user_settings.py`: veränderliche Benutzerpräferenzen aus `~/.avalon/user-settings.yaml`; fehlende Datei/Keys verwenden Defaults, syntaktisch oder semantisch ungültige vorhandene Werte lassen den Start fehlschlagen. `avatar_zoom` ist ein Faktor von `0.5` bis `1.5`, Default `1.0`; Laufzeitänderungen werden persistiert, externe Änderungen während des Prozesses nicht nachgeladen.
+- `routes/assets.py`: Bilder `GET /assets/avatar/images/{key}`, Greeting `GET /assets/avatar/greeting`, Portraits `GET /assets/portraits/user` und `GET /assets/portraits/agents/{agent_key}`; case-insensitives Matching für Agent-Keys; fehlendes/unlesbares Portrait fällt mit Warning-Log auf `unknown_agent_portrait` zurück (HTTP 200); nur validierter effektiver Avatar für Avatar-Assets, keine Client-Pfade.
+- `backend/app/user_config.py`: `~/.avalon/config.yaml` einmal laden, immutable; unbekannte Felder ablehnen. Relative Artefakte relativ zum Projekt; aktive Kokoro-Artefakte sowie Pflichtfeld `ui.unknown_agent_portrait` (existierende Datei) beim Start prüfen, inaktives Chatterbox-Referenzaudio nicht.
+- `backend/app/user_settings.py`: veränderliche Benutzerpräferenzen aus `~/.avalon/user-settings.yaml`; fehlende Datei/Keys verwenden Defaults, syntaktisch oder semantisch ungültige vorhandene Werte lassen den Start fehlschlagen. `avatar_zoom` ist ein Faktor von `0.5` bis `1.5`, Default `1.0`; optionales `user_portrait` fällt in-memory auf `unknown_agent_portrait` zurück; Laufzeitänderungen werden persistiert, externe Änderungen während des Prozesses nicht nachgeladen.
 - `backend/app/avatars_config.py`: `~/.avalon/avatars.yaml` einmal laden, immutable; reine Darstellungs-/Asset-Konfiguration mit eindeutigen Avatar-Keys/Standardavatar/Animationen/Sprite-Regionen, Asset-Pfadgrenzen und Bilddateien. Persona/Instructions gehören ausschließlich zum Agenten; Greeting lazy/fehlend erlaubt.
-- `agents.yaml`: autoritative Agent-Konfiguration einschließlich Default-Agent, Persona/Instructions, optionalem Anzeige-`icon` und Permission-Catalog-Referenzen/-Sets; `icon` ist leer oder maximal ein Zeichen. Permission-Scopes dürfen strukturierte YAML-Werte enthalten und werden ohne Capability-spezifische Interpretation persistiert.
+- `agents.yaml`, `backend/app/agents_config.py`: autoritative Agent-Konfiguration einschließlich Default-Agent, Pflichtfeld `portrait: Path` (Tilde-Expansion und Normalisierung), Persona/Instructions, optionalem Anzeige-`icon` und Permission-Catalog-Referenzen/-Sets; `icon` ist leer oder maximal ein Zeichen. Singleton-Lifecycle via `initialize_agents_config()` und `get_agents_config()`. Permission-Scopes dürfen strukturierte YAML-Werte enthalten und werden ohne Capability-spezifische Interpretation persistiert.
 
 ### Backend: Dienste und Persistenz
 
@@ -637,7 +641,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `components/ConfirmationGrid.vue`: generischer Avalon-Grid-Renderer auf AG Grid Community; rendert Avalon-eigenes Grid-Modell mit sichtbaren/editierbaren Columns, Cell-Validation und Row-Multi-Selection. Gefilterte Selection-Aktionen und programmgesteuerte Updates bleiben über das generische Modell zugänglich; Permission- und Workflow-Confirmation-Semantik bleiben außerhalb des Renderers.
 
 - `App.vue`: Backend-Readiness/UI-Config, Avatar/Sprites (`standard/listening/thinking/speaking`, 1 s je Sprite), unabhängiger Pending-Ballon; Pending aggregiert Authorization-Requests und Workflow-Confirmations und wird über deren SSE-Invalidierungen neu geladen. CORS-lesbare Bilder, Alpha-Shapes, Drag-Schwelle, Doppelklick, Skalierung 50–150 % mit persistentem `avatar_zoom` aus `~/.avalon/user-settings.yaml`; serialisierte native Resize/Shape-Neuberechnung. Globaler Call: Warm-up, Greeting, Listener/Processing/TTS-Schleife, Event-Recovery statt Idle-Polling, TTS-Queue aus gebundenem Textchat, Exit. Abhängigkeiten: `uiConfig`, Lifecycle, InputShape, ChatWindow, AvatarState, AudioCallEvents, RuntimeWarmup, WindowDrag/Title.
-- `ChatWindow.vue`: New Chat + Sidebar (Pinned separat); CRUD/Export/Dialogs, Streaming, Markdown/Milkdown, Sidebar-Splitter, Nachrichtenaktionen/-zeiten, Workflow-Progress-Decorator, Read aloud, PTT mit Countdown/Quick-release, Call-Delegation und Event-Recovery. Export bietet Markdown als Datei-Download oder denselben Markdown-Inhalt per Clipboard; das Export-Submenu darf die Sidebar-Grenze überragen. ProgressMessages bleiben an ihrer ursprünglichen chronologischen Position; Workflow-SSE invalidiert den Zustand und löst Reload aus Persistenz aus. Send/Recording bei sichtbarer Generation blockiert, Composer bleibt editierbar; Text im aktiven Call außer laufendem gebundenem Turn möglich; Audio-Placeholder bis Transkript.
+- `ChatWindow.vue`: New Chat + Sidebar (Pinned separat); CRUD/Export/Dialogs, Streaming, Markdown/Milkdown, Sidebar-Splitter, Nachrichtenaktionen/-zeiten, Workflow-Progress-Decorator, Read aloud, PTT mit Countdown/Quick-release, Call-Delegation und Event-Recovery. Rendert bei jeder Nachricht ein kreisrundes 100px-Portrait (User rechts, Agent/Default links) neben dem Nachrichtenballon via `/api/v1/assets/portraits/...`. Export bietet Markdown als Datei-Download oder denselben Markdown-Inhalt per Clipboard; das Export-Submenu darf die Sidebar-Grenze überragen. ProgressMessages bleiben an ihrer ursprünglichen chronologischen Position; Workflow-SSE invalidiert den Zustand und löst Reload aus Persistenz aus. Send/Recording bei sichtbarer Generation blockiert, Composer bleibt editierbar; Text im aktiven Call außer laufendem gebundenem Turn möglich; Audio-Placeholder bis Transkript.
 - `services/backend.ts`: fachliche HTTP-Aufrufe verwenden zentral den aktuell gesetzten lokalen Agent-Bearer; `/ui/token?agent_id=...` liefert tokenfrei einen frischen Bearer für einen bekannten Agent. Beim Aktivieren eines persistierten Chats setzt `ChatWindow.vue` vor dessen fachlichen Requests einen frisch geladenen Token des effektiven Chat-Agents; separate Webviews besitzen eigenen Token-State. Persistierte Chat-CRUD, Text/Audio/Dialog-SSE, Workflow-Progress- und Workflow-Confirmation-Invalidierungen, Confirmation-Pending/Confirm/Cancel, TTS, Playback-Ende. Parsed `chat/processing/chunk/transcript_chunk/transcript_error/done/error`; `done` getrennt vom EOF, `AbortSignal`, unvollständige Streams ablehnen. Workflow-Invalidierungen führen zum Reload aus dem Backend statt zu einer zweiten Client-State-Wahrheit. Vor Änderung von API/Transport immer prüfen.
 - `composables/useTransientChat.ts`: sichtbarer/transienter und persistierter Zustand, parallele Chatstreams, same-chat-Sperre, EOF-Finalisierung, Rollback, Audio-Placeholder/Transkript/Kontext, Dialog-Pending-Übergang, stale Callbacks. Fehler mit Kontext nach `console.error`, erwartete Abbrüche ruhig.
 - `types/chat.ts`: Chat-Conversation unterscheidet persistierte Text-/Audio-Darstellung und Workflow-Progress; Progress enthält Workflow-/Lifecycle-Daten und den sichtbaren Message-Stack. Mit Hook/ChatWindow prüfen.
@@ -666,7 +670,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Runtime/LLM: `test_runtime_blueprint.py`, `test_ollama_runtime.py`, `test_llm_command.py`; reale Ollama-Integration `tests/integration/test_ollama_integration.py` (Marker, aktive lokale Gemma; Cancel bewusst nicht real).
 - Audio/STT: `test_audio_capture.py`, `test_audio_chat_contract.py`, `test_audio_dialog.py`, `test_audio_text_chat.py`, `test_whisper_stt.py`; reale faster-whisper-Transkription von `tests/data/german-transcription.wav` läuft im normalen Pytest-Lauf; Mikrofonintegration `tests/integration/test_audio_capture_integration.py` mit `AVALON_TEST_MICROPHONE=1`.
 - TTS: `test_tts_contract.py`, `test_tts_service.py`, `test_tts_factory.py`, `test_tts_kokoro.py`, `test_tts_blueprint.py`; Kokoro-Integration `tests/integration/test_kokoro_tts_integration.py` mit `AVALON_RUN_TTS_INTEGRATION=1` und Marker.
-- UI/User-Konfiguration: `test_ui_config_contract.py`, `test_user_config.py`, `test_config.py`, `test_health.py`.
+- UI/User-Konfiguration: `test_ui_config_contract.py`, `test_portrait_assets_contract.py`, `test_user_config.py`, `test_config.py`, `test_health.py`.
 - Commands/MCP/Musik/Web/Workflow/Content/File/Mail: `test_commands.py`, `test_mcp_music.py`, `test_mcp_web.py`, `test_mcp_content.py`, `test_audio_creation_service.py`, `test_file_copy.py`, `test_mail.py`, Workflow-MCP-/Service-/Runtime-Contract-Tests, `test_web_search_service.py`, `test_music_service.py`, `test_music_repository.py`, `test_music_adapters.py`; Agent-/MCP-/ToolRunner-Tests prüfen Bearer→Agent-Auflösung, agent-spezifische Discovery, zentrale Authorization, generischen Dispatch, Request-`_meta`-Kontext, Caching und Call-Deduplizierung. Mail-Tests prüfen Providerwechsel, Gmail-Metadaten/Thread-Suche, Special-Use-Ordner und Zeitgrenzen per Fake-IMAP. Integrationen: `tests/integration/test_music_mcp.py`; `test_api_documentation.py` generiert deterministisch `docs/api/openapi.json`, `fastapi.md` und `mcp.md` aus den tatsächlichen FastAPI- und MCP-Contracts; opt-in MCP/Ollama-Spike `test_mcp_ollama_tool_calling_spike.py` mit bewusst volatiler lokaler Modellmatrix.
 - Frontend: `tests/frontend/App.spec.ts`, `ChatWindow.spec.ts`, `ConfirmationWindow.spec.ts`, `ConfirmationGrid.spec.ts`, `useTransientChat.spec.ts`; bei konkreten Flows ggf. auch `backend.spec.ts`, `backend.dialog.spec.ts`, `useTransientChat.dialog.spec.ts`, `MarkdownMessage.spec.ts`, `externalLinks.spec.ts` prüfen. ConfirmationGrid-Tests decken die reale AG-Grid-Grenze einschließlich Modellabbildung, stabiler Row-IDs und Selection-Events ab.
 

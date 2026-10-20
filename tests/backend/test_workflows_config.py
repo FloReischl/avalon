@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from app.workflows_config import load_workflows_config
 
 
-WORKFLOW_FILE = Path(__file__).resolve().parents[1] / "data" / "test-workflow.py"
+WORKFLOW_FILE = Path(__file__).resolve().parents[2] / "workflows" / "test-workflow.py"
 
 
 def write_config(path: Path, workflows: list[dict[str, str]]) -> Path:
@@ -53,3 +53,24 @@ def test_missing_workflow_file_is_invalid(tmp_path: Path) -> None:
                 [{"key": "missing", "file_path": str(tmp_path / "missing.py")}],
             )
         )
+
+
+def test_loads_registered_workflow_with_relative_path(tmp_path: Path) -> None:
+    config = load_workflows_config(
+        write_config(tmp_path / "workflows.yaml", [{"key": "test-workflow", "file_path": "workflows/test-workflow.py"}])
+    )
+
+    assert config.get("test-workflow").file_path == WORKFLOW_FILE.resolve()
+
+
+def test_non_python_workflow_file_is_invalid(tmp_path: Path) -> None:
+    non_py = tmp_path / "workflow.txt"
+    non_py.write_text("dummy", encoding="utf-8")
+    with pytest.raises(ValidationError, match="Workflow file must be a Python file"):
+        load_workflows_config(
+            write_config(
+                tmp_path / "workflows.yaml",
+                [{"key": "test-workflow", "file_path": str(non_py)}],
+            )
+        )
+

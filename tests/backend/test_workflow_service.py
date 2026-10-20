@@ -12,9 +12,10 @@ from app.persistence.database import create_database_engine, create_session_fact
 from app.persistence.migrations import run_migrations
 from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
 from app.mcp.security import agent_from_authorization
+import app.user_config as user_config_mod
 
 
-WORKFLOW_FILE = Path(__file__).resolve().parents[1] / "data" / "test-workflow.py"
+WORKFLOW_FILE = Path(__file__).resolve().parents[2] / "workflows" / "test-workflow.py"
 OUTPUT_FILE = Path("/tmp/avalon/test-output.txt")
 
 
@@ -35,6 +36,11 @@ def configured_avatar_state(monkeypatch: pytest.MonkeyPatch) -> None:
             current_avatar=agent,
             get_agent=lambda key: agent if key == "default" else None,
         ),
+    )
+    monkeypatch.setattr(
+        user_config_mod,
+        "_user_config",
+        SimpleNamespace(chat_default_agent_key="default"),
     )
 
 

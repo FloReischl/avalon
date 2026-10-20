@@ -437,6 +437,14 @@ class GmailMailProvider:
         for i in range(0, len(idents_list), chunk_size):
             chunk = idents_list[i : i + chunk_size]
             joined = b",".join(chunk)
+            try:
+                status, data = self._command(self._client_or_raise().store, joined, "-X-GM-LABELS", '("\\Inbox")')
+                if status == "OK":
+                    continue
+            except (MailConnectionError, MailAuthenticationError):
+                raise
+            except Exception:
+                pass
             # move to 'all mail' (aka archive)
             try:
                 status, data = self._command(self._client_or_raise().uid, "MOVE", joined, all_mail_folder)
