@@ -102,6 +102,35 @@ def _render_fastapi_markdown(openapi: dict[str, Any]) -> str:
                     ]
                 )
 
+    schemas = openapi.get("components", {}).get("schemas", {})
+    if schemas:
+        lines.extend(
+            [
+                "## Schemas",
+                "",
+            ]
+        )
+        for schema_name in sorted(schemas):
+            schema = schemas[schema_name]
+            lines.extend(
+                [
+                    f"### `{schema_name}`",
+                    "",
+                ]
+            )
+            description = schema.get("description")
+            if description:
+                lines.extend([description, ""])
+
+            lines.extend(
+                [
+                    "```json",
+                    _json(schema),
+                    "```",
+                    "",
+                ]
+            )
+
     return "\n".join(lines).rstrip() + "\n"
 
 

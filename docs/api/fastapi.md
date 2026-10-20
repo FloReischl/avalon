@@ -1727,3 +1727,1377 @@ Operation ID: `health_health_get`
   }
 }
 ```
+
+## Schemas
+
+### `AgentTokenResponse`
+
+Bearer token for one persisted agent.
+
+```json
+{
+  "description": "Bearer token for one persisted agent.",
+  "properties": {
+    "agentBearerToken": {
+      "title": "Agentbearertoken",
+      "type": "string"
+    }
+  },
+  "required": [
+    "agentBearerToken"
+  ],
+  "title": "AgentTokenResponse",
+  "type": "object"
+}
+```
+
+### `AttachmentResponse`
+
+Metadata for one immutable attachment exposed to the UI.
+
+```json
+{
+  "description": "Metadata for one immutable attachment exposed to the UI.",
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "mime_type": {
+      "title": "Mime Type",
+      "type": "string"
+    },
+    "original_file_name": {
+      "title": "Original File Name",
+      "type": "string"
+    },
+    "size": {
+      "title": "Size",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "original_file_name",
+    "mime_type",
+    "size",
+    "created_at"
+  ],
+  "title": "AttachmentResponse",
+  "type": "object"
+}
+```
+
+### `AudioCallStartRequest`
+
+Start Avalon's one avatar audio call, optionally bound to a chat.
+
+```json
+{
+  "description": "Start Avalon's one avatar audio call, optionally bound to a chat.",
+  "properties": {
+    "chat_id": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Chat Id"
+    }
+  },
+  "title": "AudioCallStartRequest",
+  "type": "object"
+}
+```
+
+### `AudioCallStatusResponse`
+
+Frontend-visible state of Avalon's one avatar audio call.
+
+```json
+{
+  "description": "Frontend-visible state of Avalon's one avatar audio call.",
+  "properties": {
+    "active": {
+      "title": "Active",
+      "type": "boolean"
+    },
+    "chat_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Chat Id"
+    },
+    "pending_speech": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Pending Speech"
+    },
+    "turn_active": {
+      "title": "Turn Active",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "active",
+    "chat_id",
+    "turn_active"
+  ],
+  "title": "AudioCallStatusResponse",
+  "type": "object"
+}
+```
+
+### `AudioResponseRequest`
+
+Conversation context accompanying a completed audio turn.
+
+```json
+{
+  "description": "Conversation context accompanying a completed audio turn.",
+  "properties": {
+    "chat_id": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Chat Id"
+    },
+    "messages": {
+      "items": {
+        "$ref": "#/components/schemas/ConversationMessage"
+      },
+      "title": "Messages",
+      "type": "array"
+    }
+  },
+  "title": "AudioResponseRequest",
+  "type": "object"
+}
+```
+
+### `AuthorizationDecisionRequest`
+
+One browser decision for a pending authorization request.
+
+```json
+{
+  "description": "One browser decision for a pending authorization request.",
+  "properties": {
+    "approved_item_indexes": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Approved Item Indexes",
+      "type": "array"
+    },
+    "duration_seconds": {
+      "anyOf": [
+        {
+          "maximum": 31536000.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Duration Seconds"
+    }
+  },
+  "title": "AuthorizationDecisionRequest",
+  "type": "object"
+}
+```
+
+### `Body_upload_attachment_api_v1_messages__message_id__attachments_post`
+
+```json
+{
+  "properties": {
+    "file": {
+      "contentMediaType": "application/octet-stream",
+      "title": "File",
+      "type": "string"
+    }
+  },
+  "required": [
+    "file"
+  ],
+  "title": "Body_upload_attachment_api_v1_messages__message_id__attachments_post",
+  "type": "object"
+}
+```
+
+### `ChatDetailResponse`
+
+One persistent chat including its complete message history.
+
+```json
+{
+  "description": "One persistent chat including its complete message history.",
+  "properties": {
+    "agent_icon": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Icon"
+    },
+    "agent_id": {
+      "title": "Agent Id",
+      "type": "integer"
+    },
+    "agent_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Key"
+    },
+    "agent_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Name"
+    },
+    "compression_error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Compression Error Code"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "messages": {
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/TextMessageResponse"
+          },
+          {
+            "$ref": "#/components/schemas/ProgressMessageResponse"
+          }
+        ]
+      },
+      "title": "Messages",
+      "type": "array"
+    },
+    "pinned": {
+      "title": "Pinned",
+      "type": "boolean"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "pinned",
+    "agent_id",
+    "created_at",
+    "messages"
+  ],
+  "title": "ChatDetailResponse",
+  "type": "object"
+}
+```
+
+### `ChatRequest`
+
+One new text-chat turn.
+
+```json
+{
+  "description": "One new text-chat turn.",
+  "properties": {
+    "chat_id": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0.0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Chat Id"
+    },
+    "message": {
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "message"
+  ],
+  "title": "ChatRequest",
+  "type": "object"
+}
+```
+
+### `ChatSummaryResponse`
+
+One persistent chat for sidebar-style listings.
+
+```json
+{
+  "description": "One persistent chat for sidebar-style listings.",
+  "properties": {
+    "agent_icon": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Icon"
+    },
+    "agent_id": {
+      "title": "Agent Id",
+      "type": "integer"
+    },
+    "agent_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Key"
+    },
+    "agent_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Name"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "pinned": {
+      "title": "Pinned",
+      "type": "boolean"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "pinned",
+    "agent_id",
+    "created_at"
+  ],
+  "title": "ChatSummaryResponse",
+  "type": "object"
+}
+```
+
+### `ConversationMessage`
+
+One previous plain-text conversation message.
+
+```json
+{
+  "description": "One previous plain-text conversation message.",
+  "properties": {
+    "content": {
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "user",
+        "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "required": [
+    "role",
+    "content"
+  ],
+  "title": "ConversationMessage",
+  "type": "object"
+}
+```
+
+### `HTTPValidationError`
+
+```json
+{
+  "properties": {
+    "detail": {
+      "items": {
+        "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+    }
+  },
+  "title": "HTTPValidationError",
+  "type": "object"
+}
+```
+
+### `HealthResponse`
+
+Backend readiness information.
+
+```json
+{
+  "description": "Backend readiness information.",
+  "properties": {
+    "service": {
+      "title": "Service",
+      "type": "string"
+    },
+    "status": {
+      "const": "ok",
+      "default": "ok",
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service"
+  ],
+  "title": "HealthResponse",
+  "type": "object"
+}
+```
+
+### `LlmTextMessage`
+
+One message passed directly to the configured text model.
+
+```json
+{
+  "description": "One message passed directly to the configured text model.",
+  "properties": {
+    "content": {
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "required": [
+    "role",
+    "content"
+  ],
+  "title": "LlmTextMessage",
+  "type": "object"
+}
+```
+
+### `LlmTextRequest`
+
+Stateless non-streaming text inference request.
+
+```json
+{
+  "description": "Stateless non-streaming text inference request.",
+  "properties": {
+    "messages": {
+      "items": {
+        "$ref": "#/components/schemas/LlmTextMessage"
+      },
+      "minItems": 1,
+      "title": "Messages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "messages"
+  ],
+  "title": "LlmTextRequest",
+  "type": "object"
+}
+```
+
+### `LlmTextResponse`
+
+Stateless text inference result.
+
+```json
+{
+  "description": "Stateless text inference result.",
+  "properties": {
+    "content": {
+      "title": "Content",
+      "type": "string"
+    }
+  },
+  "required": [
+    "content"
+  ],
+  "title": "LlmTextResponse",
+  "type": "object"
+}
+```
+
+### `PendingAuthorizationRequestResponse`
+
+```json
+{
+  "properties": {
+    "context": {
+      "title": "Context",
+      "type": "string"
+    },
+    "default_expiry": {
+      "title": "Default Expiry",
+      "type": "integer"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "key": {
+      "title": "Key",
+      "type": "string"
+    },
+    "source_label": {
+      "title": "Source Label",
+      "type": "string"
+    },
+    "validity_type": {
+      "enum": [
+        "permanent",
+        "duration",
+        "range"
+      ],
+      "title": "Validity Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "context",
+    "key",
+    "items",
+    "validity_type",
+    "default_expiry",
+    "source_label"
+  ],
+  "title": "PendingAuthorizationRequestResponse",
+  "type": "object"
+}
+```
+
+### `ProactivePermissionGrantResponse`
+
+```json
+{
+  "properties": {
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "expires_at"
+  ],
+  "title": "ProactivePermissionGrantResponse",
+  "type": "object"
+}
+```
+
+### `ProactivePermissionResponse`
+
+```json
+{
+  "properties": {
+    "context": {
+      "title": "Context",
+      "type": "string"
+    },
+    "default_expiry": {
+      "title": "Default Expiry",
+      "type": "integer"
+    },
+    "grant": {
+      "anyOf": [
+        {
+          "$ref": "#/components/schemas/ProactivePermissionGrantResponse"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "key": {
+      "title": "Key",
+      "type": "string"
+    },
+    "read_only": {
+      "default": false,
+      "title": "Read Only",
+      "type": "boolean"
+    },
+    "validity_type": {
+      "enum": [
+        "permanent",
+        "duration",
+        "range"
+      ],
+      "title": "Validity Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "context",
+    "key",
+    "validity_type",
+    "default_expiry"
+  ],
+  "title": "ProactivePermissionResponse",
+  "type": "object"
+}
+```
+
+### `ProactivePermissionUpdateRequest`
+
+```json
+{
+  "properties": {
+    "expires_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Expires At"
+    },
+    "granted": {
+      "default": true,
+      "title": "Granted",
+      "type": "boolean"
+    }
+  },
+  "title": "ProactivePermissionUpdateRequest",
+  "type": "object"
+}
+```
+
+### `ProgressMessageResponse`
+
+```json
+{
+  "properties": {
+    "agent_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Id"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "kind": {
+      "const": "progress",
+      "default": "progress",
+      "title": "Kind",
+      "type": "string"
+    },
+    "messages": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Messages",
+      "type": "array"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "workflow_execution": {
+      "$ref": "#/components/schemas/WorkflowExecutionResponse"
+    }
+  },
+  "required": [
+    "id",
+    "created_at",
+    "updated_at",
+    "messages",
+    "workflow_execution"
+  ],
+  "title": "ProgressMessageResponse",
+  "type": "object"
+}
+```
+
+### `RenameChatRequest`
+
+Requested manual title for one persistent chat.
+
+```json
+{
+  "description": "Requested manual title for one persistent chat.",
+  "properties": {
+    "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "title": "RenameChatRequest",
+  "type": "object"
+}
+```
+
+### `SetChatPinnedRequest`
+
+Requested pinned state for one persistent chat.
+
+```json
+{
+  "description": "Requested pinned state for one persistent chat.",
+  "properties": {
+    "pinned": {
+      "title": "Pinned",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "pinned"
+  ],
+  "title": "SetChatPinnedRequest",
+  "type": "object"
+}
+```
+
+### `TextMessageResponse`
+
+```json
+{
+  "properties": {
+    "agent_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Id"
+    },
+    "attachments": {
+      "items": {
+        "$ref": "#/components/schemas/AttachmentResponse"
+      },
+      "title": "Attachments",
+      "type": "array"
+    },
+    "content": {
+      "title": "Content",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "kind": {
+      "const": "text",
+      "default": "text",
+      "title": "Kind",
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "user",
+        "assistant"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "role",
+    "content",
+    "created_at"
+  ],
+  "title": "TextMessageResponse",
+  "type": "object"
+}
+```
+
+### `TtsPlaybackEndedRequest`
+
+Identify the playback that has stopped in the frontend.
+
+```json
+{
+  "description": "Identify the playback that has stopped in the frontend.",
+  "properties": {
+    "playback_id": {
+      "minLength": 1,
+      "title": "Playback Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "playback_id"
+  ],
+  "title": "TtsPlaybackEndedRequest",
+  "type": "object"
+}
+```
+
+### `TtsRequest`
+
+Plain text to synthesize as local speech.
+
+```json
+{
+  "description": "Plain text to synthesize as local speech.",
+  "properties": {
+    "text": {
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "title": "TtsRequest",
+  "type": "object"
+}
+```
+
+### `UiAnimationResponse`
+
+One configured animation of the effective avatar.
+
+```json
+{
+  "description": "One configured animation of the effective avatar.",
+  "properties": {
+    "category": {
+      "title": "Category",
+      "type": "string"
+    },
+    "key": {
+      "title": "Key",
+      "type": "string"
+    },
+    "spriteSetUrl": {
+      "title": "Spriteseturl",
+      "type": "string"
+    },
+    "sprites": {
+      "items": {
+        "$ref": "#/components/schemas/UiSpriteRegionResponse"
+      },
+      "title": "Sprites",
+      "type": "array"
+    }
+  },
+  "required": [
+    "key",
+    "category",
+    "spriteSetUrl",
+    "sprites"
+  ],
+  "title": "UiAnimationResponse",
+  "type": "object"
+}
+```
+
+### `UiAvatarResponse`
+
+Frontend rendering configuration for the effective avatar.
+
+```json
+{
+  "description": "Frontend rendering configuration for the effective avatar.",
+  "properties": {
+    "animations": {
+      "items": {
+        "$ref": "#/components/schemas/UiAnimationResponse"
+      },
+      "title": "Animations",
+      "type": "array"
+    },
+    "greetingAudioUrl": {
+      "title": "Greetingaudiourl",
+      "type": "string"
+    },
+    "standard": {
+      "$ref": "#/components/schemas/UiStandardImageResponse"
+    }
+  },
+  "required": [
+    "greetingAudioUrl",
+    "standard",
+    "animations"
+  ],
+  "title": "UiAvatarResponse",
+  "type": "object"
+}
+```
+
+### `UiConfigResponse`
+
+Configuration intentionally exposed to the frontend.
+
+```json
+{
+  "description": "Configuration intentionally exposed to the frontend.",
+  "properties": {
+    "agentBearerToken": {
+      "title": "Agentbearertoken",
+      "type": "string"
+    },
+    "avatar": {
+      "$ref": "#/components/schemas/UiAvatarResponse"
+    },
+    "avatarZoom": {
+      "title": "Avatarzoom",
+      "type": "number"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "agentBearerToken",
+    "avatarZoom",
+    "avatar"
+  ],
+  "title": "UiConfigResponse",
+  "type": "object"
+}
+```
+
+### `UiSpriteRegionResponse`
+
+One rectangular sprite region exposed to the frontend.
+
+```json
+{
+  "description": "One rectangular sprite region exposed to the frontend.",
+  "properties": {
+    "height": {
+      "title": "Height",
+      "type": "integer"
+    },
+    "width": {
+      "title": "Width",
+      "type": "integer"
+    },
+    "x": {
+      "title": "X",
+      "type": "integer"
+    },
+    "y": {
+      "title": "Y",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "x",
+    "y",
+    "width",
+    "height"
+  ],
+  "title": "UiSpriteRegionResponse",
+  "type": "object"
+}
+```
+
+### `UiStandardImageResponse`
+
+Static base image of the effective avatar.
+
+```json
+{
+  "description": "Static base image of the effective avatar.",
+  "properties": {
+    "key": {
+      "const": "standard",
+      "default": "standard",
+      "title": "Key",
+      "type": "string"
+    },
+    "url": {
+      "title": "Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "url"
+  ],
+  "title": "UiStandardImageResponse",
+  "type": "object"
+}
+```
+
+### `UserSettingsUpdateRequest`
+
+Request payload for updating user settings.
+
+```json
+{
+  "description": "Request payload for updating user settings.",
+  "properties": {
+    "avatarZoom": {
+      "anyOf": [
+        {
+          "maximum": 1.5,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Avatarzoom"
+    },
+    "avatar_zoom": {
+      "anyOf": [
+        {
+          "maximum": 1.5,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Avatar Zoom"
+    }
+  },
+  "title": "UserSettingsUpdateRequest",
+  "type": "object"
+}
+```
+
+### `ValidationError`
+
+```json
+{
+  "properties": {
+    "ctx": {
+      "title": "Context",
+      "type": "object"
+    },
+    "input": {
+      "title": "Input"
+    },
+    "loc": {
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "title": "Location",
+      "type": "array"
+    },
+    "msg": {
+      "title": "Message",
+      "type": "string"
+    },
+    "type": {
+      "title": "Error Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "loc",
+    "msg",
+    "type"
+  ],
+  "title": "ValidationError",
+  "type": "object"
+}
+```
+
+### `WorkflowConfirmationRequest`
+
+```json
+{
+  "properties": {
+    "rows": {
+      "title": "Rows"
+    },
+    "schema": {
+      "title": "Schema"
+    }
+  },
+  "required": [
+    "schema",
+    "rows"
+  ],
+  "title": "WorkflowConfirmationRequest",
+  "type": "object"
+}
+```
+
+### `WorkflowConfirmationResponse`
+
+```json
+{
+  "properties": {
+    "execution_id": {
+      "title": "Execution Id",
+      "type": "integer"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "rows": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Rows",
+      "type": "array"
+    },
+    "schema": {
+      "additionalProperties": true,
+      "title": "Schema",
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "execution_id",
+    "schema",
+    "rows"
+  ],
+  "title": "WorkflowConfirmationResponse",
+  "type": "object"
+}
+```
+
+### `WorkflowConfirmationSubmitRequest`
+
+```json
+{
+  "properties": {
+    "rows": {
+      "title": "Rows"
+    }
+  },
+  "required": [
+    "rows"
+  ],
+  "title": "WorkflowConfirmationSubmitRequest",
+  "type": "object"
+}
+```
+
+### `WorkflowExecutionResponse`
+
+```json
+{
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "state": {
+      "enum": [
+        "running",
+        "pending",
+        "completed",
+        "failed",
+        "aborted"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "workflow_key": {
+      "title": "Workflow Key",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "workflow_key",
+    "state"
+  ],
+  "title": "WorkflowExecutionResponse",
+  "type": "object"
+}
+```
+
+### `WorkflowRuntimeUpdateRequest`
+
+```json
+{
+  "properties": {
+    "progress_content": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Progress Content"
+    },
+    "state": {
+      "anyOf": [
+        {
+          "enum": [
+            "running",
+            "pending",
+            "completed",
+            "failed",
+            "aborted"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "State"
+    }
+  },
+  "title": "WorkflowRuntimeUpdateRequest",
+  "type": "object"
+}
+```
