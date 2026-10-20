@@ -22,7 +22,7 @@ from app.mcp.security import bearer_token_for_agent
 
 router = APIRouter(prefix="/ui", tags=["ui"])
 
-_AVATAR_ASSET_CACHE_TOKEN = uuid4().hex
+_UI_ASSET_CACHE_TOKEN = uuid4().hex
 
 
 def _absolute_url(request: Request, path: str) -> str:
@@ -36,7 +36,17 @@ def _avatar_asset_url(
 ) -> str:
     return (
         f"{_absolute_url(request, path)}"
-        f"?v={_AVATAR_ASSET_CACHE_TOKEN}-{avatar_key}"
+        f"?v={_UI_ASSET_CACHE_TOKEN}-{avatar_key}"
+    )
+
+
+def agent_portrait_asset_url(
+    request: Request,
+    agent_key: str,
+) -> str:
+    return (
+        f"{_absolute_url(request, f'/api/v1/assets/portraits/agents/{agent_key}')}"
+        f"?v={_UI_ASSET_CACHE_TOKEN}-{agent_key}"
     )
 
 
