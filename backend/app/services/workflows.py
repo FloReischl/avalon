@@ -102,7 +102,10 @@ class WorkflowService:
         )
 
         execution = repository.create(
-            chat_id, invocation_id, workflow_key,
+            chat_id,
+            invocation_id,
+            workflow_key,
+            agent_id=chat.agent_id,
         )
         self._publish(execution)
         envelope = {

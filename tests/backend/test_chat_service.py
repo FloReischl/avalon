@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.commands import CommandContext, CommandRegistry
+from app.commands.agent import AgentInviteCommand
 
 from app.persistence.chat_repository import ChatRepository
 from app.persistence.database import (
@@ -15,17 +16,27 @@ from app.persistence.database import (
     create_session_factory,
 )
 from app.persistence.migrations import run_migrations
+from app.persistence.models import Agent
 from app.services.chat import (
     ChatCompressionFailedError,
     ChatNotFoundError,
     ChatService,
 )
+from sqlalchemy import select
 
 
 DEFAULT_AGENT = SimpleNamespace(
     key="default",
+    name="Frieda",
     persona="Du bist Frieda.",
     instructions="Antworte kurz.",
+)
+
+HEDWIG_AGENT = SimpleNamespace(
+    key="hedwig",
+    name="Hedwig",
+    persona="Du bist Hedwig.",
+    instructions="Hilf beim Forschen.",
 )
 
 
@@ -94,6 +105,8 @@ async def test_new_turn_persists_user_and_complete_assistant(service) -> None:
         ("user", "Hallo"),
         ("assistant", "Hallo Flo"),
     ]
+    assert messages[0].agent_id is None
+    assert messages[1].agent_id == 1
 
 
 @pytest.mark.asyncio
@@ -391,6 +404,69 @@ async def test_model_context_contains_all_uncompressed_messages(service) -> None
     assert runtime.messages[0]["content"].startswith("Aktuelles Datum und Uhrzeit: ")
     assert runtime.messages[2]["content"] == "Message 0"
     assert runtime.messages[-1]["content"] == "Message 100"
+
+
+@pytest.mark.asyncio
+async def test_assistant_messages_preserve_agent_id_across_agent_invites(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "avalon.sqlite"
+    run_migrations(path)
+    engine = create_database_engine(path)
+    session_factory = create_session_factory(engine)
+    repository = ChatRepository(session_factory)
+
+    try:
+        with session_factory() as session:
+            default_agent = session.scalar(select(Agent).where(Agent.key == "default"))
+            assert default_agent is not None
+            default_agent_id = default_agent.id
+
+            hedwig = Agent(key="hedwig", name="Hedwig", icon="🦉")
+            session.add(hedwig)
+            session.commit()
+            session.refresh(hedwig)
+            hedwig_id = hedwig.id
+
+        runtime = FakeRuntime(["Antwort"])
+        registry = CommandRegistry()
+        registry.register(AgentInviteCommand(repository, (DEFAULT_AGENT, HEDWIG_AGENT)))
+
+        chat_service = ChatService(
+            runtime,
+            repository,
+            command_registry=registry,
+            agents=(DEFAULT_AGENT, HEDWIG_AGENT),
+        )
+
+        # Turn 1: user sends "Frage 1" with default agent
+        turn_1 = chat_service.start_turn(None, "Frage 1")
+        _ = [chunk async for chunk in chat_service.stream_response(turn_1)]
+
+        # Turn 2: invite hedwig
+        turn_2 = chat_service.start_turn(turn_1.chat_id, "/agent invite hedwig -force")
+        _ = [chunk async for chunk in chat_service.stream_response(turn_2)]
+
+        # Turn 3: user sends "Frage 2" with hedwig
+        turn_3 = chat_service.start_turn(turn_1.chat_id, "Frage 2")
+        _ = [chunk async for chunk in chat_service.stream_response(turn_3)]
+
+        messages = repository.get_messages(turn_1.chat_id)
+        assert len(messages) == 6
+        assert messages[0].role == "user"
+        assert messages[0].agent_id is None
+        assert messages[1].role == "assistant"
+        assert messages[1].agent_id == default_agent_id
+        assert messages[2].role == "user"
+        assert messages[2].agent_id is None
+        assert messages[3].role == "assistant"
+        assert messages[3].agent_id == hedwig_id
+        assert messages[4].role == "user"
+        assert messages[4].agent_id is None
+        assert messages[5].role == "assistant"
+        assert messages[5].agent_id == hedwig_id
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":

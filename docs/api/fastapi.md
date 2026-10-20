@@ -9,6 +9,35 @@ The complete machine-readable contract is available in `openapi.json`.
 
 ## Endpoints
 
+### `GET /api/v1/agents`
+
+List Agents
+
+Return all configured and reconciled agents.
+
+Operation ID: `list_agents_api_v1_agents_get`
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "items": {
+            "$ref": "#/components/schemas/AgentResponse"
+          },
+          "title": "Response List Agents Api V1 Agents Get",
+          "type": "array"
+        }
+      }
+    },
+    "description": "Successful Response"
+  }
+}
+```
+
 ### `GET /api/v1/assets/avatar/greeting`
 
 Avatar Greeting Audio
@@ -1729,6 +1758,47 @@ Operation ID: `health_health_get`
 ```
 
 ## Schemas
+
+### `AgentResponse`
+
+Public representation of one configured and persisted agent.
+
+```json
+{
+  "description": "Public representation of one configured and persisted agent.",
+  "properties": {
+    "icon": {
+      "title": "Icon",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "key": {
+      "title": "Key",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "portrait_url": {
+      "title": "Portrait Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "key",
+    "name",
+    "icon",
+    "portrait_url"
+  ],
+  "title": "AgentResponse",
+  "type": "object"
+}
+```
 
 ### `AgentTokenResponse`
 

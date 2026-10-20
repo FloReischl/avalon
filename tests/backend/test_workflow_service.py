@@ -84,7 +84,9 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         assert envelope["avalon"]["current_datetime"].endswith(
             "(Europe/Berlin)\nAktueller Ort: München, Deutschland"
         )
-        assert WorkflowExecutionRepository(factory).get(execution_id).state == "completed"
+        execution = WorkflowExecutionRepository(factory).get(execution_id)
+        assert execution.state == "completed"
+        assert execution.progress_message.agent_id == chat.agent_id
     finally:
         engine.dispose()
 

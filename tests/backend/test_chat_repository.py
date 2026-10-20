@@ -482,3 +482,58 @@ def test_create_chat_with_message_supports_message_agent_id(repository) -> None:
     assert second_msg.agent is not None
     assert second_msg.agent.key == "coder"
 
+
+def test_list_agents_returns_all_agents_ordered_by_id(repository) -> None:
+    repo, session_factory = repository
+    with session_factory() as session:
+        session.add_all(
+            [
+                Agent(key="zeta", name="Zeta Agent", icon="⚡"),
+                Agent(key="alpha", name="Alpha Agent", icon="🅰️"),
+            ]
+        )
+        session.commit()
+
+    agents = repo.list_agents()
+    assert len(agents) >= 3  # default agent + zeta + alpha
+    keys = [a.key for a in agents]
+    assert "default" in keys
+    assert "zeta" in keys
+    assert "alpha" in keys
+    ids = [a.id for a in agents]
+    assert ids == sorted(ids)
+
+
+def test_add_message_defaults_assistant_agent_id_to_chat_agent(repository) -> None:
+    repo, session_factory = repository
+    with session_factory() as session:
+        agent = Agent(key="expert", name="Expert", icon="🎓")
+        session.add(agent)
+        session.commit()
+        session.refresh(agent)
+        agent_id = agent.id
+
+    chat = repo.create_chat("Expert Chat", agent_id=agent_id)
+    user_msg = repo.add_message(chat.id, "user", "Question")
+    assistant_msg = repo.add_message(chat.id, "assistant", "Answer without explicit agent_id")
+
+    assert user_msg.agent_id is None
+    assert assistant_msg.agent_id == agent_id
+
+
+def test_create_chat_with_message_defaults_assistant_to_chat_agent(repository) -> None:
+    repo, session_factory = repository
+    with session_factory() as session:
+        agent = Agent(key="greeter", name="Greeter", icon="👋")
+        session.add(agent)
+        session.commit()
+        session.refresh(agent)
+        agent_id = agent.id
+
+    chat = repo.create_chat_with_message(
+        "Welcome Chat", "assistant", "Welcome!", agent_id=agent_id
+    )
+    msg = repo.get_messages(chat.id)[0]
+    assert msg.agent_id == agent_id
+
+

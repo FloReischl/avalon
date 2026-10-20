@@ -2,13 +2,29 @@
 
 from fastapi import APIRouter
 
-from app.api.routes import attachments, authorization, assets, audio, chat, chats, events, health, llm, runtime, tts, ui, workflows
+from app.api.routes import (
+    agents,
+    attachments,
+    authorization,
+    assets,
+    audio,
+    chat,
+    chats,
+    events,
+    health,
+    llm,
+    runtime,
+    tts,
+    ui,
+    workflows,
+)
 
 
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(ui.router, prefix="/api/v1")
 api_router.include_router(assets.router, prefix="/api/v1")
+api_router.include_router(agents.router, prefix="/api/v1")
 api_router.include_router(chat.router, prefix="/api/v1")
 api_router.include_router(authorization.router, prefix="/api/v1")
 api_router.include_router(events.router, prefix="/api/v1")

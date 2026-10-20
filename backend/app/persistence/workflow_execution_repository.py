@@ -32,11 +32,12 @@ class WorkflowExecutionRepository:
             chat = session.get(Chat, chat_id)
             if chat is None:
                 raise ValueError(f"Chat {chat_id} does not exist.")
+            effective_agent_id = agent_id if agent_id is not None else chat.agent_id
             message = ProgressMessage(
                 chat_id=chat_id,
                 invocation_id=invocation_id,
                 seq=chat.next_message_seq,
-                agent_id=agent_id,
+                agent_id=effective_agent_id,
             )
             chat.next_message_seq += 1
             execution = WorkflowExecution(

@@ -46,9 +46,15 @@ class ChatRepository:
         self._validate_message(role, content)
 
         with self._session_factory() as session:
+            resolved_agent_id = self._resolve_agent_id(session, agent_id)
+            effective_message_agent_id = (
+                message_agent_id
+                if message_agent_id is not None
+                else (resolved_agent_id if role == "assistant" else None)
+            )
             chat = Chat(
                 title=normalized_title,
-                agent_id=self._resolve_agent_id(session, agent_id),
+                agent_id=resolved_agent_id,
                 next_message_seq=2,
             )
             message = TextMessage(
@@ -56,7 +62,7 @@ class ChatRepository:
                 role=role,
                 content=content,
                 seq=1,
-                agent_id=message_agent_id,
+                agent_id=effective_message_agent_id,
             )
             session.add_all([chat, message])
             session.commit()
@@ -74,21 +80,28 @@ class ChatRepository:
         self._validate_message(role, content)
 
         with self._session_factory() as session:
-            next_sequence = session.execute(
+            row = session.execute(
                 update(Chat)
                 .where(Chat.id == chat_id)
                 .values(next_message_seq=Chat.next_message_seq + 1)
-                .returning(Chat.next_message_seq)
-            ).scalar_one_or_none()
-            if next_sequence is None:
+                .returning(Chat.next_message_seq, Chat.agent_id)
+            ).one_or_none()
+            if row is None:
                 raise ValueError(f"Chat {chat_id} does not exist.")
+
+            next_sequence, chat_agent_id = row
+            effective_agent_id = (
+                agent_id
+                if agent_id is not None
+                else (chat_agent_id if role == "assistant" else None)
+            )
 
             message = TextMessage(
                 chat_id=chat_id,
                 role=role,
                 content=content,
                 seq=next_sequence - 1,
-                agent_id=agent_id,
+                agent_id=effective_agent_id,
             )
             session.add(message)
             session.commit()
@@ -131,6 +144,11 @@ class ChatRepository:
         """Resolve one reconciled agent by persistent id."""
         with self._session_factory() as session:
             return session.get(Agent, agent_id)
+
+    def list_agents(self) -> list[Agent]:
+        """Return all reconciled agents ordered by id."""
+        with self._session_factory() as session:
+            return list(session.scalars(select(Agent).order_by(Agent.id)).all())
 
     def assign_agent(self, chat_id: int, agent_id: int) -> bool:
         """Atomically replace a chat agent."""
@@ -366,7 +384,10 @@ class ChatRepository:
         """Use the reconciled default agent for ordinary chats."""
         if agent_id is not None:
             return agent_id
-        default_agent_key = get_user_config().chat_default_agent_key
+        try:
+            default_agent_key = get_user_config().chat_default_agent_key
+        except RuntimeError:
+            default_agent_key = "default"
         agent = session.scalar(select(Agent).where(Agent.key == default_agent_key))
         if agent is None:
             raise RuntimeError("The default agent has not been reconciled.")

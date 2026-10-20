@@ -1,6 +1,40 @@
 {
   "components": {
     "schemas": {
+      "AgentResponse": {
+        "description": "Public representation of one configured and persisted agent.",
+        "properties": {
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "portrait_url": {
+            "title": "Portrait Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "icon",
+          "portrait_url"
+        ],
+        "title": "AgentResponse",
+        "type": "object"
+      },
       "AgentTokenResponse": {
         "description": "Bearer token for one persisted agent.",
         "properties": {
@@ -1143,6 +1177,32 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/agents": {
+      "get": {
+        "description": "Return all configured and reconciled agents.",
+        "operationId": "list_agents_api_v1_agents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentResponse"
+                  },
+                  "title": "Response List Agents Api V1 Agents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Agents",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
     "/api/v1/assets/avatar/greeting": {
       "get": {
         "description": "Return the configured greeting audio of the effective avatar.",

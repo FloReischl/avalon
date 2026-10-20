@@ -134,10 +134,12 @@ class ChatService:
         """Stream a response and persist it only after successful completion."""
         if turn.command_response is not None:
             yield turn.command_response
+            agent_id = self._repository.get_agent_id(turn.chat_id)
             self._repository.add_message(
                 turn.chat_id,
                 "assistant",
                 turn.command_response,
+                agent_id=agent_id,
             )
             return
 
@@ -148,10 +150,12 @@ class ChatService:
             )
 
             yield command_response
+            agent_id = self._repository.get_agent_id(turn.chat_id)
             self._repository.add_message(
                 turn.chat_id,
                 "assistant",
                 command_response,
+                agent_id=agent_id,
             )
             return
 
@@ -175,13 +179,23 @@ class ChatService:
 
         response = "".join(response_chunks)
         if response:
-            self._repository.add_message(turn.chat_id, "assistant", response)
+            agent_id = self._repository.get_agent_id(turn.chat_id)
+            self._repository.add_message(
+                turn.chat_id,
+                "assistant",
+                response,
+                agent_id=agent_id,
+            )
 
     def persist_stream_error(self, turn: ChatTurn, error: Exception) -> None:
         """Persist one safe visible error without leaking technical diagnostics."""
         del error
+        agent_id = self._repository.get_agent_id(turn.chat_id)
         self._repository.add_message(
-            turn.chat_id, "assistant", "Die Antwort konnte nicht erzeugt werden."
+            turn.chat_id,
+            "assistant",
+            "Die Antwort konnte nicht erzeugt werden.",
+            agent_id=agent_id,
         )
 
     def _context_identity(self, agent_id: int | None):

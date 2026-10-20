@@ -61,6 +61,16 @@ class AgentTokenResponse(BaseModel):
     agentBearerToken: str
 
 
+class AgentResponse(BaseModel):
+    """Public representation of one configured and persisted agent."""
+
+    id: int
+    key: str
+    name: str
+    icon: str
+    portrait_url: str
+
+
 class UserSettingsUpdateRequest(BaseModel):
     """Request payload for updating user settings."""
 

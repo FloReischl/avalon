@@ -77,6 +77,7 @@ class WorkflowExecutionManager:
                     chat_id=chat.id,
                     invocation_id=invocation_id,
                     seq=chat.next_message_seq,
+                    agent_id=chat.agent_id,
                 )
                 chat.next_message_seq += 1
                 execution = WorkflowExecution(
