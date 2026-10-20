@@ -81,6 +81,78 @@ Operation ID: `avatar_image_api_v1_assets_avatar_images__key__get`
 }
 ```
 
+### `GET /api/v1/assets/portraits/agents/{agent_key}`
+
+Agent Portrait
+
+Return the configured agent portrait or fallback to unknown agent portrait.
+
+Operation ID: `agent_portrait_api_v1_assets_portraits_agents__agent_key__get`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "agent_key",
+    "required": true,
+    "schema": {
+      "title": "Agent Key",
+      "type": "string"
+    }
+  }
+]
+```
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {}
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
+### `GET /api/v1/assets/portraits/user`
+
+User Portrait
+
+Return the user portrait image or fallback to unknown agent portrait.
+
+Operation ID: `user_portrait_api_v1_assets_portraits_user_get`
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {}
+      }
+    },
+    "description": "Successful Response"
+  }
+}
+```
+
 ### `GET /api/v1/attachments/{attachment_id}/download`
 
 Download Attachment

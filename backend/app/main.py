@@ -23,7 +23,7 @@ from app.runtime.ollama import OllamaRuntime
 from app.state import initialize_avalon_state
 from app.user_config import initialize_user_config
 from app.user_settings import initialize_user_settings
-from app.agents_config import load_agents_config
+from app.agents_config import initialize_agents_config, load_agents_config
 from app.workflows_config import initialize_workflows_config
 from app.services.workflows import WorkflowService
 
@@ -71,7 +71,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             user_settings = initialize_user_settings()
             avatars_config = initialize_avatars_config()
             models_config = initialize_models_config()
-            agents_config = load_agents_config()
+            agents_config = initialize_agents_config()
             initialize_workflows_config()
             initialize_avalon_state(
                 user_config,

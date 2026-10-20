@@ -604,6 +604,18 @@ Get one mail with its preferred body, as LLM-friendly plaintext by default.
       ],
       "title": "Newest Message Date"
     },
+    "oldest_inbox_message_date": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Oldest Inbox Message Date"
+    },
     "oldest_message_date": {
       "anyOf": [
         {
@@ -622,7 +634,8 @@ Get one mail with its preferred body, as LLM-friendly plaintext by default.
     "inbox_messages_count",
     "inbox_unread_count",
     "oldest_message_date",
-    "newest_message_date"
+    "newest_message_date",
+    "oldest_inbox_message_date"
   ],
   "title": "MailProviderStats",
   "type": "object"
@@ -759,6 +772,15 @@ Get one mail with its preferred body, as LLM-friendly plaintext by default.
 
 ```json
 {
+  "properties": {
+    "result": {
+      "title": "Result",
+      "type": "null"
+    }
+  },
+  "required": [
+    "result"
+  ],
   "title": "set_categories_batchOutput",
   "type": "object"
 }

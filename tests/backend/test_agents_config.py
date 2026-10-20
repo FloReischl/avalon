@@ -4,7 +4,13 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.agents_config import PROJECT_ROOT, load_agents_config
+import app.agents_config as agents_config_module
+from app.agents_config import (
+    PROJECT_ROOT,
+    get_agents_config,
+    initialize_agents_config,
+    load_agents_config,
+)
 
 
 def test_load_agents_config_canonicalizes_nested_scope_key_order(tmp_path: Path) -> None:
@@ -139,3 +145,69 @@ def test_agent_portrait_expands_tilde_and_normalizes(
 
     config = load_agents_config(path)
     assert config.agents[0].portrait == (fake_home / "agents" / "hedwig.png").resolve()
+
+
+def test_agents_config_is_initialized_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "agents.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "agents": [
+                    {
+                        "name": "Hedwig",
+                        "key": "podcast",
+                        "portrait": "/assets/hedwig.png",
+                        "persona": "P",
+                        "instructions": "I",
+                        "permissions": [],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(agents_config_module, "_agents_config", None)
+
+    first = initialize_agents_config(path)
+    path.write_text("invalid: [", encoding="utf-8")
+    second = initialize_agents_config(path)
+
+    assert second is first
+
+
+def test_get_agents_config_raises_when_uninitialized(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(agents_config_module, "_agents_config", None)
+
+    with pytest.raises(RuntimeError, match="Agent configuration has not been initialized"):
+        get_agents_config()
+
+
+def test_get_agents_config_returns_initialized_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "agents.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "agents": [
+                    {
+                        "name": "Hedwig",
+                        "key": "podcast",
+                        "portrait": "/assets/hedwig.png",
+                        "persona": "P",
+                        "instructions": "I",
+                        "permissions": [],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(agents_config_module, "_agents_config", None)
+
+    initialized = initialize_agents_config(path)
+    assert get_agents_config() is initialized

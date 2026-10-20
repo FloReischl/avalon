@@ -70,6 +70,11 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
         "initialize_user_config",
         lambda: SimpleNamespace(chat=object()),
     )
+    monkeypatch.setattr(
+        main_module,
+        "initialize_agents_config",
+        lambda: SimpleNamespace(agents=[]),
+    )
     monkeypatch.setattr(main_module, "load_agents_config", lambda: SimpleNamespace(agents=[]))
     monkeypatch.setattr(main_module, "initialize_workflows_config", lambda: object())
     monkeypatch.setattr(main_module, "initialize_avalon_state", lambda *_: None)

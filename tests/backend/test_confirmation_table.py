@@ -1,8 +1,12 @@
 """Focused contracts for the workflow confirmation table builder."""
 
+import sys
 from datetime import date, datetime
+from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[2] / "workflows"))
 
 from avalon_workflows import ConfirmationTable
 

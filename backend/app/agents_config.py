@@ -89,7 +89,25 @@ class AgentsConfig(StrictAgentsConfigModel):
         return self
 
 
+_agents_config: AgentsConfig | None = None
+
+
 def load_agents_config(path: Path = AGENTS_CONFIG_PATH) -> AgentsConfig:
     """Load and fully validate the authoritative agent configuration."""
     raw = path.read_text(encoding="utf-8")
     return AgentsConfig.model_validate(yaml.safe_load(raw))
+
+
+def initialize_agents_config(path: Path = AGENTS_CONFIG_PATH) -> AgentsConfig:
+    """Load the process-local agent configuration exactly once."""
+    global _agents_config
+    if _agents_config is None:
+        _agents_config = load_agents_config(path)
+    return _agents_config
+
+
+def get_agents_config() -> AgentsConfig:
+    """Return the initialized process-local agent configuration."""
+    if _agents_config is None:
+        raise RuntimeError("Agent configuration has not been initialized.")
+    return _agents_config

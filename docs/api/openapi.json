@@ -196,6 +196,17 @@
             "title": "Agent Id",
             "type": "integer"
           },
+          "agent_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Key"
+          },
           "agent_name": {
             "anyOf": [
               {
@@ -305,6 +316,17 @@
           "agent_id": {
             "title": "Agent Id",
             "type": "integer"
+          },
+          "agent_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Key"
           },
           "agent_name": {
             "anyOf": [
@@ -1155,6 +1177,67 @@
           }
         },
         "summary": "Avatar Image",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/assets/portraits/agents/{agent_key}": {
+      "get": {
+        "description": "Return the configured agent portrait or fallback to unknown agent portrait.",
+        "operationId": "agent_portrait_api_v1_assets_portraits_agents__agent_key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_key",
+            "required": true,
+            "schema": {
+              "title": "Agent Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Agent Portrait",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/assets/portraits/user": {
+      "get": {
+        "description": "Return the user portrait image or fallback to unknown agent portrait.",
+        "operationId": "user_portrait_api_v1_assets_portraits_user_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "User Portrait",
         "tags": [
           "assets"
         ]

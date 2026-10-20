@@ -75,7 +75,7 @@ def portrait_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         ),
     ]
     agents_config = AgentsConfig(agents=agents)
-    monkeypatch.setattr(assets_route_module, "load_agents_config", lambda: agents_config)
+    monkeypatch.setattr(assets_route_module, "get_agents_config", lambda: agents_config)
 
     return {
         "fallback": fallback_portrait,
@@ -126,6 +126,17 @@ def test_user_portrait_falls_back_when_portrait_is_none(
 
 def test_agent_portrait_serves_configured_png(portrait_environment) -> None:
     response = _request("/api/v1/assets/portraits/agents/hedwig")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/png")
+    assert response.content == b"HEDWIG_PORTRAIT_DATA"
+
+
+@pytest.mark.parametrize("cased_key", ["Hedwig", "HEDWIG", "hEdWiG"])
+def test_agent_portrait_matching_is_case_insensitive(
+    portrait_environment, cased_key: str
+) -> None:
+    response = _request(f"/api/v1/assets/portraits/agents/{cased_key}")
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/png")

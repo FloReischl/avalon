@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import FileResponse
 
-from app.agents_config import load_agents_config
+from app.agents_config import get_agents_config
 from app.avatars_config import resolve_avatar_asset_path
 from app.state import get_avalon_state
 from app.user_config import get_user_config
@@ -117,7 +117,11 @@ async def user_portrait() -> FileResponse:
 @router.get("/portraits/agents/{agent_key}")
 async def agent_portrait(agent_key: str) -> FileResponse:
     """Return the configured agent portrait or fallback to unknown agent portrait."""
-    agents_config = load_agents_config()
-    agent = next((a for a in agents_config.agents if a.key == agent_key), None)
+    agents_config = get_agents_config()
+    normalized = agent_key.casefold()
+    agent = next(
+        (a for a in agents_config.agents if a.key.casefold() == normalized),
+        None,
+    )
     target_path = agent.portrait if agent is not None else None
     return _serve_portrait(target_path, identifier=f"agent '{agent_key}'")
