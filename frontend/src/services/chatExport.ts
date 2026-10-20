@@ -15,11 +15,15 @@ export function buildChatMarkdown(
   }
 
   const sections = messages.map((message) => {
-    const role = message.role === "user"
+    if ("kind" in message && message.kind === "progress") {
+      return `# ${avatarName}\n\n${message.messages.join("\n")}`;
+    }
+    const role = "role" in message && message.role === "user"
       ? "User"
       : avatarName;
+    const content = "content" in message ? message.content : "";
 
-    return `# ${role}\n\n${message.content}`;
+    return `# ${role}\n\n${content}`;
   });
 
   return `${sections.join("\n---\n")}\n`;

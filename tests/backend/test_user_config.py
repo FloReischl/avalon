@@ -18,9 +18,15 @@ def _valid_config(tmp_path: Path) -> tuple[dict, Path]:
     voice_path.write_bytes(b"voice")
     config_path.write_text("{}", encoding="utf-8")
 
+    portrait_path = tmp_path / "unknown-portrait.png"
+    portrait_path.write_bytes(b"portrait")
+
     data = {
         "name": "Frieda",
         "chat": {"agent_key": "default"},
+        "ui": {
+            "unknown_agent_portrait": str(portrait_path),
+        },
         "tts": {
             "chatterbox": {
                 "reference_audio": str(tmp_path / "missing-chatterbox.wav"),
@@ -53,6 +59,50 @@ def test_loads_and_normalizes_valid_user_config(tmp_path: Path) -> None:
     assert config.name == "Frieda"
     assert config.chat.agent_key == "default"
     assert config.tts.kokoro.model == (tmp_path / "tts" / "model.pth").resolve()
+    assert config.ui.unknown_agent_portrait == (tmp_path / "unknown-portrait.png").resolve()
+
+
+def test_missing_unknown_agent_portrait_is_fatal(tmp_path: Path) -> None:
+    data, config_path = _valid_config(tmp_path)
+    Path(data["ui"]["unknown_agent_portrait"]).unlink()
+    _write_config(config_path, data)
+
+    with pytest.raises(
+        ValidationError,
+        match="Unknown agent portrait file is missing",
+    ):
+        load_user_config(config_path)
+
+
+def test_unknown_agent_portrait_directory_is_fatal(tmp_path: Path) -> None:
+    data, config_path = _valid_config(tmp_path)
+    portrait_dir = tmp_path / "portrait_dir"
+    portrait_dir.mkdir()
+    data["ui"]["unknown_agent_portrait"] = str(portrait_dir)
+    _write_config(config_path, data)
+
+    with pytest.raises(
+        ValidationError,
+        match="Unknown agent portrait file is missing",
+    ):
+        load_user_config(config_path)
+
+
+def test_unknown_agent_portrait_expands_tilde_and_resolves_relative_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_home = tmp_path / "fake_home"
+    fake_home.mkdir()
+    portrait = fake_home / "portrait.png"
+    portrait.write_bytes(b"portrait")
+    monkeypatch.setenv("HOME", str(fake_home))
+
+    data, config_path = _valid_config(tmp_path)
+    data["ui"]["unknown_agent_portrait"] = "~/portrait.png"
+    _write_config(config_path, data)
+
+    config = load_user_config(config_path)
+    assert config.ui.unknown_agent_portrait == portrait.resolve()
 
 
 def test_mail_section_is_no_longer_accepted(tmp_path: Path) -> None:

@@ -187,6 +187,7 @@ class ChatSummaryResponse(BaseModel):
     title: str
     pinned: bool
     agent_id: int
+    agent_key: str | None = None
     agent_name: str | None = None
     agent_icon: str | None = None
     created_at: datetime

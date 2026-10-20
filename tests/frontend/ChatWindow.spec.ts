@@ -1951,4 +1951,142 @@ describe("ChatWindow", () => {
 
     consoleErrorSpy.mockRestore();
   });
+
+  it("renders user and agent portraits with correct endpoints and relative order", async () => {
+    getChatsMock.mockResolvedValue([
+      {
+        id: 42,
+        agent_id: 1,
+        agent_key: "hedwig",
+        agent_name: "Hedwig",
+        title: "Hedwig Chat",
+        pinned: false,
+        created_at: "2026-09-07T10:00:00",
+      },
+    ]);
+
+    getChatMock.mockResolvedValue({
+      id: 42,
+      agent_id: 1,
+      agent_key: "hedwig",
+      title: "Hedwig Chat",
+      pinned: false,
+      created_at: "2026-09-07T10:00:00",
+      messages: [
+        {
+          id: 1,
+          kind: "text",
+          role: "user",
+          content: "Hallo Hedwig",
+          created_at: "2026-09-07T10:00:01",
+        },
+        {
+          id: 2,
+          kind: "text",
+          role: "assistant",
+          content: "Hallo User",
+          created_at: "2026-09-07T10:00:02",
+        },
+      ],
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+
+    // User row: balloon left, portrait right
+    const userRow = wrapper.get('[data-testid="message-row-user"]');
+    const userChildren = Array.from(userRow.element.children);
+    const userBalloon = userRow.get('[data-testid="message-user"]');
+    const userPortrait = userRow.get('[data-testid="message-portrait-user"]');
+
+    expect(userPortrait.attributes("src")).toBe(
+      "http://127.0.0.1:8095/api/v1/assets/portraits/user",
+    );
+    expect(userChildren.indexOf(userBalloon.element)).toBeLessThan(
+      userChildren.indexOf(userPortrait.element),
+    );
+
+    // Assistant row: portrait left, balloon right
+    const assistantRow = wrapper.get('[data-testid="message-row-assistant"]');
+    const assistantChildren = Array.from(assistantRow.element.children);
+    const assistantBalloon = assistantRow.get('[data-testid="message-assistant"]');
+    const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
+
+    expect(agentPortrait.attributes("src")).toBe(
+      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+    );
+    expect(assistantChildren.indexOf(agentPortrait.element)).toBeLessThan(
+      assistantChildren.indexOf(assistantBalloon.element),
+    );
+  });
+
+  it("falls back to 'default' agent portrait when no chat is selected or agent_key is missing", async () => {
+    streamChatMessageMock.mockImplementation(async (_payload, handlers) => {
+      handlers.onChunk("Antwort");
+    });
+
+    const wrapper = mount(ChatWindow);
+    const input = wrapper.get('[data-testid="chat-input"]');
+    await input.setValue("Frage im neuen Chat");
+    await wrapper.get('[data-testid="send-chat"]').trigger("click");
+    await flushPromises();
+
+    const assistantRow = wrapper.get('[data-testid="message-row-assistant"]');
+    const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
+
+    expect(agentPortrait.attributes("src")).toBe(
+      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/default",
+    );
+  });
+
+  it("renders agent portrait for progress workflow execution message", async () => {
+    getChatsMock.mockResolvedValue([
+      {
+        id: 42,
+        agent_id: 1,
+        agent_key: "coder",
+        title: "Coding Chat",
+        pinned: false,
+        created_at: "2026-09-07T10:00:00",
+      },
+    ]);
+
+    getChatMock.mockResolvedValue({
+      id: 42,
+      agent_id: 1,
+      agent_key: "coder",
+      title: "Coding Chat",
+      pinned: false,
+      created_at: "2026-09-07T10:00:00",
+      messages: [
+        {
+          id: 10,
+          kind: "progress",
+          created_at: "2026-09-07T10:00:01",
+          updated_at: "2026-09-07T10:00:02",
+          messages: ["Step 1 running"],
+          workflow_execution: {
+            id: 99,
+            workflow_key: "test-workflow",
+            state: "running",
+          },
+        },
+      ],
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+
+    const assistantRow = wrapper.get('[data-testid="message-row-assistant"]');
+    const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
+    expect(agentPortrait.attributes("src")).toBe(
+      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/coder",
+    );
+  });
 });

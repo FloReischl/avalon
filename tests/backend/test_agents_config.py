@@ -4,7 +4,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.agents_config import load_agents_config
+from app.agents_config import PROJECT_ROOT, load_agents_config
 
 
 def test_load_agents_config_canonicalizes_nested_scope_key_order(tmp_path: Path) -> None:
@@ -16,6 +16,7 @@ def test_load_agents_config_canonicalizes_nested_scope_key_order(tmp_path: Path)
                     {
                         "name": "Hedwig",
                         "key": "podcast",
+                        "portrait": "assets/hedwig.png",
                         "persona": "Persona",
                         "instructions": "Instructions",
                         "permissions": [
@@ -41,6 +42,7 @@ def test_load_agents_config_canonicalizes_nested_scope_key_order(tmp_path: Path)
     assert config.agents[0].permissions[0].permission_set.canonical_scope == (
         '[{"destination":"b","source":"a"}]'
     )
+    assert config.agents[0].portrait == (PROJECT_ROOT / "assets" / "hedwig.png").resolve()
 
 
 def test_duplicate_agent_permission_identity_is_invalid(tmp_path: Path) -> None:
@@ -53,7 +55,7 @@ def test_duplicate_agent_permission_identity_is_invalid(tmp_path: Path) -> None:
     }
     path.write_text(
         yaml.safe_dump(
-            {"agents": [{"name": "A", "key": "a", "persona": "P", "instructions": "I", "permissions": [permission, permission]}]},
+            {"agents": [{"name": "A", "key": "a", "portrait": "/assets/a.png", "persona": "P", "instructions": "I", "permissions": [permission, permission]}]},
         ),
         encoding="utf-8",
     )
@@ -72,6 +74,7 @@ def test_agent_config_rejects_missing_null_or_empty_name(tmp_path: Path, invalid
                     {
                         "name": invalid_name,
                         "key": "podcast",
+                        "portrait": "assets/hedwig.png",
                         "persona": "P",
                         "instructions": "I",
                         "permissions": [],
@@ -84,3 +87,55 @@ def test_agent_config_rejects_missing_null_or_empty_name(tmp_path: Path, invalid
 
     with pytest.raises(ValidationError):
         load_agents_config(path)
+
+
+def test_agent_missing_portrait_is_fatal(tmp_path: Path) -> None:
+    path = tmp_path / "agents.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "agents": [
+                    {
+                        "name": "Hedwig",
+                        "key": "podcast",
+                        "persona": "P",
+                        "instructions": "I",
+                        "permissions": [],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError, match="portrait"):
+        load_agents_config(path)
+
+
+def test_agent_portrait_expands_tilde_and_normalizes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_home = tmp_path / "fake_home"
+    monkeypatch.setenv("HOME", str(fake_home))
+
+    path = tmp_path / "agents.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "agents": [
+                    {
+                        "name": "Hedwig",
+                        "key": "podcast",
+                        "portrait": "~/agents/../agents/hedwig.png",
+                        "persona": "P",
+                        "instructions": "I",
+                        "permissions": [],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_agents_config(path)
+    assert config.agents[0].portrait == (fake_home / "agents" / "hedwig.png").resolve()

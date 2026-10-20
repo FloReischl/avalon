@@ -183,16 +183,21 @@ const historyChats = computed(
   () => chatSummaries.value.filter((chat) => !chat.pinned),
 );
 
-const chatWindowTitle = computed(() => {
+const selectedChat = computed(() => {
   if (selectedChatId.value === undefined) {
-    return "New Chat - Avalon";
+    return undefined;
   }
-
-  const chat = chatSummaries.value.find(
+  return chatSummaries.value.find(
     (summary) => summary.id === selectedChatId.value,
   );
+});
 
-  return `${chat?.title ?? "New Chat"} - Avalon`;
+const activeAgentKey = computed(
+  () => selectedChat.value?.agent_key ?? "default",
+);
+
+const chatWindowTitle = computed(() => {
+  return `${selectedChat.value?.title ?? "New Chat"} - Avalon`;
 });
 
 watch(
@@ -1409,143 +1414,168 @@ function handleInputKeydown(event: KeyboardEvent) {
           data-testid="messages"
           aria-live="polite"
         >
-          <article
+          <div
             v-for="(message, index) in messages"
             :key="index"
-            class="message"
+            class="message-row"
             :class="[
-              `message-${message.role}`,
-              { 'message-audio': message.kind === 'audio', 'message-progress': message.kind === 'progress' },
+              `message-row--${message.role}`,
+              { 'message-row--audio': message.kind === 'audio', 'message-row--progress': message.kind === 'progress' },
             ]"
-            :data-testid="`message-${message.role}`"
+            :data-testid="`message-row-${message.role}`"
           >
-            <div v-if="message.kind !== 'progress'" class="message-role">
-              {{ message.role === "user" ? "Du" : uiConfig?.name ?? "" }}
-            </div>
-            <MarkdownMessage
-              v-if="message.kind !== 'progress'"
-              :ref="(instance) => setMessageRenderer(index, instance)"
-              class="message-content"
-              :content="message.content"
-              :preserve-line-breaks="message.role === 'user'"
-            />
-            <WorkflowDecorator
-              v-if="message.kind === 'progress' && message.workflow_execution"
-              :execution="message.workflow_execution"
-              :messages="message.progress_messages ?? []"
-            />
+            <img
+              v-if="message.role === 'assistant'"
+              class="message-portrait message-portrait--agent"
+              :src="`${BACKEND_BASE_URL}/api/v1/assets/portraits/agents/${activeAgentKey}`"
+              alt="Agent Portrait"
+              data-testid="message-portrait-agent"
+            >
+
+            <article
+              class="message"
+              :class="[
+                `message-${message.role}`,
+                { 'message-audio': message.kind === 'audio', 'message-progress': message.kind === 'progress' },
+              ]"
+              :data-testid="`message-${message.role}`"
+            >
+              <div v-if="message.kind !== 'progress'" class="message-role">
+                {{ message.role === "user" ? "Du" : uiConfig?.name ?? "" }}
+              </div>
+              <MarkdownMessage
+                v-if="message.kind !== 'progress'"
+                :ref="(instance) => setMessageRenderer(index, instance)"
+                class="message-content"
+                :content="message.content"
+                :preserve-line-breaks="message.role === 'user'"
+              />
+              <WorkflowDecorator
+                v-if="message.kind === 'progress' && message.workflow_execution"
+                :execution="message.workflow_execution"
+                :messages="message.progress_messages ?? []"
+              />
 
 
-          <div
-            class="message-actions"
-            :data-testid="`message-actions-${message.role}`"
-          >
-            <span
+            <div
+              class="message-actions"
+              :data-testid="`message-actions-${message.role}`"
+            >
+              <span
+                v-if="message.role === 'user'"
+                class="message-time"
+                data-testid="message-time"
+              >
+                {{ formatMessageTime(message) }}
+              </span>
+
+              <button
+                class="message-action-button icon-button"
+                type="button"
+                data-testid="message-attachments"
+                aria-label="Anhänge anzeigen"
+                title="Anhänge anzeigen"
+                :disabled="!message.attachments?.length"
+                @click="openAttachments(message.attachments ?? [])"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8.5 12.5 14.8 6.2a3.5 3.5 0 1 1 5 5l-7.8 7.8a5 5 0 0 1-7.1-7.1l7.3-7.3" />
+                </svg>
+              </button>
+
+              <button
+                class="message-action-button icon-button"
+                type="button"
+                data-testid="copy-message"
+                aria-label="Nachricht kopieren"
+                title="Nachricht kopieren"
+                @click="copyMessage(index, message.content)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="9" width="10" height="10" rx="2" />
+                  <path d="M15 9V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
+                </svg>
+              </button>
+
+              <button
+                v-if="message.role === 'assistant'"
+                class="message-action-button icon-button"
+                type="button"
+                data-testid="read-aloud-message"
+                aria-label="Vorlesen"
+                title="Vorlesen"
+                :disabled="isGenerating || isTtsSynthesizing"
+                @click="readMessageAloud(index)"
+              >
+
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+                  <path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11" />
+                </svg>
+              </button>
+
+              <button
+                v-if="message.role === 'assistant'"
+                class="message-action-button icon-button"
+                type="button"
+                data-testid="branch-message"
+                aria-label="Neuen Chat ab hier starten"
+                title="Neuen Chat ab hier starten"
+                disabled
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <circle cx="6" cy="5" r="2" />
+                  <circle cx="18" cy="7" r="2" />
+                  <circle cx="18" cy="17" r="2" />
+                  <path d="M8 5h2a4 4 0 0 1 4 4v4a4 4 0 0 0 4 4M14 10a4 4 0 0 1 4-3" />
+                </svg>
+              </button>
+
+              <button
+                v-if="message.role === 'user'"
+                class="message-action-button icon-button"
+                type="button"
+                data-testid="edit-message"
+                aria-label="Nachricht bearbeiten"
+                title="Nachricht bearbeiten"
+                disabled
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M4 20h4l11-11-4-4L4 16v4Z" />
+                  <path d="m13 7 4 4" />
+                </svg>
+              </button>
+
+              <span
+                v-if="message.role === 'assistant'"
+                class="message-time"
+                data-testid="message-time"
+              >
+                {{ formatMessageTime(message) }}
+              </span>
+              </div>
+            </article>
+
+            <img
               v-if="message.role === 'user'"
-              class="message-time"
-              data-testid="message-time"
+              class="message-portrait message-portrait--user"
+              :src="`${BACKEND_BASE_URL}/api/v1/assets/portraits/user`"
+              alt="User Portrait"
+              data-testid="message-portrait-user"
             >
-              {{ formatMessageTime(message) }}
-            </span>
-
-            <button
-              class="message-action-button icon-button"
-              type="button"
-              data-testid="message-attachments"
-              aria-label="Anhänge anzeigen"
-              title="Anhänge anzeigen"
-              :disabled="!message.attachments?.length"
-              @click="openAttachments(message.attachments ?? [])"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M8.5 12.5 14.8 6.2a3.5 3.5 0 1 1 5 5l-7.8 7.8a5 5 0 0 1-7.1-7.1l7.3-7.3" />
-              </svg>
-            </button>
-
-            <button
-              class="message-action-button icon-button"
-              type="button"
-              data-testid="copy-message"
-              aria-label="Nachricht kopieren"
-              title="Nachricht kopieren"
-              @click="copyMessage(index, message.content)"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <rect x="9" y="9" width="10" height="10" rx="2" />
-                <path d="M15 9V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
-              </svg>
-            </button>
-
-            <button
-              v-if="message.role === 'assistant'"
-              class="message-action-button icon-button"
-              type="button"
-              data-testid="read-aloud-message"
-              aria-label="Vorlesen"
-              title="Vorlesen"
-              :disabled="isGenerating || isTtsSynthesizing"
-              @click="readMessageAloud(index)"
-            >
-
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path d="M11 5 6 9H3v6h3l5 4V5Z" />
-                <path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a8 8 0 0 1 0 11" />
-              </svg>
-            </button>
-
-            <button
-              v-if="message.role === 'assistant'"
-              class="message-action-button icon-button"
-              type="button"
-              data-testid="branch-message"
-              aria-label="Neuen Chat ab hier starten"
-              title="Neuen Chat ab hier starten"
-              disabled
-            >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <circle cx="6" cy="5" r="2" />
-                <circle cx="18" cy="7" r="2" />
-                <circle cx="18" cy="17" r="2" />
-                <path d="M8 5h2a4 4 0 0 1 4 4v4a4 4 0 0 0 4 4M14 10a4 4 0 0 1 4-3" />
-              </svg>
-            </button>
-
-            <button
-              v-if="message.role === 'user'"
-              class="message-action-button icon-button"
-              type="button"
-              data-testid="edit-message"
-              aria-label="Nachricht bearbeiten"
-              title="Nachricht bearbeiten"
-              disabled
-            >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path d="M4 20h4l11-11-4-4L4 16v4Z" />
-                <path d="m13 7 4 4" />
-              </svg>
-            </button>
-
-            <span
-              v-if="message.role === 'assistant'"
-              class="message-time"
-              data-testid="message-time"
-            >
-              {{ formatMessageTime(message) }}
-            </span>
-            </div>
-          </article>
+          </div>
         </section>
       </section>
 
@@ -2113,10 +2143,32 @@ function handleInputKeydown(event: KeyboardEvent) {
   padding: 1.5rem;
 }
 
-
-.message {
+.message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
   max-width: 48rem;
   margin: 0 auto 1.5rem;
+}
+
+.message-row--assistant {
+  justify-content: flex-start;
+}
+
+.message-row--user {
+  justify-content: flex-end;
+}
+
+.message-portrait {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.message {
+  min-width: 0;
 }
 
 .message-role {
@@ -2157,8 +2209,6 @@ function handleInputKeydown(event: KeyboardEvent) {
 .message-user {
   width: fit-content;
   max-width: min(75%, 42rem);
-  margin-left: auto;
-  margin-right: 0;
   padding: 0.75rem 1rem;
   border-radius: 1rem;
   background: #dbeafe;
@@ -2174,6 +2224,7 @@ function handleInputKeydown(event: KeyboardEvent) {
 }
 
 .message-assistant {
+  flex: 1;
   text-align: left;
 }
 

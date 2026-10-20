@@ -147,6 +147,7 @@ def test_get_chat_returns_complete_history() -> None:
     assert payload["title"] == "Erster Chat"
     assert payload["pinned"] is False
     assert payload["agent_id"] == 1
+    assert payload["agent_key"] is None
     assert payload["compression_error_code"] is None
     assert [message["id"] for message in payload["messages"]] == [10, 11]
 
@@ -299,11 +300,46 @@ def test_chat_summary_includes_agent_display_metadata_or_none() -> None:
             assert response.status_code == 200
             data = response.json()
             assert data[0]["id"] == 2
+            assert data[0]["agent_key"] == "test-agent"
             assert data[0]["agent_name"] == "Hedwig Agent"
             assert data[0]["agent_icon"] == "🦉"
             assert data[0]["agent_id"] == 99
             assert data[1]["id"] == 1
+            assert data[1]["agent_key"] is None
             assert data[1]["agent_name"] is None
             assert data[1]["agent_icon"] is None
+
+    asyncio.run(run_test())
+
+
+def test_get_chat_includes_agent_metadata() -> None:
+    from app.persistence.models import Agent
+
+    class AgentChatRepository(FakeChatRepository):
+        def __init__(self):
+            super().__init__()
+            agent = Agent(
+                key="test-agent",
+                name="Hedwig Agent",
+                icon="🦉",
+                id=99,
+            )
+            self.chats[1].agent = agent
+
+    async def run_test():
+        application = create_app()
+        application.dependency_overrides[get_chat_repository] = lambda: AgentChatRepository()
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.get(
+                "/api/v1/chats/1",
+                headers={"Authorization": f"Bearer {bearer_token_for_agent(1)}"},
+            )
+            assert response.status_code == 200
+            data = response.json()
+            assert data["id"] == 1
+            assert data["agent_key"] == "test-agent"
+            assert data["agent_name"] == "Hedwig Agent"
+            assert data["agent_icon"] == "🦉"
 
     asyncio.run(run_test())

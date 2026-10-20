@@ -7,19 +7,26 @@ import pytest
 from sqlalchemy import func, select
 
 from app.persistence.chat_repository import ChatRepository
+from unittest.mock import MagicMock
+
 from app.persistence.database import (
     create_database_engine,
     create_session_factory,
 )
 from app.persistence.migrations import run_migrations
-from app.persistence.models import Chat, Message
+from app.persistence.models import Agent, Chat, Message
+import app.user_config as user_config_mod
 
 
 @pytest.fixture
-def repository(tmp_path: Path):
+def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Provide a repository backed by a migrated temporary database."""
     path = tmp_path / "avalon.sqlite"
     run_migrations(path)
+
+    mock_config = MagicMock()
+    mock_config.chat_default_agent_key = "default"
+    monkeypatch.setattr(user_config_mod, "_user_config", mock_config)
 
     engine = create_database_engine(path)
     session_factory = create_session_factory(engine)
@@ -37,6 +44,8 @@ def test_create_and_get_chat(repository) -> None:
 
     assert loaded is not None
     assert loaded.id == created.id
+    assert loaded.agent is not None
+    assert loaded.agent.key == "default"
     assert loaded.title == "New 2026-09-07 12:00:00"
     assert loaded.title_is_manual is False
     assert loaded.auto_title_attempted is False
@@ -393,3 +402,28 @@ def test_list_chats_excludes_unpersisted_empty_chat_concept(repository) -> None:
         persisted = session.get(Chat, chat.id)
 
     assert persisted is not None
+
+
+def test_get_chat_and_list_chats_eagerly_load_agent_key(repository) -> None:
+    repo, session_factory = repository
+    with session_factory() as session:
+        agent = Agent(key="hedwig", name="Hedwig", icon="🦉")
+        session.add(agent)
+        session.commit()
+        session.refresh(agent)
+        agent_id = agent.id
+
+    chat = repo.create_chat("Hedwig Chat", agent_id=agent_id)
+    repo.add_message(chat.id, "user", "Hello Hedwig")
+
+    loaded = repo.get_chat(chat.id)
+    assert loaded is not None
+    assert loaded.agent is not None
+    assert loaded.agent.key == "hedwig"
+    assert loaded.agent.name == "Hedwig"
+
+    chats = repo.list_chats()
+    assert len(chats) >= 1
+    hedwig_chat = next(c for c in chats if c.id == chat.id)
+    assert hedwig_chat.agent is not None
+    assert hedwig_chat.agent.key == "hedwig"

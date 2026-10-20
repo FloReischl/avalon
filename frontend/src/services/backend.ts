@@ -77,15 +77,8 @@ export interface ConversationMessage {
   content: string;
 }
 
-export interface ChatSummary {
-  id: number;
-  title: string;
-  pinned: boolean;
-  agent_id: number;
-  agent_name: string | null;
-  created_at: string;
-}
-
+import type { ChatSummary } from "../types/chat";
+export type { ChatSummary };
 
 export interface TextMessage {
   id: number;

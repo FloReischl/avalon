@@ -77,12 +77,30 @@ class ChatUserConfig(StrictConfigModel):
     agent_key: NonEmptyStr
 
 
+class UiUserConfig(StrictConfigModel):
+    """User-specific UI configuration."""
+
+    unknown_agent_portrait: Path
+
+    @field_validator("unknown_agent_portrait", mode="after")
+    @classmethod
+    def normalize_portrait_path(cls, value: Path) -> Path:
+        resolved = _resolve_runtime_path(value)
+        if not resolved.is_file():
+            raise ValueError(
+                f"Unknown agent portrait file is missing: {resolved}"
+            )
+        return resolved
+
+
 class UserConfig(StrictConfigModel):
     """Validated editable Avalon configuration."""
 
     name: NonEmptyStr
     chat: ChatUserConfig
     tts: TtsUserConfig
+    ui: UiUserConfig
+
     @property
     def chat_default_agent_key(self) -> str:
         """Return the configured default chat agent key."""

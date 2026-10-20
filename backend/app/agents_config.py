@@ -7,11 +7,19 @@ from pathlib import Path
 from typing import Annotated, Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_validator, model_validator
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 AGENTS_CONFIG_PATH = Path("~/.avalon/agents.yaml").expanduser()
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+def _resolve_runtime_path(path: Path) -> Path:
+    expanded = path.expanduser()
+    if not expanded.is_absolute():
+        expanded = PROJECT_ROOT / expanded
+    return expanded.resolve()
 
 
 class StrictAgentsConfigModel(BaseModel):
@@ -45,9 +53,15 @@ class AgentConfig(StrictAgentsConfigModel):
     name: NonEmptyStr
     key: NonEmptyStr
     icon: str = Field(default="", max_length=1)
+    portrait: Path
     persona: NonEmptyStr
     instructions: NonEmptyStr
     permissions: list[AgentPermissionConfig] = Field(default_factory=list)
+
+    @field_validator("portrait", mode="after")
+    @classmethod
+    def normalize_portrait(cls, value: Path) -> Path:
+        return _resolve_runtime_path(value)
 
 
 class AgentsConfig(StrictAgentsConfigModel):
