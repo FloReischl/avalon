@@ -25,7 +25,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── 0010_remove_workflow_runtime_token.py
 │       ├── 0011_add_agent_name.py
 │       ├── 0012_remove_principal_entity.py
-│       └── 0013_add_agent_icon.py
+│       ├── 0013_add_agent_icon.py
+│       └── 0014_add_message_agent_id.py
 ├── backend
 │   └── app
 │       ├── agents_config.py
@@ -33,6 +34,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── __init__.py
 │       │   ├── router.py
 │       │   ├── routes
+│       │   │   ├── agents.py
 │       │   │   ├── assets.py
 │       │   │   ├── attachments.py
 │       │   │   ├── audio.py
@@ -156,7 +158,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │           │   ├── hedwig
 │           │   │   └── portrait.png
 │           │   └── mai-ling
-│           │       └── portrait.png
+│           │       └── portrait.jpg
 │           ├── agents.yaml
 │           ├── assets
 │           │   └── unknown-portrait.png
@@ -242,6 +244,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── env.d.ts
 │   │   ├── main.ts
 │   │   ├── services
+│   │   │   ├── agents.ts
 │   │   │   ├── appLifecycle.ts
 │   │   │   ├── audioCallBinding.ts
 │   │   │   ├── audioCallEvents.ts
@@ -346,6 +349,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   ├── backend
 │   │   ├── test_agent_command.py
 │   │   ├── test_agent_permission_reconcile.py
+│   │   ├── test_agents_api.py
 │   │   ├── test_agents_config.py
 │   │   ├── test_agent_security.py
 │   │   ├── test_attachments.py
@@ -382,6 +386,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_mcp_music.py
 │   │   ├── test_mcp_web.py
 │   │   ├── test_mcp_workflow.py
+│   │   ├── test_message_agent_migration.py
 │   │   ├── test_models_config.py
 │   │   ├── test_music_adapters.py
 │   │   ├── test_music_repository.py
@@ -420,6 +425,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   ├── e2e
 │   │   └── avatar-thinking.spec.ts
 │   ├── frontend
+│   │   ├── agents.spec.ts
 │   │   ├── App.spec.ts
 │   │   ├── audioCallBinding.spec.ts
 │   │   ├── backend.dialog.spec.ts
@@ -464,7 +470,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
     ├── run_workflow_local.py
     └── test-workflow.py
 
-72 directories, 386 files
+72 directories, 392 files
 ```
 
 ## System
@@ -490,7 +496,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ## Gespräche und Kontext
 
 - SQLite `~/.avalon/avalon.sqlite`, Alembic, SSE-Antworten.
-- Start immer mit transientem New Chat; Persistenz beim ersten Senden. Persistierte Chats listen/öffnen vollständige Historie. `Message` ist die gemeinsame chronologische Basis für `TextMessage` und `ProgressMessage`; normale User-/Assistant-Inhalte liegen ausschließlich in `TextMessage`, Workflow-Fortschritt ausschließlich in `ProgressMessage`. Progress-Updates verändern die ursprüngliche Position der Message nicht.
+- Start immer mit transientem New Chat; Persistenz beim ersten Senden. Persistierte Chats listen/öffnen vollständige Historie. `Message` ist die gemeinsame chronologische Basis für `TextMessage` und `ProgressMessage` mit optionaler agent_id; Assistant- und Progress-Messages binden sich an den zum Erstellungszeitpunkt im Chat aktiven Agenten, während User-Nachrichten `agent_id=NULL` tragen. Progress-Updates verändern die ursprüngliche Position der Message nicht.
 - Aktiver Kontext: Persona/Instructions des dem Chat zugeordneten Agenten + komprimierte Historie + Textnachrichten nach `compressed_through_seq`; `ProgressMessage` wird nicht in den LLM-/Kompressionskontext übernommen. Audio mit persistierter `chat_id` rekonstruiert denselben Kontext serverseitig.
 - Nach vollständigen Text- und Audioturns best-effort asynchrone Komprimierung. Terminales `chat_context_compression_failed` blockiert Text/Audioturns mit HTTP 409.
 - Aktueller Zeitpunkt/Lokation sowie Persona/Instructions des dem Chat zugeordneten Agenten werden als Systemkontext für Assistenten-Text verwendet, nie für STT oder automatische Titel.
@@ -589,6 +595,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `routes/health.py`: `health() -> HealthResponse`.
 - `routes/runtime.py`: `POST /api/v1/runtime/warm-up`, stateless best-effort, Inhalt verwerfen.
 - `routes/chat.py`: request-scoped ChatService mit Ollama/Persistenz und ToolRunner; `format_sse_event`, Chat-/Authorization-SSE und Fehlerabbildung; Cancellation unverändert.
+- `routes/agents.py`: `GET /agents`, tokenfrei, liefert alle reconciliierten Agenten mit id, key, name, icon und portrait_url.
 - `routes/chats.py`: `GET /chats`, `GET /chats/{id}`, `PATCH /chats/{id}`, `PATCH /chats/{id}/pinned`, `DELETE /chats/{id}`.
 - `routes/attachments.py`: `POST /messages/{message_id}/attachments` (Multipart-Copy-in) und `GET /attachments/{id}/download`.
 - `routes/audio.py`: Call status/start/end/turn-complete/speech-consume; recording start/abort/stop; dialog turn. Nutzt `AudioChatService`, `AudioCallState`, `ChatRepository`.
@@ -605,7 +612,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `services/chat.py:ChatService`: `start_turn`, `stream_response`, `finalize_turn`; atomarer Chat+erste Usermessage, Commands, Kontextaufbau, Systemmessage, vollständige Assistant-Persistenz, einmaliger Auto-Titel. Abstrakt vom Runtime-Adapter; Langzeitgedächtnis fehlt.
 - `services/context_compression.py`: `ContextCompressionService`, `CompressedContext`, `build_active_context`; char-basierte Schätzung, aktuelle Runden schützen, falls nötig einbeziehen, konkretes Outputbudget bei jedem Versuch neu berechnen, geringwertige Summaries deterministisch entfernen, versioniertes CAS, terminaler Fehler nur wenn Stars allein nicht passen.
 - `persistence/chat_repository.py`: atomarer Erstturn, monoton steigende Nachrichten-`seq`, Aktivitätsliste, CRUD/Pin/Auto-Titel-Claim, atomarer Kompressionszustand per erwarteter Version; Textkontext liest ausschließlich `TextMessage`, während Chat-Details Text- und Progress-Messages chronologisch projizieren.
-- `persistence/models.py`: SQLAlchemy `Chat` (Titel, manuell, Pin, komprimierter Kontext, Seq/Version/Fehler); `Message` als gemeinsame chronologische Basis mit konkreten `TextMessage`- und `ProgressMessage`-Daten; `WorkflowExecution` hält Workflow-Key und Lifecycle-State und ist mit seiner ProgressMessage verbunden; immutable `Attachment` und `MessageAttachment`. Ein separater Workflow-Runtime-Token wird nicht persistiert.
+- `persistence/models.py`: SQLAlchemy `Chat` (Titel, manuell, Pin, komprimierter Kontext, Seq/Version/Fehler); `Message` als gemeinsame chronologische Basis mit optionalem agent_id (ForeignKey agents.id, SET NULL) und konkreten `TextMessage`- und `ProgressMessage`-Daten; `WorkflowExecution` hält Workflow-Key und Lifecycle-State und ist mit seiner ProgressMessage verbunden; immutable `Attachment` und `MessageAttachment`. Ein separater Workflow-Runtime-Token wird nicht persistiert.
 - Workflow-Persistenz korreliert Progress über `(chat_id, invocation_id)`. Eine neue Invocation erzeugt eine neue `ProgressMessage`; deren Inhalt darf später aktualisiert werden, ohne ihre chronologische Position zu verändern. `WorkflowExecution` und `ProgressMessage` bleiben getrennte Verantwortlichkeiten: Execution = technische Lifecycle-Wahrheit, ProgressMessage = sichtbarer Conversation-Container.
 - `persistence/attachment_repository.py`, `services/attachments.py`: transaktionelles Persistieren/Verknüpfen und Copy-in-Storage mit UUID-Dateinamen, inhaltsbasierter MIME-Ermittlung via lokalem `file`-Tool (Fallback `application/octet-stream`) und 50-MB-Limit.
 - `services/audio_text_chat.py:AudioTextChatService`: orchestriert PTT/Dialog als STT-first-Pipeline; Streaming-Chunks seriell transkribieren/mergen, finalen Usertext vor normalem Text-LLM persistieren, Post-Recording-STT-Timeout/Fehler/Empty behandeln, temporäre Audioartefakte bereinigen. PTT startet Capture vor parallelem Whisper-Warm-up.
@@ -641,7 +648,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `components/ConfirmationGrid.vue`: generischer Avalon-Grid-Renderer auf AG Grid Community; rendert Avalon-eigenes Grid-Modell mit sichtbaren/editierbaren Columns, Cell-Validation und Row-Multi-Selection. Gefilterte Selection-Aktionen und programmgesteuerte Updates bleiben über das generische Modell zugänglich; Permission- und Workflow-Confirmation-Semantik bleiben außerhalb des Renderers.
 
 - `App.vue`: Backend-Readiness/UI-Config, Avatar/Sprites (`standard/listening/thinking/speaking`, 1 s je Sprite), unabhängiger Pending-Ballon; Pending aggregiert Authorization-Requests und Workflow-Confirmations und wird über deren SSE-Invalidierungen neu geladen. CORS-lesbare Bilder, Alpha-Shapes, Drag-Schwelle, Doppelklick, Skalierung 50–150 % mit persistentem `avatar_zoom` aus `~/.avalon/user-settings.yaml`; serialisierte native Resize/Shape-Neuberechnung. Globaler Call: Warm-up, Greeting, Listener/Processing/TTS-Schleife, Event-Recovery statt Idle-Polling, TTS-Queue aus gebundenem Textchat, Exit. Abhängigkeiten: `uiConfig`, Lifecycle, InputShape, ChatWindow, AvatarState, AudioCallEvents, RuntimeWarmup, WindowDrag/Title.
-- `ChatWindow.vue`: New Chat + Sidebar (Pinned separat); CRUD/Export/Dialogs, Streaming, Markdown/Milkdown, Sidebar-Splitter, Nachrichtenaktionen/-zeiten, Workflow-Progress-Decorator, Read aloud, PTT mit Countdown/Quick-release, Call-Delegation und Event-Recovery. Rendert bei jeder Nachricht ein kreisrundes 100px-Portrait (User rechts, Agent/Default links) neben dem Nachrichtenballon via `/api/v1/assets/portraits/...`. Export bietet Markdown als Datei-Download oder denselben Markdown-Inhalt per Clipboard; das Export-Submenu darf die Sidebar-Grenze überragen. ProgressMessages bleiben an ihrer ursprünglichen chronologischen Position; Workflow-SSE invalidiert den Zustand und löst Reload aus Persistenz aus. Send/Recording bei sichtbarer Generation blockiert, Composer bleibt editierbar; Text im aktiven Call außer laufendem gebundenem Turn möglich; Audio-Placeholder bis Transkript.
+- `ChatWindow.vue`: New Chat + Sidebar (Pinned separat); CRUD/Export/Dialogs, Streaming, Markdown/Milkdown, Sidebar-Splitter, Nachrichtenaktionen/-zeiten, Workflow-Progress-Decorator, Read aloud, PTT mit Countdown/Quick-release, Call-Delegation und Event-Recovery. Rendert bei jeder Nachricht ein kreisrundes 100px-Portrait (User rechts, message-gebundener Agent bzw. Chat-/Default-Fallback links) und agent-spezifische Rollenbeschriftung neben dem Nachrichtenballon; Agent-Daten stammen aus reactivem frontend/src/services/agents.ts Cache. Export bietet Markdown als Datei-Download oder denselben Markdown-Inhalt per Clipboard mit Assistant-Headern "### Assistant (<agent_name>)"; das Export-Submenu darf die Sidebar-Grenze überragen.. ProgressMessages bleiben an ihrer ursprünglichen chronologischen Position; Workflow-SSE invalidiert den Zustand und löst Reload aus Persistenz aus. Send/Recording bei sichtbarer Generation blockiert, Composer bleibt editierbar; Text im aktiven Call außer laufendem gebundenem Turn möglich; Audio-Placeholder bis Transkript.
 - `services/backend.ts`: fachliche HTTP-Aufrufe verwenden zentral den aktuell gesetzten lokalen Agent-Bearer; `/ui/token?agent_id=...` liefert tokenfrei einen frischen Bearer für einen bekannten Agent. Beim Aktivieren eines persistierten Chats setzt `ChatWindow.vue` vor dessen fachlichen Requests einen frisch geladenen Token des effektiven Chat-Agents; separate Webviews besitzen eigenen Token-State. Persistierte Chat-CRUD, Text/Audio/Dialog-SSE, Workflow-Progress- und Workflow-Confirmation-Invalidierungen, Confirmation-Pending/Confirm/Cancel, TTS, Playback-Ende. Parsed `chat/processing/chunk/transcript_chunk/transcript_error/done/error`; `done` getrennt vom EOF, `AbortSignal`, unvollständige Streams ablehnen. Workflow-Invalidierungen führen zum Reload aus dem Backend statt zu einer zweiten Client-State-Wahrheit. Vor Änderung von API/Transport immer prüfen.
 - `composables/useTransientChat.ts`: sichtbarer/transienter und persistierter Zustand, parallele Chatstreams, same-chat-Sperre, EOF-Finalisierung, Rollback, Audio-Placeholder/Transkript/Kontext, Dialog-Pending-Übergang, stale Callbacks. Fehler mit Kontext nach `console.error`, erwartete Abbrüche ruhig.
 - `types/chat.ts`: Chat-Conversation unterscheidet persistierte Text-/Audio-Darstellung und Workflow-Progress; Progress enthält Workflow-/Lifecycle-Daten und den sichtbaren Message-Stack. Mit Hook/ChatWindow prüfen.
