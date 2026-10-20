@@ -39,6 +39,7 @@ class ChatRepository:
         role: str,
         content: str,
         agent_id: int | None = None,
+        message_agent_id: int | None = None,
     ) -> Chat:
         """Create a chat and its first message atomically."""
         normalized_title = self._validate_title(title)
@@ -55,6 +56,7 @@ class ChatRepository:
                 role=role,
                 content=content,
                 seq=1,
+                agent_id=message_agent_id,
             )
             session.add_all([chat, message])
             session.commit()
@@ -66,6 +68,7 @@ class ChatRepository:
         chat_id: int,
         role: str,
         content: str,
+        agent_id: int | None = None,
     ) -> Message:
         """Append one complete message to a persistent chat."""
         self._validate_message(role, content)
@@ -85,6 +88,7 @@ class ChatRepository:
                 role=role,
                 content=content,
                 seq=next_sequence - 1,
+                agent_id=agent_id,
             )
             session.add(message)
             session.commit()
@@ -163,7 +167,6 @@ class ChatRepository:
             return None if chat is None else chat.agent_id
 
     def get_messages(self, chat_id: int) -> list[Message]:
-
         """Return the complete chat history in chronological order."""
         with self._session_factory() as session:
             statement = (
@@ -174,6 +177,7 @@ class ChatRepository:
                     selectin_polymorphic(Message, [TextMessage, ProgressMessage]),
                     selectinload(TextMessage.attachments),
                     selectinload(ProgressMessage.workflow_execution),
+                    selectinload(Message.agent),
                 )
             )
             return list(session.scalars(statement))

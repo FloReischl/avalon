@@ -117,6 +117,7 @@ def get_chat(
                 kind="text",
                 role=message.role,
                 content=message.content,
+                agent_id=message.agent_id,
                 created_at=message.created_at,
                 attachments=[
                     {
@@ -133,6 +134,7 @@ def get_chat(
             else ProgressMessageResponse(
                 id=message.id,
                 kind="progress",
+                agent_id=message.agent_id,
                 created_at=message.created_at,
                 updated_at=message.updated_at,
                 messages=json.loads(message.messages),

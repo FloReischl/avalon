@@ -629,6 +629,17 @@
       },
       "ProgressMessageResponse": {
         "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -702,6 +713,17 @@
       },
       "TextMessageResponse": {
         "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
           "attachments": {
             "items": {
               "$ref": "#/components/schemas/AttachmentResponse"

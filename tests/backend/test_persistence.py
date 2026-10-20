@@ -36,10 +36,13 @@ def test_migrations_create_initial_schema(tmp_path: Path) -> None:
         }
 
         message_foreign_keys = inspector.get_foreign_keys("messages")
-        assert len(message_foreign_keys) == 1
-        assert message_foreign_keys[0]["referred_table"] == "chats"
-        assert message_foreign_keys[0]["options"]["ondelete"] == "CASCADE"
-        assert {"seq"}.issubset(
+        assert len(message_foreign_keys) == 2
+        fks_by_table = {fk["referred_table"]: fk for fk in message_foreign_keys}
+        assert "chats" in fks_by_table
+        assert fks_by_table["chats"]["options"]["ondelete"] == "CASCADE"
+        assert "agents" in fks_by_table
+        assert fks_by_table["agents"]["options"]["ondelete"] == "SET NULL"
+        assert {"seq", "agent_id"}.issubset(
             {column["name"] for column in inspector.get_columns("messages")}
         )
         assert {

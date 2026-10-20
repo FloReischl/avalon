@@ -46,6 +46,7 @@ class FakeChatRepository:
                     chat_id=1,
                     role="assistant",
                     content="Hallo Flo",
+                    agent_id=1,
                     created_at=datetime(2026, 9, 7, 20, 1, 1),
                 ),
             ],
@@ -158,6 +159,10 @@ def test_get_chat_returns_complete_history() -> None:
     assert [message["content"] for message in payload["messages"]] == [
         "Hallo",
         "Hallo Flo",
+    ]
+    assert [message["agent_id"] for message in payload["messages"]] == [
+        None,
+        1,
     ]
     assert "created_at" in payload
     assert all(

@@ -169,6 +169,10 @@ class Message(Base):
         ForeignKey("chats.id", ondelete="CASCADE"),
         nullable=False,
     )
+    agent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("agents.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     invocation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     seq: Mapped[int] = mapped_column(nullable=False)
@@ -179,6 +183,7 @@ class Message(Base):
     )
 
     chat: Mapped[Chat] = relationship(back_populates="messages")
+    agent: Mapped["Agent | None"] = relationship()
     __mapper_args__ = {"polymorphic_on": kind, "polymorphic_identity": "message"}
 
 

@@ -21,7 +21,11 @@ class WorkflowExecutionRepository:
         self._session_factory = session_factory
 
     def create(
-        self, chat_id: int, invocation_id: str, workflow_key: str
+        self,
+        chat_id: int,
+        invocation_id: str,
+        workflow_key: str,
+        agent_id: int | None = None,
     ) -> WorkflowExecution:
         """Create one stable progress element and its running execution atomically."""
         with self._session_factory.begin() as session:
@@ -32,6 +36,7 @@ class WorkflowExecutionRepository:
                 chat_id=chat_id,
                 invocation_id=invocation_id,
                 seq=chat.next_message_seq,
+                agent_id=agent_id,
             )
             chat.next_message_seq += 1
             execution = WorkflowExecution(

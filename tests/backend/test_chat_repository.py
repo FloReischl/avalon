@@ -427,3 +427,58 @@ def test_get_chat_and_list_chats_eagerly_load_agent_key(repository) -> None:
     hedwig_chat = next(c for c in chats if c.id == chat.id)
     assert hedwig_chat.agent is not None
     assert hedwig_chat.agent.key == "hedwig"
+
+
+def test_add_message_supports_agent_id(repository) -> None:
+    repo, session_factory = repository
+    with session_factory() as session:
+        agent = Agent(key="researcher", name="Researcher", icon="🔍")
+        session.add(agent)
+        session.commit()
+        session.refresh(agent)
+        agent_id = agent.id
+
+    chat = repo.create_chat("Research Chat")
+    user_msg = repo.add_message(chat.id, "user", "Bitte recherchieren.")
+    assistant_msg = repo.add_message(
+        chat.id, "assistant", "Hier ist das Ergebnis.", agent_id=agent_id
+    )
+
+    assert user_msg.agent_id is None
+    assert assistant_msg.agent_id == agent_id
+
+    messages = repo.get_messages(chat.id)
+    assert len(messages) == 2
+    assert messages[0].agent_id is None
+    assert messages[0].agent is None
+    assert messages[1].agent_id == agent_id
+    assert messages[1].agent is not None
+    assert messages[1].agent.key == "researcher"
+
+
+def test_create_chat_with_message_supports_message_agent_id(repository) -> None:
+    repo, session_factory = repository
+    with session_factory() as session:
+        agent = Agent(key="coder", name="Coder", icon="💻")
+        session.add(agent)
+        session.commit()
+        session.refresh(agent)
+        agent_id = agent.id
+
+    chat_default = repo.create_chat_with_message(
+        "Chat Default", "user", "Start", message_agent_id=None
+    )
+    first_msg = repo.get_messages(chat_default.id)[0]
+    assert first_msg.agent_id is None
+
+    chat_agent_msg = repo.create_chat_with_message(
+        "Chat with Agent Message",
+        "assistant",
+        "Ready",
+        message_agent_id=agent_id,
+    )
+    second_msg = repo.get_messages(chat_agent_msg.id)[0]
+    assert second_msg.agent_id == agent_id
+    assert second_msg.agent is not None
+    assert second_msg.agent.key == "coder"
+

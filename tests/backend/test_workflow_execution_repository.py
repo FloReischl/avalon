@@ -48,6 +48,19 @@ def test_progress_message_is_positioned_once_per_invocation(repository) -> None:
     assert first.progress_message.seq < second.progress_message.seq
 
 
+def test_workflow_execution_supports_agent_id(repository) -> None:
+    repo, chat = repository
+
+    execution = repo.create(
+        chat.id, "invocation-agent", "morning-news", agent_id=chat.agent_id
+    )
+
+    assert execution.progress_message.agent_id == chat.agent_id
+    loaded = repo.get(execution.id)
+    assert loaded is not None
+    assert loaded.progress_message.agent_id == chat.agent_id
+
+
 def test_same_chat_invocation_cannot_create_a_second_progress_message(repository) -> None:
     repo, chat = repository
     repo.create(chat.id, "turn-1", "morning-news")
