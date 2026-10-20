@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Tuple
 from dateutil.relativedelta import relativedelta
 from pathlib import Path
 
-from avalon_workflows import AvalonWorkflowClient, MailCategoriesBatchItem
+from avalon_workflows import AvalonWorkflowClient, MailCategoriesBatchItem, configure_logging
 
 # ------------------------------------------------------------------------------
 # Workflow Header Configuration
@@ -30,7 +31,7 @@ SYSTEM_LABELS = {
 
 # Persona & Instruction Prompting für den stateless LLM Call
 CLASSIFICATION_INSTRUCTIONS = """<role>
-Du bist eine hochpräzise, deterministischer Mail-Klassifizierungs-Assistentin ("Cortana").
+Du bist ein hochpräziser, deterministischer Mail-Klassifizierungs-Assistent.
 Deine Aufgabe ist es, E-Mail-Threads exakt den passenden Kategorien aus einer vorgegebenen Liste zuzuordnen.
 </role>
 
@@ -61,6 +62,9 @@ Keine Erklärungen, kein Markdown, keine Prosa.
 BEISPIEL-ANTWORT:
 {"categories": ["Versicherungen/KFZ", "Ausgaben"]}
 </output_format>"""
+
+configure_logging()
+logger = logging.getLogger(Path(__file__).name)
 
 def _clean_json_response(raw_text: str, allowed_categories: list[str]) -> list[str]:
     """Extrahiert sauber die Kategorien-Liste aus der LLM-Antwort."""
@@ -130,8 +134,9 @@ async def main() -> None:
         batch_end = min(current_batch_start + relativedelta(months=1), until)
         month_label = current_batch_start.strftime("%Y-%m")
 
-        workflow.log(f"Processing Batch: {month_label} ({current_batch_start.date()} bis {batch_end.date()})")
-        await workflow.progress(f"Lade Mails für Zeitraum {month_label}...")
+        logger.info(f"Processing Batch: {month_label} ({current_batch_start.date()} bis {batch_end.date()})")
+        # workflow.log(f"Processing Batch: {month_label} ({current_batch_start.date()} bis {batch_end.date()})")
+        # await workflow.progress(f"Lade Mails für Zeitraum {month_label}...")
 
         # Mails im Monatsfenster holen (since >=, before <)
         messages = await workflow.get_mail_messages(
@@ -141,16 +146,19 @@ async def main() -> None:
         )
 
         if not messages:
+            logger.info(f"Keine Mails in {month_label}")
             workflow.log(f"Keine Mails in {month_label}")
             current_batch_start = batch_end
             continue
 
-        workflow.log(f"{len(messages)} Nachricht(en) in {month_label} gefunden.")
+        logger.info(f"{len(messages)} Nachricht(en) in {month_label} gefunden.")
+        await workflow.progress(f"{len(messages)} Nachricht(en) in {month_label} gefunden.")
 
         for msg in messages:
             msg_id = str(msg["message_id"])
             thread_id = str(msg["thread_id"]) if msg.get("thread_id") else msg_id
             internal_date_str = str(msg["internal_date"])
+            logger.info(f"Mail {total_messages_processed}: {msg["subject"]}")
 
             # --- A. Deterministisches Jahre-Labeling auf Message-Ebene ---
             msg_date = datetime.fromisoformat(internal_date_str.replace("Z", "+00:00"))
@@ -180,13 +188,15 @@ async def main() -> None:
             thread_summary = []
             for t_msg in thread_messages:
                 full_mail = await workflow.get_mail(str(t_msg["message_id"]), as_text=True)
+                internal_date_str = t_msg.get("internal_date")
                 sender = full_mail.get("sender", {}).get("name") or full_mail.get("sender", {}).get("email_address")
                 body = full_mail.get("body_content", "")[:1000]  # Ersten 1000 Zeichen je Mail genügen
-                thread_summary.append(f"Von: {sender}\nInhalt: {body}")
+                thread_summary.append(f"Von: {sender}\nDatum: {internal_date_str}\nInhalt: {body}")
 
             combined_thread_text = "\n---\n".join(thread_summary)
 
             prompt = (
+                f"AKTUELLES DATUM: {datetime.now().strftime('%Y-%m-%d %H:%M %z')}\n\n"
                 f"ERLAUBTE KATEGORIEN:\n"
                 f"{json.dumps(allowed_categories, indent=2, ensure_ascii=False)}\n\n"
                 f"ZULÄSSIGER E-MAIL THREAD (Haupt-Betreff: '{thread_root_subject}'):\n"
@@ -210,14 +220,14 @@ async def main() -> None:
             processed_threads.add(thread_id)
             total_messages_processed += 1
 
-            await workflow.progress(
-                f"[{month_label}] Thread verarbeitet: '{thread_root_subject[:40]}...' -> {chosen_categories}"
-            )
-            workflow.log(f"Mail {total_messages_processed}: {thread_root_subject}")
+            # await workflow.progress(
+            #     f"[{month_label}] Thread verarbeitet: '{thread_root_subject[:40]}...' -> {chosen_categories}"
+            # )
+            # workflow.log(f"Mail {total_messages_processed}: {thread_root_subject}")
 
-            await progress_categories_batch(workflow, batch_items)
-            # if len(batch_items) >= 100:
-            #     await progress_categories_batch(workflow, batch_items)
+            # await progress_categories_batch(workflow, batch_items)
+            if len(batch_items) >= 100:
+                await progress_categories_batch(workflow, batch_items)
 
         await progress_categories_batch(workflow, batch_items)
 
@@ -230,6 +240,7 @@ async def main() -> None:
 
 async def progress_categories_batch(client: AvalonWorkflowClient, batch_items: list[MailCategoriesBatchItem]):
     if len(batch_items) != 0:
+        logger.info("Writing categories batch to provider")
         await client.set_mail_categories_batch(batch_items)
         batch_items.clear()
 

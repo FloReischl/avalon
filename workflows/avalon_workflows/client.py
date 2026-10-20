@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+from pathlib import Path
 import sys
 from datetime import datetime
 from dataclasses import dataclass, field
@@ -14,8 +16,8 @@ from mcp.client.streamable_http import streamable_http_client
 
 from .confirmation import ConfirmationTable
 
+WORKFLOWS_LOG_FILE = "/tmp/avalon/workflows.log"
 DEFAULT = object()
-
 
 
 @dataclass
@@ -376,3 +378,30 @@ class AvalonWorkflowClient:
         if not isinstance(result, dict) or not isinstance(result.get("result"), list):
             raise RuntimeError("MCP tool returned an invalid list result.")
         return result["result"]
+
+
+def configure_logging() -> None:
+    """Configure root logging to output all infos/errors to both stdout/stderr and log file."""
+    log_path = Path(WORKFLOWS_LOG_FILE).expanduser()
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.INFO)
+
+    formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+
+    if not any(isinstance(h, logging.FileHandler) for h in root_logger.handlers):
+        file_handler = logging.FileHandler(log_path, encoding="utf-8")
+        file_handler.setFormatter(formatter)
+        root_logger.addHandler(file_handler)
+
+    if not any(isinstance(h, logging.StreamHandler) and not isinstance(h, logging.FileHandler) for h in root_logger.handlers):
+        stream_handler = logging.StreamHandler(sys.stdout)
+        stream_handler.setFormatter(formatter)
+        root_logger.addHandler(stream_handler)
+
+    # adjust lib loggings
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+

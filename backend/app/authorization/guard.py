@@ -1,6 +1,7 @@
 """Transport-neutral orchestration of capability authorization."""
 
 import json
+import logging
 from datetime import datetime, timedelta
 from typing import Awaitable, Callable, TypeVar
 
@@ -13,6 +14,8 @@ from app.persistence.authorization_repository import AuthorizationRepository
 
 Result = TypeVar("Result")
 RequestObserver = Callable[[AuthorizationRequest], None]
+
+logger = logging.getLogger(__file__)
 
 
 class PermissionGuard:
@@ -70,6 +73,7 @@ class PermissionGuard:
         )
         if self._request_observer is not None:
             self._request_observer(request)
+        logger.warning("Request/wait for missing permissions.")
         decision = await self._requests.wait(request.id)
         approved_items = [items[index] for index in decision.approved_item_indexes]
         valid_to = self._valid_to(definition.validity_type, decision.duration_seconds, now)

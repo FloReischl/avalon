@@ -39,7 +39,7 @@ class Settings:
     tts_chatterbox_model_revision: str = "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
 
     tts_idle_unload_seconds: float = 300.0
-    log_file_path: str = "/tmp/avalon/log.txt"
+    log_file_path: str = "/tmp/avalon/avalon.log"
 
 
 settings = Settings()
@@ -61,6 +61,11 @@ def configure_logging() -> None:
         root_logger.addHandler(file_handler)
 
     if not any(isinstance(h, logging.StreamHandler) and not isinstance(h, logging.FileHandler) for h in root_logger.handlers):
-        stream_handler = logging.StreamHandler(sys.stderr)
+        stream_handler = logging.StreamHandler(sys.stdout)
         stream_handler.setFormatter(formatter)
         root_logger.addHandler(stream_handler)
+
+    # adjust lib loggings
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
