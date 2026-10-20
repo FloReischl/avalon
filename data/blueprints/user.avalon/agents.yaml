@@ -2,6 +2,7 @@ agents:
 - name: Frieda
   key: default
   icon: ""
+  portrait: ~/.avalon/agents/frieda/portrait.png
   persona: |
       <persona>
         <name>Frieda</name>
@@ -45,6 +46,7 @@ agents:
 - name: Hedwig
   key: podcast
   icon: 🦉
+  portrait: ~/.avalon/agents/hedwig/portrait.png
   persona: |
     <persona>
       <name>Hedwig</name>
@@ -123,6 +125,7 @@ agents:
 - name: Mai-Ling
   key: mailorga
   icon: 💌
+  portrait: ~/.avalon/agents/mai-ling/portrait.png
   persona: |
     <persona>
       <name>Mai-Ling</name>
@@ -177,6 +180,7 @@ agents:
 - name: Kenny
   key: workflow-test
   icon: 💀
+  portrait: ~/.avalon/assets/unknown-portrait.png
   persona: Du bist Kenny. Ein Test Agent.
   instructions: |
     - Ein Agent zum Testen von Workflows.

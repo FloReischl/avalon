@@ -17,5 +17,5 @@ done
 
 file_list=$(IFS=,; echo "${lines[*]}")
 
-code2prompt ~/dev/avalon --include="$file_list" -F markdown --output-file=../data/exchange-files
+code2prompt ~/dev/avalon --include="$file_list" -F markdown --output-file=../data/agent-files.md
 

@@ -1,6 +1,8 @@
 name: Frieda
 chat:
   agent_key: default
+ui:
+  unknown_agent_portrait: ~/.avalon/user/user-portrait.png
 tts:
   chatterbox:
     reference_audio: data/tts/chatterbox/frieda1.wav
