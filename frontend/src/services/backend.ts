@@ -664,3 +664,12 @@ async function consumeChatStream(
     throw new Error("Chat stream ended without done event");
   }
 }
+
+export type AdminLogRecord = { sequence: number; line: string };
+export type AdminLogSnapshot = { records: AdminLogRecord[]; sequence: number };
+
+export async function getAdminLogs(): Promise<AdminLogSnapshot> {
+  const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/admin/logs`);
+  if (!response.ok) throw new Error(`Admin logs request failed with ${response.status}`);
+  return await response.json() as AdminLogSnapshot;
+}

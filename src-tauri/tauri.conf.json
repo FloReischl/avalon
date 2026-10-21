@@ -37,8 +37,8 @@
         "visible": false
       },
       {
-        "label": "confirmation",
-        "title": "Confirmation",
+        "label": "admin",
+        "title": "Admin",
         "width": 900,
         "height": 620,
         "minWidth": 650,

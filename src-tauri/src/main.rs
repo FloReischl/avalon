@@ -15,7 +15,7 @@ struct ProactiveConfirmationChat {
 }
 
 #[derive(Default)]
-struct ConfirmationWindowState {
+struct AdminWindowState {
     proactive_chat: Mutex<Option<ProactiveConfirmationChat>>,
 }
 
@@ -67,25 +67,25 @@ fn show_chat_window(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn show_confirmation_window(
     app: tauri::AppHandle,
-    state: tauri::State<'_, ConfirmationWindowState>,
+    state: tauri::State<'_, AdminWindowState>,
 ) -> Result<(), String> {
     *state
         .proactive_chat
         .lock()
         .map_err(|error| error.to_string())? = None;
     let window = app
-        .get_webview_window("confirmation")
+        .get_webview_window("admin")
         .ok_or("Confirmation window is unavailable")?;
     window.show().map_err(|error| error.to_string())?;
     window.set_focus().map_err(|error| error.to_string())?;
-    app.emit_to("confirmation", "reactive-confirmations", ())
+    app.emit_to("admin", "reactive-confirmations", ())
         .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 fn hide_confirmation_window(app: tauri::AppHandle) -> Result<(), String> {
     let window = app
-        .get_webview_window("confirmation")
+        .get_webview_window("admin")
         .ok_or("Confirmation window is unavailable")?;
     window.hide().map_err(|error| error.to_string())
 }
@@ -93,7 +93,7 @@ fn hide_confirmation_window(app: tauri::AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn show_confirmation_window_for_chat(
     app: tauri::AppHandle,
-    state: tauri::State<'_, ConfirmationWindowState>,
+    state: tauri::State<'_, AdminWindowState>,
     chat_id: i64,
     agent_id: i64,
 ) -> Result<(), String> {
@@ -106,17 +106,17 @@ fn show_confirmation_window_for_chat(
         .lock()
         .map_err(|error| error.to_string())? = Some(chat.clone());
     let window = app
-        .get_webview_window("confirmation")
+        .get_webview_window("admin")
         .ok_or("Confirmation window is unavailable")?;
     window.show().map_err(|error| error.to_string())?;
     window.set_focus().map_err(|error| error.to_string())?;
-    app.emit_to("confirmation", "proactive-confirmations-for-chat", chat)
+    app.emit_to("admin", "proactive-confirmations-for-chat", chat)
         .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 fn get_proactive_confirmation_chat(
-    state: tauri::State<'_, ConfirmationWindowState>,
+    state: tauri::State<'_, AdminWindowState>,
 ) -> Result<Option<ProactiveConfirmationChat>, String> {
     Ok(state
         .proactive_chat
@@ -138,7 +138,7 @@ fn main() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
         .manage(backend.clone())
-        .manage(ConfirmationWindowState::default())
+        .manage(AdminWindowState::default())
         .invoke_handler(tauri::generate_handler![
             get_backend_snapshot,
             set_window_input_regions,
@@ -153,7 +153,7 @@ fn main() {
         .setup(move |app| {
             let icon = tauri::include_image!("./icons/icon.png");
 
-            for label in ["main", "chat", "confirmation"] {
+            for label in ["main", "chat", "admin"] {
                 let window = app
                     .get_webview_window(label)
                     .ok_or_else(|| std::io::Error::other(format!("window '{label}' not found")))?;
@@ -180,10 +180,10 @@ fn main() {
         {
             if label == "main" {
                 app_handle.exit(0);
-            } else if label == "chat" || label == "confirmation" {
+            } else if label == "chat" || label == "admin" {
                 api.prevent_close();
-                if label == "confirmation" {
-                    if let Err(error) = app_handle.emit_to("confirmation", "confirmation-close-requested", ()) {
+                if label == "admin" {
+                    if let Err(error) = app_handle.emit_to("admin", "confirmation-close-requested", ()) {
                         eprintln!("failed to request confirmation close: {error}");
                     }
                 } else if let Some(window) = app_handle.get_webview_window(label) {
