@@ -9,6 +9,31 @@ The complete machine-readable contract is available in `openapi.json`.
 
 ## Endpoints
 
+### `GET /api/v1/admin/logs`
+
+Get Logs
+
+Return the current backend log snapshot.
+
+Operation ID: `get_logs_api_v1_admin_logs_get`
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/LogSnapshot"
+        }
+      }
+    },
+    "description": "Successful Response"
+  }
+}
+```
+
 ### `GET /api/v1/agents`
 
 List Agents
@@ -2384,6 +2409,27 @@ Stateless text inference result.
     "content"
   ],
   "title": "LlmTextResponse",
+  "type": "object"
+}
+```
+
+### `LogSnapshot`
+
+```json
+{
+  "properties": {
+    "lines": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Lines",
+      "type": "array"
+    }
+  },
+  "required": [
+    "lines"
+  ],
+  "title": "LogSnapshot",
   "type": "object"
 }
 ```

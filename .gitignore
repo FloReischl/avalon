@@ -35,6 +35,7 @@ artifacts/tts-spike/
 data/agent-findings.md
 data/agent-files.md
 data/agent-instructions.md
+data/agent-intro.md
 data/agent-output.md
 data/code2prompt-adrs.md
 data/code2prompt-file-list.md

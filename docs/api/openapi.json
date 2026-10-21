@@ -515,6 +515,22 @@
         "title": "LlmTextResponse",
         "type": "object"
       },
+      "LogSnapshot": {
+        "properties": {
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "LogSnapshot",
+        "type": "object"
+      },
       "PendingAuthorizationRequestResponse": {
         "properties": {
           "context": {
@@ -1177,6 +1193,28 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/logs": {
+      "get": {
+        "description": "Return the current backend log snapshot.",
+        "operationId": "get_logs_api_v1_admin_logs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Logs",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/agents": {
       "get": {
         "description": "Return all configured and reconciled agents.",

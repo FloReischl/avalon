@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    admin,
     agents,
     attachments,
     authorization,
@@ -22,6 +23,7 @@ from app.api.routes import (
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(admin.router, prefix="/api/v1")
 api_router.include_router(ui.router, prefix="/api/v1")
 api_router.include_router(assets.router, prefix="/api/v1")
 api_router.include_router(agents.router, prefix="/api/v1")
