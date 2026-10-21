@@ -60,3 +60,23 @@ def test_stream_replays_then_waits_and_releases_subscriber():
             await stream.aclose()
             assert not handler.subscribers
     asyncio.run(check())
+
+
+def test_snapshot_and_stream_require_bearer():
+    from fastapi import Depends
+    from app.main import AgentBearerMiddleware, require_api_agent
+    from app.mcp.security import bearer_token_for_agent
+
+    app = FastAPI(dependencies=[Depends(require_api_agent)])
+    app.include_router(router, prefix='/api/v1')
+    app.add_middleware(AgentBearerMiddleware)
+
+    async def check():
+        async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+            headers = {'Authorization': f'Bearer {bearer_token_for_agent(1)}'}
+            for path in ['/api/v1/admin/logs', '/api/v1/admin/logs/stream?after=999999999']:
+                assert (await client.get(path)).status_code == 401
+                response = await client.get(path, headers=headers)
+                assert response.status_code == 200
+            assert 'event: reset' in response.text
+    asyncio.run(check())

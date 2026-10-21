@@ -7,6 +7,7 @@ import {
   startAudioRecording,
   streamAudioResponse,
   streamChatMessage,
+  streamAdminLogs,
   synthesizeSpeech,
   setAgentBearerToken,
 } from "../../frontend/src/services/backend";
@@ -272,3 +273,22 @@ describe("getAgents", () => {
   });
 });
 
+
+
+describe("admin log stream", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("authenticates and parses split SSE records", async () => {
+    setAgentBearerToken("test-token");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(createStreamingResponse([
+      'event: log\ndata: {"sequence":2,', '"line":"hello\\nworld"}\n\nevent: reset\ndata: {}\n\n',
+    ]));
+    const handlers = { onOpen: vi.fn(), onLog: vi.fn(), onReset: vi.fn() };
+    const signal = new AbortController().signal;
+    await streamAdminLogs(1, signal, handlers);
+    expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:8095/api/v1/admin/logs/stream?after=1", expect.objectContaining({ signal, headers: expect.any(Headers) }));
+    expect((fetchMock.mock.calls[0][1]!.headers as Headers).get("Authorization")).toBe("Bearer test-token");
+    expect(handlers.onOpen).toHaveBeenCalledOnce();
+    expect(handlers.onLog).toHaveBeenCalledWith({ sequence: 2, line: "hello\nworld" });
+    expect(handlers.onReset).toHaveBeenCalledOnce();
+  });
+});

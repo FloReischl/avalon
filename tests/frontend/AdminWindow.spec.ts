@@ -6,20 +6,20 @@ const {
   getPendingAuthorizationRequestsMock, getProactiveConfirmationChatMock,
   hideConfirmationWindowMock, loadAgentBearerTokenMock, setAgentBearerTokenMock, loadUiConfigMock,
   saveChatPermissionMock, getPendingWorkflowConfirmationMock, confirmWorkflowConfirmationMock,
-  cancelWorkflowConfirmationMock, getAdminLogsMock, callbacks, eventCallbackIds,
+  cancelWorkflowConfirmationMock, getAdminLogsMock, streamAdminLogsMock, callbacks, eventCallbackIds,
 } = vi.hoisted(() => ({
   abortAuthorizationMock: vi.fn(), confirmAuthorizationMock: vi.fn(),
   getChatPermissionsMock: vi.fn(), getPendingAuthorizationRequestsMock: vi.fn(),
   getProactiveConfirmationChatMock: vi.fn(), loadAgentBearerTokenMock: vi.fn(),
   hideConfirmationWindowMock: vi.fn(), setAgentBearerTokenMock: vi.fn(), loadUiConfigMock: vi.fn(), saveChatPermissionMock: vi.fn(),
   getPendingWorkflowConfirmationMock: vi.fn(), confirmWorkflowConfirmationMock: vi.fn(), cancelWorkflowConfirmationMock: vi.fn(),
-  getAdminLogsMock: vi.fn(),
+  getAdminLogsMock: vi.fn(), streamAdminLogsMock: vi.fn(),
   callbacks: new Map<number, (event: { payload: unknown }) => void>(),
   eventCallbackIds: new Map<string, number>(),
 }));
 
 vi.mock("../../frontend/src/services/backend", () => ({
-  getAdminLogs: getAdminLogsMock, BACKEND_BASE_URL: "http://test", abortAuthorization: abortAuthorizationMock,
+  getAdminLogs: getAdminLogsMock, streamAdminLogs: streamAdminLogsMock, BACKEND_BASE_URL: "http://test", abortAuthorization: abortAuthorizationMock,
   confirmAuthorization: confirmAuthorizationMock, getChatPermissions: getChatPermissionsMock,
   getPendingAuthorizationRequests: getPendingAuthorizationRequestsMock,
   getPendingWorkflowConfirmation: getPendingWorkflowConfirmationMock,
@@ -235,28 +235,61 @@ describe("AdminWindow", () => {
 
 
 describe("Admin logs", () => {
-  it("streams records, deduplicates and closes on leaving the tab", async () => {
-    class Source extends EventTarget {
-      static instances: Source[] = [];
-      close = vi.fn();
-      constructor(public url: string) { super(); Source.instances.push(this); }
-      log(sequence: number, line: string) { this.dispatchEvent(new MessageEvent("log", { data: JSON.stringify({ sequence, line }) })); }
-    }
-    vi.stubGlobal("EventSource", Source);
+  it("streams records, deduplicates and aborts on leaving the tab", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue(null);
     loadUiConfigMock.mockResolvedValue({});
     getPendingAuthorizationRequestsMock.mockResolvedValue([]);
     getAdminLogsMock.mockResolvedValue({ records: [{ sequence: 1, line: "first\ntraceback" }], sequence: 1 });
+    streamAdminLogsMock.mockImplementation(() => new Promise(() => {}));
     const wrapper = mount(AdminWindow);
     await flushPromises();
     await wrapper.findAll("button").find((button) => button.text() === "Logs")!.trigger("click"); await flushPromises();
-    const source = Source.instances[0];
-    expect(source.url).toContain("after=1");
-    source.log(1, "duplicate"); source.log(2, "second");
+    const [sequence, signal, handlers] = streamAdminLogsMock.mock.lastCall!;
+    expect(sequence).toBe(1);
+    handlers.onLog({ sequence: 1, line: "duplicate" });
+    handlers.onLog({ sequence: 2, line: "second" });
     await flushPromises();
     expect(wrapper.get("pre").text()).toBe("first\ntraceback\nsecond");
     await wrapper.findAll("button").find((button) => button.text() === "Permissions")!.trigger("click");
-    expect(source.close).toHaveBeenCalled();
-    wrapper.unmount(); vi.unstubAllGlobals();
+    expect(signal.aborted).toBe(true);
+    wrapper.unmount();
   });
+
+  it("retries an initial snapshot failure and cancels retries when leaving", async () => {
+    getProactiveConfirmationChatMock.mockResolvedValue(null);
+    loadUiConfigMock.mockResolvedValue({});
+    getPendingAuthorizationRequestsMock.mockResolvedValue([]);
+    getAdminLogsMock.mockReset().mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ records: [], sequence: 0 });
+    streamAdminLogsMock.mockReset().mockImplementation(() => new Promise(() => {}));
+    const wrapper = mount(AdminWindow);
+    await flushPromises();
+    vi.useFakeTimers();
+    await wrapper.findAll("button").find((button) => button.text() === "Logs")!.trigger("click");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(wrapper.text()).toContain("Wiederverbindung läuft");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(getAdminLogsMock).toHaveBeenCalledTimes(2);
+    expect(streamAdminLogsMock).toHaveBeenCalledTimes(1);
+    await wrapper.findAll("button").find((button) => button.text() === "Permissions")!.trigger("click");
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(getAdminLogsMock).toHaveBeenCalledTimes(2);
+    wrapper.unmount(); vi.useRealTimers();
+  });
+  it("cancels a pending initial retry when the tab is closed", async () => {
+    getProactiveConfirmationChatMock.mockResolvedValue(null);
+    loadUiConfigMock.mockResolvedValue({});
+    getPendingAuthorizationRequestsMock.mockResolvedValue([]);
+    getAdminLogsMock.mockReset().mockRejectedValue(new Error("offline"));
+    const wrapper = mount(AdminWindow);
+    await flushPromises();
+    vi.useFakeTimers();
+    await wrapper.findAll("button").find((button) => button.text() === "Logs")!.trigger("click");
+    await vi.advanceTimersByTimeAsync(0);
+    await wrapper.findAll("button").find((button) => button.text() === "Permissions")!.trigger("click");
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(getAdminLogsMock).toHaveBeenCalledTimes(1);
+    wrapper.unmount(); vi.useRealTimers();
+  });
+
 });

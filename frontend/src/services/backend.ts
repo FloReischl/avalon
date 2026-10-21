@@ -673,3 +673,35 @@ export async function getAdminLogs(): Promise<AdminLogSnapshot> {
   if (!response.ok) throw new Error(`Admin logs request failed with ${response.status}`);
   return await response.json() as AdminLogSnapshot;
 }
+
+export async function streamAdminLogs(
+  after: number,
+  signal: AbortSignal,
+  handlers: { onOpen: () => void; onLog: (record: AdminLogRecord) => void; onReset: () => void },
+): Promise<void> {
+  const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/admin/logs/stream?after=${after}`, { signal });
+  if (!response.ok) throw new Error(`Admin log stream failed with ${response.status}`);
+  if (!response.body) throw new Error("Admin log stream has no body");
+  handlers.onOpen();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const events = buffer.split("\n\n");
+      buffer = events.pop() ?? "";
+      for (const raw of events) {
+        const lines = raw.split("\n");
+        const event = lines.find((line) => line.startsWith("event: "))?.slice(7);
+        const data = lines.find((line) => line.startsWith("data: "))?.slice(6);
+        if (event === "reset") { handlers.onReset(); return; }
+        if (event === "log" && data !== undefined) handlers.onLog(JSON.parse(data) as AdminLogRecord);
+      }
+      if (done) throw new Error("Admin log stream disconnected");
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}

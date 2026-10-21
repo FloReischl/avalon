@@ -5,7 +5,7 @@ import ConfirmationGrid, { type ConfirmationGridHandle } from "./components/Conf
 import type { ConfirmationGridModel } from "./components/confirmationGridModel";
 import { loadUiConfig } from "./uiConfig";
 import { getProactiveConfirmationChat, hideConfirmationWindow, type ProactiveConfirmationChat } from "./services/confirmationWindow";
-import { abortAuthorization, cancelWorkflowConfirmation, confirmAuthorization, confirmWorkflowConfirmation, getAdminLogs, getChatPermissions, getPendingAuthorizationRequests, getPendingWorkflowConfirmation, loadAgentBearerToken, saveChatPermission, setAgentBearerToken, BACKEND_BASE_URL, type AdminLogRecord, type PendingAuthorizationRequest, type PendingWorkflowConfirmation, type ProactivePermission, type WorkflowConfirmationColumn } from "./services/backend";
+import { abortAuthorization, cancelWorkflowConfirmation, confirmAuthorization, confirmWorkflowConfirmation, getAdminLogs, getChatPermissions, getPendingAuthorizationRequests, getPendingWorkflowConfirmation, loadAgentBearerToken, saveChatPermission, setAgentBearerToken, streamAdminLogs, type AdminLogRecord, type PendingAuthorizationRequest, type PendingWorkflowConfirmation, type ProactivePermission, type WorkflowConfirmationColumn } from "./services/backend";
 import { listenToBrokerEvent } from "./services/eventBroker";
 
 const requests = ref<PendingAuthorizationRequest[]>([]);
@@ -16,7 +16,7 @@ const activeTab = ref<"permissions" | "confirmations" | "logs">("permissions");
 const logRecords = ref<AdminLogRecord[]>([]);
 const logView = ref<HTMLElement | null>(null);
 const logDisconnected = ref(false);
-let logSource: EventSource | undefined;
+let logController: AbortController | undefined;
 let logRetry: number | undefined;
 let logGeneration = 0;
 const logLoadError = ref(false);
@@ -60,7 +60,7 @@ async function submitWorkflow() { const confirmation = workflowConfirmation.valu
 async function cancelCurrentWorkflow(): Promise<boolean> { const confirmation = workflowConfirmation.value; if (!confirmation) return true; workflowActionError.value = undefined; try { await loadUiConfig(); await cancelWorkflowConfirmation(confirmation.id); workflowConfirmation.value = null; workflowRows.value = []; selectedWorkflowRowIds.value = []; return true; } catch (error) { console.error("Could not cancel workflow confirmation", error); workflowActionError.value = "Confirmation konnte nicht abgebrochen werden."; return false; } }
 function stopLogs() {
   logGeneration++;
-  logSource?.close(); logSource = undefined;
+  logController?.abort(); logController = undefined;
   if (logRetry !== undefined) { window.clearTimeout(logRetry); logRetry = undefined; }
 }
 async function startLogs() {
@@ -77,31 +77,27 @@ async function startLogs() {
     await nextTick();
     if (follow && logView.value) logView.value.scrollTop = logView.value.scrollHeight;
     if (generation !== logGeneration) return;
-    const source = new EventSource(`${BACKEND_BASE_URL}/api/v1/admin/logs/stream?after=${snapshot.sequence}`);
-    logSource = source;
+    const controller = new AbortController();
+    logController = controller;
     let sequence = snapshot.sequence;
-    source.addEventListener("open", () => { if (generation === logGeneration) logDisconnected.value = false; });
-    source.addEventListener("log", (event) => {
-      if (generation !== logGeneration) return;
-      const record = JSON.parse((event as MessageEvent).data) as AdminLogRecord;
-      if (record.sequence <= sequence) return;
-      sequence = record.sequence;
-      const view = logView.value;
-      const follow = !view || view.scrollHeight - view.scrollTop - view.clientHeight <= 2;
-      logRecords.value = [...logRecords.value, record].slice(-500);
-      if (follow) void nextTick(() => { if (logView.value) logView.value.scrollTop = logView.value.scrollHeight; });
+    await streamAdminLogs(sequence, controller.signal, {
+      onOpen: () => { if (generation === logGeneration) logDisconnected.value = false; },
+      onLog: (record) => {
+        if (generation !== logGeneration || record.sequence <= sequence) return;
+        sequence = record.sequence;
+        const view = logView.value;
+        const follow = !view || view.scrollHeight - view.scrollTop - view.clientHeight <= 2;
+        logRecords.value = [...logRecords.value, record].slice(-500);
+        if (follow) void nextTick(() => { if (logView.value) logView.value.scrollTop = logView.value.scrollHeight; });
+      },
+      onReset: () => { if (generation === logGeneration) void startLogs(); },
     });
-    source.addEventListener("reset", () => { if (generation === logGeneration) void startLogs(); });
-    source.addEventListener("error", () => {
-      if (generation !== logGeneration) return;
-      source.close(); logSource = undefined; logDisconnected.value = true;
-      logRetry = window.setTimeout(() => { void startLogs(); }, 1000);
-    });
+
   } catch (error) {
     if (generation !== logGeneration) return;
     console.error("Could not load backend logs", error);
-    if (logRecords.value.length) { logDisconnected.value = true; logRetry = window.setTimeout(() => { void startLogs(); }, 1000); }
-    else logLoadError.value = true;
+    logDisconnected.value = true;
+    logRetry = window.setTimeout(() => { void startLogs(); }, 1000);
   }
 }
 watch(activeTab, (tab) => { if (tab === "logs") void startLogs(); else stopLogs(); }, { flush: "sync" });
