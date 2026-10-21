@@ -444,7 +444,7 @@ async def test_assistant_messages_preserve_agent_id_across_agent_invites(
         _ = [chunk async for chunk in chat_service.stream_response(turn_1)]
 
         # Turn 2: invite hedwig
-        turn_2 = chat_service.start_turn(turn_1.chat_id, "/agent invite hedwig -force")
+        turn_2 = chat_service.start_turn(turn_1.chat_id, "/agent invite hedwig")
         _ = [chunk async for chunk in chat_service.stream_response(turn_2)]
 
         # Turn 3: user sends "Frage 2" with hedwig
