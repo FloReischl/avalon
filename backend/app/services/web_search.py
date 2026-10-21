@@ -19,7 +19,7 @@ class WebSearchService:
     _MAX_RESULTS = 5
 
     def __init__(
-        self, provider: SearchProvider | None = None, *, history: WebReadHistoryRepository | None = None
+        self, provider: SearchProvider | None = None, *, history: WebReadHistoryRepository
     ) -> None:
         self._provider = provider or self._search_duckduckgo
         self._history = history
@@ -37,8 +37,6 @@ class WebSearchService:
 
         results = [self._map_result(result, mode) for result in raw_results[: self._MAX_RESULTS]]
         if unseen:
-            if self._history is None:
-                raise RuntimeError("Read history is not configured")
             results = [result for result in results if not self._history.is_read(result["url"])]
         return results
 

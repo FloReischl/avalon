@@ -48,12 +48,14 @@ def test_mcp_server_requires_content_service_and_creates_no_database(monkeypatch
     monkeypatch.setattr(mcp_server_module, "create_database_engine", unexpected_database)
     with pytest.raises(TypeError, match="web_content_service"):
         create_mcp_server()  # type: ignore[call-arg]
-    create_mcp_server(web_content_service=FakeWebContentService())  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="web_search_service"):
+        create_mcp_server(web_content_service=FakeWebContentService())  # type: ignore[call-arg]
+    create_mcp_server(web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService())  # type: ignore[arg-type]
 
 
 def test_mcp_server_exposes_music_and_web_tools():
     mcp = create_mcp_server(  # type: ignore[arg-type]
-        FakeMusicService(), FakeWebSearchService(), web_content_service=FakeWebContentService()
+        FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService()
     )
 
     assert [tool.name for tool in asyncio.run(mcp.list_tools())] == [
@@ -102,7 +104,7 @@ def test_mcp_discovery_filters_only_permission_sets(monkeypatch):
     token = current_agent_id.set(7)
     try:
         mcp = create_mcp_server(
-            FakeMusicService(), FakeWebSearchService(), web_content_service=FakeWebContentService()
+            FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService()
         )
         tools = asyncio.run(mcp.list_tools())
         assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.search"]
@@ -136,7 +138,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
     try:
         tools = asyncio.run(
             create_mcp_server(
-                FakeMusicService(), FakeWebSearchService(), web_content_service=FakeWebContentService()
+                FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService()
             ).list_tools()
         )
     finally:
@@ -177,7 +179,7 @@ def test_mcp_call_uses_central_permission_guard(monkeypatch):
     token = current_agent_id.set(7)
     try:
         asyncio.run(
-            create_mcp_server(FakeMusicService(), service, web_content_service=FakeWebContentService()).call_tool(
+            create_mcp_server(FakeMusicService(), web_search_service=service, web_content_service=FakeWebContentService()).call_tool(
                 "web.search", {"query": "Avalon"}
             )
         )
@@ -218,7 +220,7 @@ def test_mcp_call_denies_a_tool_without_catalog_entry(monkeypatch):
         with pytest.raises(PermissionDenied, match="music.play_tracks"):
             asyncio.run(
                 create_mcp_server(
-                    FakeMusicService(), FakeWebSearchService(), web_content_service=FakeWebContentService()
+                    FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService()
                 ).call_tool(
                     "music.play_tracks", {"track_ids": [1]}
                 )

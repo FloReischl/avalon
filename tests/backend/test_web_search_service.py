@@ -1,5 +1,6 @@
 import asyncio
 import pytest
+from unittest.mock import Mock
 
 from app.services.web_search import WebSearchService
 
@@ -18,7 +19,7 @@ def test_default_provider_uses_duckduckgo_with_required_settings(monkeypatch):
 
     monkeypatch.setattr("app.services.web_search.DDGS", FakeDDGS)
 
-    assert asyncio.run(WebSearchService().search("Avalon")) == []
+    assert asyncio.run(WebSearchService(history=Mock()).search("Avalon")) == []
     assert calls == {
         "timeout": 10,
         "query": "Avalon",
@@ -38,7 +39,7 @@ def test_search_maps_provider_result():
                 "href": "https://example.test/avalon",
                 "body": "Local AI companion",
             }
-        ]
+        ], history=Mock()
     )
 
     assert asyncio.run(service.search("Avalon local AI")) == [
@@ -56,8 +57,8 @@ def test_search_limits_results_and_allows_empty_results():
         for index in range(6)
     ]
 
-    assert len(asyncio.run(WebSearchService(lambda *_: provider_results).search("Avalon"))) == 5
-    assert asyncio.run(WebSearchService(lambda *_: []).search("Avalon")) == []
+    assert len(asyncio.run(WebSearchService(lambda *_: provider_results, history=Mock()).search("Avalon"))) == 5
+    assert asyncio.run(WebSearchService(lambda *_: [], history=Mock()).search("Avalon")) == []
 
 
 def test_search_propagates_error_without_retry():
@@ -69,7 +70,7 @@ def test_search_propagates_error_without_retry():
         raise ConnectionError("provider unavailable")
 
     with pytest.raises(ConnectionError, match="provider unavailable"):
-        asyncio.run(WebSearchService(broken_provider).search("Avalon"))
+        asyncio.run(WebSearchService(broken_provider, history=Mock()).search("Avalon"))
     assert calls == 1
 
 
@@ -84,13 +85,13 @@ def test_search_uses_ten_second_timeout(monkeypatch):
 
     monkeypatch.setattr("app.services.web_search.asyncio.wait_for", timeout_immediately)
     with pytest.raises(asyncio.TimeoutError):
-        asyncio.run(WebSearchService(lambda *_: []).search("Avalon"))
+        asyncio.run(WebSearchService(lambda *_: [], history=Mock()).search("Avalon"))
     assert observed_timeout == 10
 
 
 def test_search_rejects_invalid_provider_response():
     with pytest.raises(ValueError, match="invalid result"):
-        asyncio.run(WebSearchService(lambda *_: [{"title": "Avalon"}]).search("Avalon"))
+        asyncio.run(WebSearchService(lambda *_: [{"title": "Avalon"}], history=Mock()).search("Avalon"))
 
 
 @pytest.mark.parametrize("mode", ["text", "news"])
@@ -111,14 +112,14 @@ def test_mode_and_timelimit_are_forwarded(monkeypatch, mode, timelimit):
             return []
 
     monkeypatch.setattr("app.services.web_search.DDGS", FakeDDGS)
-    assert asyncio.run(WebSearchService().search("query", mode, timelimit)) == []
+    assert asyncio.run(WebSearchService(history=Mock()).search("query", mode, timelimit)) == []
     assert calls[0][0:2] == (mode, "query")
     assert calls[0][2]["timelimit"] == timelimit
     assert calls[0][2]["backend"] == "duckduckgo"
 
 
 def test_news_preserves_source_and_date():
-    service = WebSearchService(lambda *_: [{"title": "News", "url": "https://example.test", "body": "Body", "source": "Source", "date": "2026-10-21"}])
+    service = WebSearchService(lambda *_: [{"title": "News", "url": "https://example.test", "body": "Body", "source": "Source", "date": "2026-10-21"}], history=Mock())
     assert asyncio.run(service.search("query", "news")) == [{"title": "News", "url": "https://example.test", "snippet": "Body", "source": "Source", "date": "2026-10-21"}]
 
 

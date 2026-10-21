@@ -25,7 +25,7 @@ def history(tmp_path):
 
 def call_tool(history, url):
     mcp = MCPServer("Test")
-    register_web_tools(mcp, WebSearchService(), WebContentService(history))
+    register_web_tools(mcp, WebSearchService(history=history), WebContentService(history))
     return asyncio.run(mcp.call_tool("web.get-content", {"url": url}))
 
 

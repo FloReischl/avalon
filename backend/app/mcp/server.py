@@ -162,12 +162,12 @@ class AuthorizedMcpServer(MCPServer):
 
 def create_mcp_server(
     service: MusicService | None = None,
-    web_search_service: WebSearchService | None = None,
     workflow_service: WorkflowService | None = None,
     audio_creation_service: AudioCreationService | None = None,
     file_copy_service: FileCopyService | None = None,
     mail_manager: MailProviderManager | None = None,
     *,
+    web_search_service: WebSearchService,
     web_content_service: WebContentService,
 ) -> MCPServer:
     """Create the MCP server mounted by the FastAPI backend."""
@@ -178,7 +178,7 @@ def create_mcp_server(
     )
     register_web_tools(
         mcp,
-        web_search_service or WebSearchService(),
+        web_search_service,
         web_content_service,
     )
     register_workflow_tools(mcp, workflow_service or WorkflowService())
