@@ -175,8 +175,9 @@ def main() -> int:
     args = parser.parse_args()
     config = load_json(args.config)
     texts = load_json(SPIKE_DIR / "texts.json")
-    output_dir = ROOT / config["output_dir"]
-    model_dir = output_dir / "models"
+    data_dir = ROOT / config["data_dir"]
+    model_dir = data_dir / "models"
+    output_dir = data_dir / "outputs"
     output_dir.mkdir(parents=True, exist_ok=True)
     files = {engine: download_files(engine, spec, model_dir) for engine, spec in config["engines"].items()}
     chatterbox_model = chatterbox_device = chatterbox_files = None
@@ -195,6 +196,7 @@ def main() -> int:
                 voice_filename = "victoria.pt" if engine == "kokoro_victoria" else "df_kerstin.pt"
                 device = render_kokoro(text["text"], output, shared_files, config["device"], voice_filename)
             elif engine == "chatterbox":
+                continue    # chatterbox not loading
                 if chatterbox_model is None:
                     chatterbox_model, chatterbox_device, chatterbox_files = load_chatterbox(config["device"])
                 render_chatterbox(chatterbox_model, text["text"], output, files[engine]["frieda1.wav"])
