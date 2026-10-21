@@ -21,6 +21,17 @@ class Base(DeclarativeBase):
     """Base class for Avalon persistence models."""
 
 
+class WebReadHistory(Base):
+    """A URL first read through web content retrieval."""
+
+    __tablename__ = "web_read_history"
+
+    url: Mapped[str] = mapped_column(Text, primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+
+
 class Agent(Base):
     """One configured chat and authorization agent."""
 
