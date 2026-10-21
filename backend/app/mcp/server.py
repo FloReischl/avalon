@@ -21,6 +21,7 @@ from app.persistence.music_repository import MusicRepository
 from app.services.music import MusicService
 from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
+from app.persistence.web_read_history_repository import WebReadHistoryRepository
 from app.services.audio_creation import AudioCreationService
 from app.persistence.authorization_repository import AuthorizationRepository
 from app.persistence.database import create_database_engine, create_session_factory
@@ -178,7 +179,9 @@ def create_mcp_server(
     register_web_tools(
         mcp,
         web_search_service or WebSearchService(),
-        web_content_service or WebContentService(),
+        web_content_service or WebContentService(
+            WebReadHistoryRepository(create_session_factory(create_database_engine()))
+        ),
     )
     register_workflow_tools(mcp, workflow_service or WorkflowService())
     register_content_tools(mcp, audio_creation_service or AudioCreationService())

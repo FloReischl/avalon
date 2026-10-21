@@ -5,6 +5,8 @@ from urllib.parse import urljoin, urlparse
 import httpx
 import trafilatura
 
+from app.persistence.web_read_history_repository import WebReadHistoryRepository
+
 
 class WebContentService:
     """Fetch HTML or plaintext resources with validated redirects."""
@@ -14,6 +16,9 @@ class WebContentService:
     _MAX_CONTENT_CHARS = 20_000
     _SUPPORTED_CONTENT_TYPES = {"text/html", "text/plain"}
     _REDIRECT_STATUS_CODES = {301, 302, 303, 307, 308}
+
+    def __init__(self, history: WebReadHistoryRepository) -> None:
+        self._history = history
 
     async def get_content(self, url: str) -> dict[str, str | bool]:
         """Fetch, extract, and bound content, propagating fetch/extraction errors."""
@@ -30,6 +35,7 @@ class WebContentService:
 
         content = self._extract_content(response, content_type)
         truncated = len(content) > self._MAX_CONTENT_CHARS
+        self._history.mark_read(url)
         return {
             "url": str(response.url),
             "content": content[: self._MAX_CONTENT_CHARS],

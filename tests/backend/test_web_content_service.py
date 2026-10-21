@@ -1,4 +1,5 @@
 import asyncio
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -13,7 +14,7 @@ def test_html_is_extracted_as_markdown(httpx_mock):
         text="<html><body><main><h1>Avalon</h1><p>Local AI companion.</p></main></body></html>",
     )
 
-    result = asyncio.run(WebContentService().get_content("https://example.test/article"))
+    result = asyncio.run(WebContentService(Mock()).get_content("https://example.test/article"))
 
     assert result == {
         "url": "https://example.test/article",
@@ -29,7 +30,7 @@ def test_plaintext_is_returned_unchanged(httpx_mock):
         text="Avalon\nLocal AI",
     )
 
-    assert asyncio.run(WebContentService().get_content("https://example.test/readme.txt")) == {
+    assert asyncio.run(WebContentService(Mock()).get_content("https://example.test/readme.txt")) == {
         "url": "https://example.test/readme.txt",
         "content": "Avalon\nLocal AI",
         "truncated": False,
@@ -43,7 +44,7 @@ def test_content_is_limited_to_twenty_thousand_characters(httpx_mock):
         text="x" * 20_001,
     )
 
-    result = asyncio.run(WebContentService().get_content("https://example.test/long.txt"))
+    result = asyncio.run(WebContentService(Mock()).get_content("https://example.test/long.txt"))
 
     assert result["content"] == "x" * 20_000
     assert result["truncated"] is True
@@ -51,7 +52,7 @@ def test_content_is_limited_to_twenty_thousand_characters(httpx_mock):
 
 def test_invalid_initial_scheme_is_rejected_without_request():
     with pytest.raises(ValueError, match="Only http and https"):
-        asyncio.run(WebContentService().get_content("file:///etc/passwd"))
+        asyncio.run(WebContentService(Mock()).get_content("file:///etc/passwd"))
 
 
 def test_http_redirect_is_followed(httpx_mock):
@@ -66,7 +67,7 @@ def test_http_redirect_is_followed(httpx_mock):
         text="Redirected content",
     )
 
-    assert asyncio.run(WebContentService().get_content("https://example.test/redirect")) == {
+    assert asyncio.run(WebContentService(Mock()).get_content("https://example.test/redirect")) == {
         "url": "https://example.test/article.txt",
         "content": "Redirected content",
         "truncated": False,
@@ -81,14 +82,14 @@ def test_redirect_to_invalid_scheme_is_rejected(httpx_mock):
     )
 
     with pytest.raises(ValueError, match="Only http and https"):
-        asyncio.run(WebContentService().get_content("https://example.test/redirect"))
+        asyncio.run(WebContentService(Mock()).get_content("https://example.test/redirect"))
 
 
 def test_non_success_status_is_propagated(httpx_mock):
     httpx_mock.add_response(url="https://example.test/missing", status_code=404)
 
     with pytest.raises(httpx.HTTPStatusError):
-        asyncio.run(WebContentService().get_content("https://example.test/missing"))
+        asyncio.run(WebContentService(Mock()).get_content("https://example.test/missing"))
 
 
 def test_unsupported_content_type_is_rejected(httpx_mock):
@@ -99,11 +100,11 @@ def test_unsupported_content_type_is_rejected(httpx_mock):
     )
 
     with pytest.raises(ValueError, match="Unsupported content type"):
-        asyncio.run(WebContentService().get_content("https://example.test/image.png"))
+        asyncio.run(WebContentService(Mock()).get_content("https://example.test/image.png"))
 
 
 def test_timeout_is_propagated(httpx_mock):
     httpx_mock.add_exception(httpx.ReadTimeout("timed out"), url="https://example.test/slow")
 
     with pytest.raises(httpx.ReadTimeout, match="timed out"):
-        asyncio.run(WebContentService().get_content("https://example.test/slow"))
+        asyncio.run(WebContentService(Mock()).get_content("https://example.test/slow"))

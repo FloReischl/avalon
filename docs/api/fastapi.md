@@ -34,6 +34,54 @@ Operation ID: `get_logs_api_v1_admin_logs_get`
 }
 ```
 
+### `GET /api/v1/admin/logs/stream`
+
+Stream Logs
+
+Operation ID: `stream_logs_api_v1_admin_logs_stream_get`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "query",
+    "name": "after",
+    "required": true,
+    "schema": {
+      "minimum": 0,
+      "title": "After",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {}
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
 ### `GET /api/v1/agents`
 
 List Agents
@@ -2413,21 +2461,49 @@ Stateless text inference result.
 }
 ```
 
+### `LogRecord`
+
+```json
+{
+  "properties": {
+    "line": {
+      "title": "Line",
+      "type": "string"
+    },
+    "sequence": {
+      "title": "Sequence",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "sequence",
+    "line"
+  ],
+  "title": "LogRecord",
+  "type": "object"
+}
+```
+
 ### `LogSnapshot`
 
 ```json
 {
   "properties": {
-    "lines": {
+    "records": {
       "items": {
-        "type": "string"
+        "$ref": "#/components/schemas/LogRecord"
       },
-      "title": "Lines",
+      "title": "Records",
       "type": "array"
+    },
+    "sequence": {
+      "title": "Sequence",
+      "type": "integer"
     }
   },
   "required": [
-    "lines"
+    "records",
+    "sequence"
   ],
   "title": "LogSnapshot",
   "type": "object"
