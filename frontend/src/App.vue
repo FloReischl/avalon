@@ -1024,7 +1024,7 @@ onBeforeUnmount(() => {
         :style="{ width: `${24 * avatarScalePercent / 100}rem` }"
       >
         <div class="avatar-control-buttons">
-          <button ref="permissionsButton" class="audio-button permission-button" type="button" data-testid="permissions-button" aria-label="Permissions" title="Permissions" @click="openPermissions">
+          <button ref="permissionsButton" class="audio-button permission-button" type="button" data-testid="permissions-button" aria-label="Manage" title="Manage" @click="openPermissions">
             <svg class="audio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5l8-3z"/><path d="M8 12h8M10 9v6M14 9v6"/></svg>
             <span v-if="pendingPermissionCount > 0" class="permission-badge">!</span>
           </button>
