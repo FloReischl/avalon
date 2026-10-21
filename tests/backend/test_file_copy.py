@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import json
 import os
 import stat
@@ -150,7 +152,7 @@ async def test_mcp_guard_passes_the_selected_scope_to_file_copy(tmp_path: Path, 
     monkeypatch.setattr(mcp_server_module, "create_session_factory", lambda _: object())
     token = current_agent_id.set(1)
     try:
-        await create_mcp_server().call_tool("file.copy", {"source": str(source_root / "input"), "destination": str(destination_root / "output")})
+        await create_mcp_server(web_content_service=Mock()).call_tool("file.copy", {"source": str(source_root / "input"), "destination": str(destination_root / "output")})
     finally:
         current_agent_id.reset(token)
     assert (destination_root / "output").read_text() == "ok"

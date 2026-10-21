@@ -1,3 +1,4 @@
+from unittest.mock import Mock
 import asyncio
 import json
 import logging
@@ -61,7 +62,7 @@ def test_workflow_discovery_is_filtered_by_permission_set(monkeypatch) -> None:
     monkeypatch.setattr(mcp_server_module, "create_session_factory", lambda _: object())
     token = current_agent_id.set(7)
     try:
-        tools = asyncio.run(create_mcp_server(workflow_service=FakeWorkflowService()).list_tools())  # type: ignore[arg-type]
+        tools = asyncio.run(create_mcp_server(web_content_service=Mock(), workflow_service=FakeWorkflowService()).list_tools())  # type: ignore[arg-type]
     finally:
         current_agent_id.reset(token)
 

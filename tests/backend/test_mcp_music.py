@@ -1,3 +1,4 @@
+from unittest.mock import Mock
 import asyncio
 import json
 import logging
@@ -21,7 +22,7 @@ class FakeMusicService:
 
 
 def test_mcp_server_exposes_music_and_web_tools():
-    mcp = create_mcp_server(FakeMusicService())  # type: ignore[arg-type]
+    mcp = create_mcp_server(FakeMusicService(), web_content_service=Mock())  # type: ignore[arg-type]
 
     tools = asyncio.run(mcp.list_tools())
 

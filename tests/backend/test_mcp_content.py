@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import asyncio
 import json
 import pytest
@@ -49,7 +51,7 @@ def test_content_create_audio_permission_items_and_formatting() -> None:
 
 
 def test_mcp_server_exposes_content_tool() -> None:
-    mcp = create_mcp_server(audio_creation_service=FakeAudioCreationService())  # type: ignore[arg-type]
+    mcp = create_mcp_server(web_content_service=Mock(), audio_creation_service=FakeAudioCreationService())  # type: ignore[arg-type]
     tools = asyncio.run(mcp.list_tools())
     tool_names = [tool.name for tool in tools]
     assert "content.create-audio" in tool_names
@@ -58,7 +60,7 @@ def test_mcp_server_exposes_content_tool() -> None:
 @pytest.mark.asyncio
 async def test_content_tool_delegates_to_service() -> None:
     service = FakeAudioCreationService()
-    mcp = create_mcp_server(audio_creation_service=service)  # type: ignore[arg-type]
+    mcp = create_mcp_server(web_content_service=Mock(), audio_creation_service=service)  # type: ignore[arg-type]
 
     await mcp.call_tool("content.create-audio", {"content": "Test content", "output_file": "/tmp/avalon/audio/test.mp3"})
     assert service.calls == [("Test content", "/tmp/avalon/audio/test.mp3")]
@@ -100,7 +102,7 @@ async def test_mcp_call_denies_audio_creation_outside_scope(monkeypatch) -> None
     token = current_agent_id.set(7)
     try:
         service = FakeAudioCreationService()
-        mcp = create_mcp_server(audio_creation_service=service)
+        mcp = create_mcp_server(web_content_service=Mock(), audio_creation_service=service)
         with pytest.raises(PermissionDenied, match="content/create-audio is not allowed by agent scope"):
             await mcp.call_tool(
                 "content.create-audio",
