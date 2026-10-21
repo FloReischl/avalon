@@ -967,9 +967,40 @@ Search DuckDuckGo for the supplied query.
 ```json
 {
   "properties": {
+    "mode": {
+      "default": "text",
+      "enum": [
+        "text",
+        "news"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
     "query": {
       "title": "Query",
       "type": "string"
+    },
+    "timelimit": {
+      "anyOf": [
+        {
+          "enum": [
+            "d",
+            "w",
+            "m"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timelimit"
+    },
+    "unseen": {
+      "default": false,
+      "title": "Unseen",
+      "type": "boolean"
     }
   },
   "required": [

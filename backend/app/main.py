@@ -20,6 +20,7 @@ from app.persistence.database import create_database_engine, create_session_fact
 from app.persistence.chat_repository import ChatRepository
 from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
 from app.persistence.web_read_history_repository import WebReadHistoryRepository
+from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
 from app.runtime.ollama import OllamaRuntime
 from app.state import initialize_avalon_state
@@ -225,8 +226,10 @@ def create_app() -> FastAPI:
     application.include_router(api_router)
     workflow_engine = create_database_engine()
     workflow_session_factory = create_session_factory(workflow_engine)
+    web_history = WebReadHistoryRepository(workflow_session_factory)
     mcp = create_mcp_server(
-        web_content_service=WebContentService(WebReadHistoryRepository(workflow_session_factory)),
+        web_content_service=WebContentService(web_history),
+        web_search_service=WebSearchService(history=web_history),
         workflow_service=WorkflowService(
             repository=WorkflowExecutionRepository(workflow_session_factory),
             chat_repository=ChatRepository(workflow_session_factory),

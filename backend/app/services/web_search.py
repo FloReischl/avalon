@@ -6,8 +6,10 @@ from typing import Any
 
 from ddgs import DDGS
 
+from app.persistence.web_read_history_repository import WebReadHistoryRepository
 
-SearchProvider = Callable[[str], list[dict[str, Any]]]
+
+SearchProvider = Callable[[str, str, str | None], list[dict[str, Any]]]
 
 
 class WebSearchService:
@@ -16,39 +18,60 @@ class WebSearchService:
     _TIMEOUT_SECONDS = 10
     _MAX_RESULTS = 5
 
-    def __init__(self, provider: SearchProvider | None = None) -> None:
+    def __init__(
+        self, provider: SearchProvider | None = None, *, history: WebReadHistoryRepository | None = None
+    ) -> None:
         self._provider = provider or self._search_duckduckgo
+        self._history = history
 
-    async def search(self, query: str) -> list[dict[str, str]]:
+    async def search(
+        self, query: str, mode: str = "text", timelimit: str | None = None, unseen: bool = False
+    ) -> list[dict[str, str]]:
         """Return up to five normalized search results or propagate the failure."""
         raw_results = await asyncio.wait_for(
-            asyncio.to_thread(self._provider, query),
+            asyncio.to_thread(self._provider, query, mode, timelimit),
             timeout=self._TIMEOUT_SECONDS,
         )
         if not isinstance(raw_results, list):
             raise ValueError("DuckDuckGo provider returned an invalid response")
 
-        return [self._map_result(result) for result in raw_results[: self._MAX_RESULTS]]
+        results = [self._map_result(result, mode) for result in raw_results[: self._MAX_RESULTS]]
+        if unseen:
+            if self._history is None:
+                raise RuntimeError("Read history is not configured")
+            results = [result for result in results if not self._history.is_read(result["url"])]
+        return results
 
     @classmethod
-    def _search_duckduckgo(cls, query: str) -> list[dict[str, Any]]:
-        return DDGS(timeout=cls._TIMEOUT_SECONDS).text(
+    def _search_duckduckgo(
+        cls, query: str, mode: str, timelimit: str | None
+    ) -> list[dict[str, Any]]:
+        ddgs = DDGS(timeout=cls._TIMEOUT_SECONDS)
+        search = ddgs.text if mode == "text" else ddgs.news
+        return search(
             query,
             region="de-de",
             safesearch="off",
             max_results=cls._MAX_RESULTS,
             backend="duckduckgo",
+            timelimit=timelimit,
         )
 
     @staticmethod
-    def _map_result(result: object) -> dict[str, str]:
+    def _map_result(result: object, mode: str) -> dict[str, str]:
         if not isinstance(result, Mapping):
             raise ValueError("DuckDuckGo provider returned an invalid result")
 
         title = result.get("title")
-        url = result.get("href")
+        url = result.get("href" if mode == "text" else "url")
         snippet = result.get("body")
         if not all(isinstance(value, str) for value in (title, url, snippet)):
             raise ValueError("DuckDuckGo provider returned an invalid result")
 
-        return {"title": title, "url": url, "snippet": snippet}
+        mapped = {"title": title, "url": url, "snippet": snippet}
+        if mode == "news":
+            mapped.update(
+                {key: value for key, value in result.items()
+                 if key not in {"title", "url", "body"} and isinstance(value, str)}
+            )
+        return mapped

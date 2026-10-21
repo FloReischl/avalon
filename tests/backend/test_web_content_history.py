@@ -73,3 +73,17 @@ def test_history_write_failure_fails_tool(history, httpx_mock, monkeypatch):
     with pytest.raises(Exception, match="Error executing tool web.get-content"):
         call_tool(repo, url)
     assert not repo.is_read(url)
+
+
+@pytest.mark.parametrize("mode", ["text", "news"])
+def test_search_filters_normalized_history_without_writing(history, mode):
+    repo, factory = history
+    repo.mark_read("https://example.test/article?id=1")
+    urls = ["https://example.test/article?id=1&utm_source=x", "https://example.test/article?id=2", "https://example.test/new"]
+    def provider(*_):
+        return [{"title": url, ("href" if mode == "text" else "url"): url, "body": "body"} for url in urls]
+    service = WebSearchService(provider, history=repo)
+    assert [r["url"] for r in asyncio.run(service.search("q", mode, unseen=True))] == urls[1:]
+    assert [r["url"] for r in asyncio.run(service.search("q", mode))] == urls
+    with factory() as session:
+        assert len(session.scalars(select(WebReadHistory)).all()) == 1

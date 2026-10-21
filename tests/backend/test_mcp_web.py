@@ -22,7 +22,7 @@ class FakeWebSearchService:
         self.queries: list[str] = []
         self.error = error
 
-    async def search(self, query: str) -> list[dict[str, str]]:
+    async def search(self, query: str, mode="text", timelimit=None, unseen=False) -> list[dict[str, str]]:
         self.queries.append(query)
         if self.error:
             raise self.error
@@ -268,3 +268,32 @@ def test_web_get_content_tool_logs_url_and_delegates(caplog):
     assert json.loads(record.message.split("request=", 1)[1]) == {
         "url": "https://example.test"
     }
+
+
+@pytest.mark.parametrize("arguments", [{"mode": "invalid"}, {"timelimit": "y"}])
+def test_search_rejects_invalid_mcp_parameters(arguments):
+    mcp = MCPServer("Test")
+    service = FakeWebSearchService()
+    register_web_tools(mcp, service, FakeWebContentService())
+    with pytest.raises(Exception):
+        asyncio.run(mcp.call_tool("web.search", {"query": "q", **arguments}))
+    assert service.queries == []
+
+
+def test_search_mcp_result_and_parameters():
+    from app.services.web_search import WebSearchService
+
+    calls = []
+    def provider(query, mode, timelimit):
+        calls.append((query, mode, timelimit))
+        return [{"title": "News", "url": "https://example.test", "body": "Body", "source": "Source"}]
+
+    class History:
+        def is_read(self, url):
+            return False
+
+    mcp = MCPServer("Test")
+    register_web_tools(mcp, WebSearchService(provider, history=History()), FakeWebContentService())
+    result = asyncio.run(mcp.call_tool("web.search", {"query": "q", "mode": "news", "timelimit": "w", "unseen": True}))
+    assert calls == [("q", "news", "w")]
+    assert result.structured_content == {"result": [{"title": "News", "url": "https://example.test", "snippet": "Body", "source": "Source"}]}

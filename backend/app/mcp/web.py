@@ -2,6 +2,7 @@
 
 import json
 import logging
+from typing import Literal
 
 from mcp.server import MCPServer
 
@@ -18,13 +19,18 @@ def register_web_tools(
     """Register web tools that delegate to application services."""
 
     @mcp.tool(name="web.search")
-    async def search(query: str) -> list[dict[str, str]]:
+    async def search(
+        query: str,
+        mode: Literal["text", "news"] = "text",
+        timelimit: Literal["d", "w", "m"] | None = None,
+        unseen: bool = False,
+    ) -> list[dict[str, str]]:
         """Search DuckDuckGo for the supplied query."""
         logger.info(
             "tool=web.search request=%s",
             json.dumps({"query": query}, ensure_ascii=False, separators=(",", ":")),
         )
-        return await search_service.search(query)
+        return await search_service.search(query, mode, timelimit, unseen)
 
     @mcp.tool(name="web.get-content")
     async def get_content(url: str) -> dict[str, str | bool]:

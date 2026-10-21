@@ -26,12 +26,13 @@ def test_default_provider_uses_duckduckgo_with_required_settings(monkeypatch):
         "safesearch": "off",
         "max_results": 5,
         "backend": "duckduckgo",
+        "timelimit": None,
     }
 
 
 def test_search_maps_provider_result():
     service = WebSearchService(
-        lambda _: [
+        lambda *_: [
             {
                 "title": "Avalon",
                 "href": "https://example.test/avalon",
@@ -55,14 +56,14 @@ def test_search_limits_results_and_allows_empty_results():
         for index in range(6)
     ]
 
-    assert len(asyncio.run(WebSearchService(lambda _: provider_results).search("Avalon"))) == 5
-    assert asyncio.run(WebSearchService(lambda _: []).search("Avalon")) == []
+    assert len(asyncio.run(WebSearchService(lambda *_: provider_results).search("Avalon"))) == 5
+    assert asyncio.run(WebSearchService(lambda *_: []).search("Avalon")) == []
 
 
 def test_search_propagates_error_without_retry():
     calls = 0
 
-    def broken_provider(_: str) -> list[dict[str, str]]:
+    def broken_provider(_: str, *args) -> list[dict[str, str]]:
         nonlocal calls
         calls += 1
         raise ConnectionError("provider unavailable")
@@ -83,10 +84,59 @@ def test_search_uses_ten_second_timeout(monkeypatch):
 
     monkeypatch.setattr("app.services.web_search.asyncio.wait_for", timeout_immediately)
     with pytest.raises(asyncio.TimeoutError):
-        asyncio.run(WebSearchService(lambda _: []).search("Avalon"))
+        asyncio.run(WebSearchService(lambda *_: []).search("Avalon"))
     assert observed_timeout == 10
 
 
 def test_search_rejects_invalid_provider_response():
     with pytest.raises(ValueError, match="invalid result"):
-        asyncio.run(WebSearchService(lambda _: [{"title": "Avalon"}]).search("Avalon"))
+        asyncio.run(WebSearchService(lambda *_: [{"title": "Avalon"}]).search("Avalon"))
+
+
+@pytest.mark.parametrize("mode", ["text", "news"])
+@pytest.mark.parametrize("timelimit", [None, "d", "w", "m"])
+def test_mode_and_timelimit_are_forwarded(monkeypatch, mode, timelimit):
+    calls = []
+
+    class FakeDDGS:
+        def __init__(self, **kwargs):
+            pass
+
+        def text(self, query, **kwargs):
+            calls.append(("text", query, kwargs))
+            return []
+
+        def news(self, query, **kwargs):
+            calls.append(("news", query, kwargs))
+            return []
+
+    monkeypatch.setattr("app.services.web_search.DDGS", FakeDDGS)
+    assert asyncio.run(WebSearchService().search("query", mode, timelimit)) == []
+    assert calls[0][0:2] == (mode, "query")
+    assert calls[0][2]["timelimit"] == timelimit
+    assert calls[0][2]["backend"] == "duckduckgo"
+
+
+def test_news_preserves_source_and_date():
+    service = WebSearchService(lambda *_: [{"title": "News", "url": "https://example.test", "body": "Body", "source": "Source", "date": "2026-10-21"}])
+    assert asyncio.run(service.search("query", "news")) == [{"title": "News", "url": "https://example.test", "snippet": "Body", "source": "Source", "date": "2026-10-21"}]
+
+
+def test_unseen_uses_history_and_propagates_failure():
+    class History:
+        def is_read(self, url):
+            if url.endswith("error"):
+                raise RuntimeError("database error")
+            return url.endswith("read")
+
+    results = [{"title": url, "href": url, "body": "body"} for url in ["read", "unread", "read"]]
+    service = WebSearchService(lambda *_: results, history=History())
+    # Use distinct suffixes because both 'read' and 'unread' end in 'read'.
+    results[1]["href"] = "new"
+    assert [r["url"] for r in asyncio.run(service.search("q", unseen=True))] == ["new"]
+    assert len(asyncio.run(service.search("q"))) == 3
+    results[:] = [results[0]]
+    assert asyncio.run(service.search("q", unseen=True)) == []
+    results[0]["href"] = "error"
+    with pytest.raises(RuntimeError, match="database error"):
+        asyncio.run(service.search("q", unseen=True))
