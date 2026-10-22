@@ -1,9 +1,9 @@
 avatars:
   - key: standard
-    base_path: ~/.avalon/avatars/standard
+    base_path: ~/.avalon/avatars/frieda
     greeting_audio: greeting.wav
     images:
-      standard: standard.png
+      standard: default.png
       animations: # further to consider: wondering, happy, sad, surprised
         - key: listening
           category: state
