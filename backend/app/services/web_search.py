@@ -45,15 +45,27 @@ class WebSearchService:
         cls, query: str, mode: str, timelimit: str | None
     ) -> list[dict[str, Any]]:
         ddgs = DDGS(timeout=cls._TIMEOUT_SECONDS)
-        search = ddgs.text if mode == "text" else ddgs.news
-        return search(
-            query,
-            region="de-de",
-            safesearch="off",
-            max_results=cls._MAX_RESULTS,
-            backend="duckduckgo",
-            timelimit=timelimit,
-        )
+        # search = ddgs.text if mode == "text" else ddgs.news
+
+        if mode == "text":
+            return ddgs.text(
+                query,
+                region="de-de",
+                safesearch="off",
+                max_results=cls._MAX_RESULTS,
+                backend="auto",
+                timelimit=timelimit,
+            )
+        else:
+            return ddgs.news(
+                query,
+                # region="de-de",
+                safesearch="off",
+                max_results=cls._MAX_RESULTS,
+                backend="auto",
+                timelimit=timelimit or "d",
+            )
+
 
     @staticmethod
     def _map_result(result: object, mode: str) -> dict[str, str]:
