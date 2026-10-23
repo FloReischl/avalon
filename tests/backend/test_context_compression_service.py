@@ -1,5 +1,6 @@
 """Compression orchestration with deterministic fake model output."""
 
+import json
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import datetime
@@ -147,6 +148,71 @@ async def test_compression_includes_context_relevant_tool_results_only(
         DEFAULT_AGENT,
     )
     assert "https://example.test/kept" not in serialize_messages(active)
+
+
+@pytest.mark.asyncio
+async def test_tool_result_inside_protected_roundtrip_uses_contiguous_suffix(
+    repository: ChatRepository,
+    monkeypatch,
+) -> None:
+    import app.services.context_compression as compression_module
+
+    monkeypatch.setattr(
+        compression_module,
+        "settings",
+        replace(
+            settings,
+            context_compression_trigger_tokens=1,
+            context_compression_target_tokens=1_000,
+            context_compression_max_attempts=3,
+        ),
+    )
+    chat_id = repository.create_chat("Chat", agent_id=1).id
+    repository.add_message(chat_id, "user", "Frage 0")
+    repository.add_message(chat_id, "assistant", "Antwort 0")
+    repository.add_message(chat_id, "user", "Frage 1")
+    repository.add_technical_message(
+        chat_id, type="tool_result", tool="web.search", display=False, context=True,
+        messages='{"url":"https://example.test/protected"}',
+    )
+    repository.add_message(chat_id, "assistant", "Antwort 1")
+    repository.add_message(chat_id, "user", "Frage 2")
+    repository.add_message(chat_id, "assistant", "Antwort 2")
+    oversized_stars = '{"summaries":[],"stars":["' + ("x" * 4_000) + '"]}'
+    runtime = FakeRuntime([oversized_stars, '{"summaries":["alt"],"stars":[]}'])
+
+    await compression_service(runtime, repository).compress_if_needed(chat_id)
+
+    first_source = json.loads(runtime.prompts[0][1]["content"])["messages"]
+    retry_source = json.loads(runtime.prompts[1][1]["content"])["messages"]
+    retained = [
+        message
+        for message in repository.get_llm_context_messages(chat_id)
+        if message.seq >= 3
+    ]
+    expected_max_chars = _available_compression_chars(retained, DEFAULT_AGENT)
+    assert (
+        f"max_chars-Budgets bleiben: {expected_max_chars} Zeichen"
+        in runtime.prompts[0][0]["content"]
+    )
+    assert [message["seq"] for message in first_source] == [1, 2]
+    assert [message["seq"] for message in retry_source] == list(range(1, 8))
+    assert retry_source[3] == {
+        "seq": 4,
+        "role": "tool",
+        "tool": "web.search",
+        "content": '{"url":"https://example.test/protected"}',
+    }
+    chat = repository.get_chat(chat_id)
+    assert chat is not None
+    assert chat.compressed_through_seq == 7
+    active = build_active_context(
+        repository.get_llm_context_messages(chat_id),
+        parse_compressed_context(chat.compressed_context),
+        chat.compressed_through_seq,
+        DEFAULT_AGENT,
+    )
+    assert "https://example.test/protected" not in serialize_messages(active)
 
 
 @pytest.mark.asyncio

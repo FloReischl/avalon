@@ -230,16 +230,23 @@ class ContextCompressionService:
         if estimate_tokens(serialize_messages(active_context)) <= settings.context_compression_trigger_tokens:
             return
 
-        protected = _protected_messages(
+        protected_roundtrips = _protected_messages(
             messages,
             settings.context_compression_protected_roundtrips,
         )
-        protected_sequences = {message.seq for message in protected}
+        protected = _retained_messages(messages, protected_roundtrips)
+        first_protected_seq = min(
+            (message.seq for message in protected),
+            default=None,
+        )
         eligible = [
             message
             for message in messages
             if message.seq > chat.compressed_through_seq
-            and message.seq not in protected_sequences
+            and (
+                first_protected_seq is None
+                or message.seq < first_protected_seq
+            )
         ]
         await self._compress_snapshot(
             chat_id=chat_id,
@@ -248,6 +255,11 @@ class ContextCompressionService:
             existing_through_seq=chat.compressed_through_seq,
             eligible=eligible,
             protected=protected,
+            uncompressed=[
+                message
+                for message in messages
+                if message.seq > chat.compressed_through_seq
+            ],
             identity=identity,
         )
 
@@ -261,6 +273,7 @@ class ContextCompressionService:
         existing_through_seq: int,
         eligible: list[Message],
         protected: list[Message],
+        uncompressed: list[Message],
         identity: ContextIdentity | None,
     ) -> None:
 
@@ -268,9 +281,7 @@ class ContextCompressionService:
         last_budget_error: CompressionBudgetError | None = None
 
         for _ in range(settings.context_compression_max_attempts):
-            source_messages = list(eligible)
-            if include_protected:
-                source_messages.extend(protected)
+            source_messages = list(uncompressed if include_protected else eligible)
             source_messages.sort(key=lambda message: message.seq)
             final_protected = [] if include_protected else protected
             max_compressed_chars = _available_compression_chars(
@@ -452,6 +463,17 @@ def _protected_messages(
             pending_user = None
 
     return [message for pair in pairs[-roundtrips:] for message in pair]
+
+
+def _retained_messages(
+    messages: list[Message],
+    protected_roundtrips: list[Message],
+) -> list[Message]:
+    """Keep the complete chronological suffix containing protected pairs."""
+    if not protected_roundtrips:
+        return []
+    first_protected_seq = min(message.seq for message in protected_roundtrips)
+    return [message for message in messages if message.seq >= first_protected_seq]
 
 
 def _model_message(message: Message) -> dict[str, str]:
