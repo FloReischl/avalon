@@ -14,7 +14,7 @@ import httpx
 
 from app.agents_config import load_agents_config
 from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.models import Agent, Chat, ProgressMessage, WorkflowExecution
+from app.persistence.models import Agent, Chat, TechnicalMessage, WorkflowExecution
 from app.workflows_config import load_workflows_config
 
 
@@ -73,7 +73,7 @@ class WorkflowExecutionManager:
                 if chat.agent_id != agent.id:
                     raise ValueError("Chat does not belong to agent.")
 
-                progress_message = ProgressMessage(
+                progress_message = TechnicalMessage(
                     chat_id=chat.id,
                     invocation_id=invocation_id,
                     seq=chat.next_message_seq,

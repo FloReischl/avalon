@@ -19,7 +19,7 @@ from app.persistence.authorization_repository import AuthorizationRepository
 from app.user_config import get_user_config
 
 from app.persistence.chat_repository import ChatRepository
-from app.persistence.models import ProgressMessage, TextMessage
+from app.persistence.models import TechnicalMessage, TextMessage
 from app.persistence.database import (
     create_database_engine,
     create_session_factory,
@@ -145,7 +145,7 @@ def get_chat(
                 },
             )
             for message in messages
-            if isinstance(message, (TextMessage, ProgressMessage))
+            if isinstance(message, TextMessage) or (isinstance(message, TechnicalMessage) and message.display and message.type == "progress")
         ],
     )
 

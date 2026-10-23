@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, sessionmaker
 
 from app.persistence.models import (
-    Agent, Chat, Message, ProgressMessage, WorkflowExecution,
+    Agent, Chat, Message, TechnicalMessage, WorkflowExecution,
 )
 
 TERMINAL_STATES = frozenset({"completed", "failed", "aborted"})
@@ -33,7 +33,7 @@ class WorkflowExecutionRepository:
             if chat is None:
                 raise ValueError(f"Chat {chat_id} does not exist.")
             effective_agent_id = agent_id if agent_id is not None else chat.agent_id
-            message = ProgressMessage(
+            message = TechnicalMessage(
                 chat_id=chat_id,
                 invocation_id=invocation_id,
                 seq=chat.next_message_seq,
@@ -59,7 +59,7 @@ class WorkflowExecutionRepository:
                 .where(WorkflowExecution.id == execution_id)
                 .options(
                     joinedload(WorkflowExecution.progress_message).joinedload(
-                        ProgressMessage.workflow_execution
+                        TechnicalMessage.workflow_execution
                     )
                 )
             )

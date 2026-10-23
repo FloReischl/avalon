@@ -216,14 +216,18 @@ class TextMessage(Message):
     __mapper_args__ = {"polymorphic_identity": "text"}
 
 
-class ProgressMessage(Message):
-    """The stable visible container for one workflow execution's progress."""
+class TechnicalMessage(Message):
+    """A chronologically positioned technical message."""
 
-    __tablename__ = "progress_messages"
+    __tablename__ = "technical_messages"
 
     message_id: Mapped[int] = mapped_column(
         ForeignKey("messages.id", ondelete="CASCADE"), primary_key=True
     )
+    type: Mapped[str] = mapped_column(String(32), nullable=False, default="progress", server_default="progress")
+    tool: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    display: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    context: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.current_timestamp(), onupdate=func.current_timestamp()
     )
@@ -250,7 +254,7 @@ class WorkflowExecution(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     progress_message_id: Mapped[int] = mapped_column(
-        ForeignKey("progress_messages.message_id", ondelete="CASCADE"), nullable=False, unique=True
+        ForeignKey("technical_messages.message_id", ondelete="CASCADE"), nullable=False, unique=True
     )
     workflow_key: Mapped[str] = mapped_column(String(100), nullable=False)
     state: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -261,7 +265,7 @@ class WorkflowExecution(Base):
         DateTime, nullable=False, server_default=func.current_timestamp(), onupdate=func.current_timestamp()
     )
 
-    progress_message: Mapped[ProgressMessage] = relationship(
+    progress_message: Mapped[TechnicalMessage] = relationship(
         back_populates="workflow_execution"
     )
 

@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "workflows"))
 import avalon_workflows.execution_manager as manager_module
 from app.persistence.database import create_database_engine, create_session_factory
 from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent, Chat, ProgressMessage, WorkflowExecution
+from app.persistence.models import Agent, Chat, TechnicalMessage, WorkflowExecution
 from avalon_workflows.execution_manager import WorkflowExecutionManager
 
 
@@ -68,7 +68,7 @@ def test_creates_persistent_execution_for_latest_matching_chat(
         assert execution.state == "running"
         assert execution.progress_message.invocation_id == "invocation-1"
         assert execution.progress_message.chat_id == 2
-        assert session.scalar(select(func.count()).select_from(ProgressMessage)) == 1
+        assert session.scalar(select(func.count()).select_from(TechnicalMessage)) == 1
         assert session.scalar(select(func.count()).select_from(WorkflowExecution)) == 1
 
 
@@ -113,7 +113,7 @@ def test_rejects_invalid_debug_context_without_partial_records(
         manager.create_execution(**arguments)
 
     with factory() as session:
-        assert session.scalar(select(func.count()).select_from(ProgressMessage)) == 0
+        assert session.scalar(select(func.count()).select_from(TechnicalMessage)) == 0
         assert session.scalar(select(func.count()).select_from(WorkflowExecution)) == 0
 
 
@@ -131,5 +131,5 @@ def test_rejects_configured_agent_missing_from_database(
         )
 
     with factory() as session:
-        assert session.scalar(select(func.count()).select_from(ProgressMessage)) == 0
+        assert session.scalar(select(func.count()).select_from(TechnicalMessage)) == 0
         assert session.scalar(select(func.count()).select_from(WorkflowExecution)) == 0

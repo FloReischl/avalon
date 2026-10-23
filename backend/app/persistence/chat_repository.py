@@ -4,7 +4,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload, selectin_polymorphic, sessionmaker
 
 from app.user_config import get_user_config
-from app.persistence.models import Agent, Attachment, Chat, Message, ProgressMessage, TextMessage
+from app.persistence.models import Agent, Attachment, Chat, Message, TechnicalMessage, TextMessage
 
 
 
@@ -126,6 +126,27 @@ class ChatRepository:
             session.commit()
             return True
 
+    def add_technical_message(
+        self, chat_id: int, *, type: str, tool: str | None,
+        display: bool, context: bool, messages: str,
+    ) -> TechnicalMessage:
+        """Append a technical message in the shared conversation sequence."""
+        with self._session_factory.begin() as session:
+            next_sequence = session.scalar(
+                update(Chat).where(Chat.id == chat_id)
+                .values(next_message_seq=Chat.next_message_seq + 1)
+                .returning(Chat.next_message_seq)
+            )
+            if next_sequence is None:
+                raise ValueError(f"Chat {chat_id} does not exist.")
+            message = TechnicalMessage(
+                chat_id=chat_id, seq=next_sequence - 1, type=type, tool=tool,
+                display=display, context=context, messages=messages,
+            )
+            session.add(message)
+            session.flush()
+        return message
+
     def get_chat(self, chat_id: int) -> Chat | None:
         """Return one chat or None when it does not exist."""
         with self._session_factory() as session:
@@ -192,9 +213,9 @@ class ChatRepository:
                 .where(Message.chat_id == chat_id)
                 .order_by(Message.created_at, Message.id)
                 .options(
-                    selectin_polymorphic(Message, [TextMessage, ProgressMessage]),
+                    selectin_polymorphic(Message, [TextMessage, TechnicalMessage]),
                     selectinload(TextMessage.attachments),
-                    selectinload(ProgressMessage.workflow_execution),
+                    selectinload(TechnicalMessage.workflow_execution),
                     selectinload(Message.agent),
                 )
             )
