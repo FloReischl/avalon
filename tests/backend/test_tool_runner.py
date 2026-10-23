@@ -1,7 +1,13 @@
 from collections.abc import AsyncIterator
+import json
+from pathlib import Path
 
 import pytest
 
+from app.persistence.chat_repository import ChatRepository
+from app.persistence.database import create_database_engine, create_session_factory
+from app.persistence.migrations import run_migrations
+from app.persistence.models import TechnicalMessage
 from app.services.tool_runner import ToolRunner
 
 
@@ -31,8 +37,9 @@ class FakeRuntime:
 
 
 class FakeMcpClient:
-    def __init__(self, error: Exception | None = None) -> None:
+    def __init__(self, error: Exception | None = None, result: object = None) -> None:
         self.error = error
+        self.result = {"result": "found"} if result is None else result
         self.calls: list[tuple[str, dict[str, object]]] = []
 
     async def list_tools(self) -> list[dict[str, object]]:
@@ -44,12 +51,24 @@ class FakeMcpClient:
         self.calls.append((name, arguments))
         if self.error is not None:
             raise self.error
-        return {"result": "found"}
+        return self.result
 
 
 @pytest.fixture(autouse=True)
 def clear_tool_definition_cache() -> None:
     ToolRunner._tool_definition_cache.clear()
+
+
+@pytest.fixture
+def repository(tmp_path: Path):
+    path = tmp_path / "avalon.sqlite"
+    run_migrations(path)
+    engine = create_database_engine(path)
+    repository = ChatRepository(create_session_factory(engine))
+    try:
+        yield repository
+    finally:
+        engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -141,3 +160,103 @@ async def test_stream_response_keeps_prior_text_visible_when_tool_fails() -> Non
 
     with pytest.raises(RuntimeError, match="MCP tools/call failed"):
         await anext(stream)
+
+
+@pytest.mark.asyncio
+async def test_persists_complete_successful_web_search_response(repository) -> None:
+    chat = repository.create_chat("Search")
+    result = {
+        "structuredContent": {
+            "result": [
+                {
+                    "title": "Avalon",
+                    "snippet": "Local AI",
+                    "url": "https://example.test/avalon",
+                },
+                {"title": "Docs", "url": "https://example.test/docs"},
+            ]
+        }
+    }
+    runtime = FakeRuntime([
+        [{"tool_calls": [TOOL_CALL]}],
+        [{"content": "Gefunden."}],
+    ])
+    runner = ToolRunner(
+        runtime,
+        lambda agent_id, chat_id: FakeMcpClient(result=result),
+        repository,
+    )
+
+    assert [
+        chunk async for chunk in runner.stream_response(
+            1, [{"role": "user", "content": "Suche Avalon"}], "Chat: Search", chat.id
+        )
+    ] == ["Gefunden."]
+
+    messages = repository.get_messages(chat.id)
+    assert len(messages) == 1
+    stored = messages[0]
+    assert isinstance(stored, TechnicalMessage)
+    assert (stored.type, stored.tool, stored.display, stored.context) == (
+        "tool_result", "web.search", False, True
+    )
+    assert json.loads(stored.messages) == result
+
+
+@pytest.mark.asyncio
+async def test_persists_each_distinct_web_search_in_order(repository) -> None:
+    chat = repository.create_chat("Search")
+    second_call = {"function": {"name": "web.search", "arguments": {"query": "Docs"}}}
+
+    class Client(FakeMcpClient):
+        async def call_tool(self, name, arguments):
+            self.calls.append((name, arguments))
+            return {"query": arguments["query"], "url": f"https://example.test/{arguments['query']}"}
+
+    runtime = FakeRuntime([
+        [{"tool_calls": [TOOL_CALL]}],
+        [{"tool_calls": [second_call]}],
+        [{"content": "Fertig."}],
+    ])
+    runner = ToolRunner(runtime, lambda agent_id, chat_id: Client(), repository)
+
+    assert [
+        chunk async for chunk in runner.stream_response(1, [], "Chat: Search", chat.id)
+    ] == ["Fertig."]
+
+    stored = repository.get_messages(chat.id)
+    assert [json.loads(message.messages)["query"] for message in stored] == ["Avalon", "Docs"]
+    assert [message.seq for message in stored] == [1, 2]
+
+
+@pytest.mark.asyncio
+async def test_does_not_persist_other_tools_or_mcp_error_results(repository) -> None:
+    chat = repository.create_chat("Search")
+    other_call = {"function": {"name": "web.get-content", "arguments": {"url": "https://example.test"}}}
+    runtime = FakeRuntime([
+        [{"tool_calls": [other_call]}],
+        [{"tool_calls": [TOOL_CALL]}],
+        [{"content": "Fertig."}],
+    ])
+
+    class Client(FakeMcpClient):
+        async def call_tool(self, name, arguments):
+            self.calls.append((name, arguments))
+            return {"isError": True, "content": [{"type": "text", "text": "failed"}]}
+
+    runner = ToolRunner(runtime, lambda agent_id, chat_id: Client(), repository)
+    assert [chunk async for chunk in runner.stream_response(1, [], "Chat: Search", chat.id)] == ["Fertig."]
+    assert repository.get_messages(chat.id) == []
+
+
+@pytest.mark.asyncio
+async def test_persistence_failure_is_not_silently_ignored() -> None:
+    class FailingRepository:
+        def add_technical_message(self, *args, **kwargs):
+            raise RuntimeError("database unavailable")
+
+    runtime = FakeRuntime([[{"tool_calls": [TOOL_CALL]}]])
+    runner = ToolRunner(runtime, lambda agent_id, chat_id: FakeMcpClient(), FailingRepository())
+
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        _ = [chunk async for chunk in runner.stream_response(1, [], "Chat: Search", 1)]

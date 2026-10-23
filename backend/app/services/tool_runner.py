@@ -2,7 +2,10 @@
 
 import json
 from collections.abc import AsyncIterator
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from app.persistence.chat_repository import ChatRepository
 
 
 class McpToolClient(Protocol):
@@ -16,9 +19,10 @@ class ToolRunner:
 
     _tool_definition_cache: dict[int, list[dict[str, object]]] = {}
 
-    def __init__(self, runtime, mcp_client_factory) -> None:
+    def __init__(self, runtime, mcp_client_factory, repository: "ChatRepository | None" = None) -> None:
         self._runtime = runtime
         self._mcp_client_factory = mcp_client_factory
+        self._repository = repository
 
     async def stream_response(
         self, agent_id: int, messages: list[dict[str, str]], source_label: str, chat_id: int
@@ -69,11 +73,12 @@ class ToolRunner:
                 )
                 if cache_key not in tool_result_cache:
                     try:
-                        tool_result_cache[cache_key] = await client.call_tool(
-                            name, arguments
-                        )
+                        result = await client.call_tool(name, arguments)
                     except Exception as exc:
                         raise RuntimeError("MCP tools/call failed.") from exc
+                    if name == "web.search" and not self._is_error_result(result):
+                        self._persist_web_search_result(chat_id, result)
+                    tool_result_cache[cache_key] = result
                 tool_messages.append(
                     {
                         "role": "tool",
@@ -106,3 +111,21 @@ class ToolRunner:
         if not isinstance(name, str) or not isinstance(arguments, dict):
             raise RuntimeError("Invalid Ollama tool call.")
         return name, arguments
+
+    def _persist_web_search_result(self, chat_id: int, result: object) -> None:
+        if self._repository is None:
+            return
+        self._repository.add_technical_message(
+            chat_id,
+            type="tool_result",
+            tool="web.search",
+            display=False,
+            context=True,
+            messages=json.dumps(result, ensure_ascii=False),
+        )
+
+    @staticmethod
+    def _is_error_result(result: object) -> bool:
+        return isinstance(result, dict) and (
+            result.get("is_error") is True or result.get("isError") is True
+        )

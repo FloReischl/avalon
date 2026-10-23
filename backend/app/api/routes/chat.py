@@ -40,7 +40,7 @@ def get_chat_service():
     try:
         state = get_avalon_state()
         tool_runner = (
-            ToolRunner(OllamaRuntime(), HttpMcpToolClient)
+            ToolRunner(OllamaRuntime(), HttpMcpToolClient, repository)
             if state.current_llm.tool_support
             else None
         )
