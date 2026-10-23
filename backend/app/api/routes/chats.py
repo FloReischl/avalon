@@ -145,7 +145,7 @@ def get_chat(
                 },
             )
             for message in messages
-            if isinstance(message, TextMessage) or (isinstance(message, TechnicalMessage) and message.display and message.type == "progress")
+            if isinstance(message, TextMessage) or (isinstance(message, TechnicalMessage) and message.display)
         ],
     )
 

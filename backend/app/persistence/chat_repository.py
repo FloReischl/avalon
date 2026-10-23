@@ -137,8 +137,6 @@ class ChatRepository:
                 .values(next_message_seq=Chat.next_message_seq + 1)
                 .returning(Chat.next_message_seq)
             )
-            if next_sequence is None:
-                raise ValueError(f"Chat {chat_id} does not exist.")
             message = TechnicalMessage(
                 chat_id=chat_id, seq=next_sequence - 1, type=type, tool=tool,
                 display=display, context=context, messages=messages,
