@@ -347,7 +347,7 @@ class AudioTextChatService:
             raise ValueError(chat.compression_error_code)
         self._repository.add_message(chat_id, "user", transcript)
         context = build_active_context(
-            self._repository.get_messages(chat_id),
+            self._repository.get_llm_context_messages(chat_id),
             parse_compressed_context(chat.compressed_context),
             chat.compressed_through_seq,
             self._context_identity(chat.agent_id),

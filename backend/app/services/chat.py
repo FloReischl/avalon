@@ -113,7 +113,7 @@ class ChatService:
 
         chat = self._repository.get_chat(chat_id)
         assert chat is not None
-        context = self._repository.get_text_messages(chat_id)
+        context = self._repository.get_llm_context_messages(chat_id)
         messages = build_active_context(
             context,
             parse_compressed_context(chat.compressed_context),

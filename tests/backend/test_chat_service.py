@@ -406,6 +406,69 @@ async def test_model_context_contains_all_uncompressed_messages(service) -> None
     assert runtime.messages[-1]["content"] == "Message 100"
 
 
+def test_follow_up_context_includes_only_context_relevant_tool_results(service) -> None:
+    chat_service, repository, _ = service
+    chat = repository.create_chat_with_message("Chat", "user", "Suche Avalon", agent_id=1)
+    repository.add_technical_message(
+        chat.id,
+        type="tool_result",
+        tool="web.search",
+        display=True,
+        context=True,
+        messages='{"result":[{"url":"https://example.test/avalon"}]}',
+    )
+    repository.add_technical_message(
+        chat.id,
+        type="progress",
+        tool=None,
+        display=True,
+        context=False,
+        messages='["Suche läuft"]',
+    )
+    repository.add_message(chat.id, "assistant", "Avalon gefunden.")
+
+    turn = chat_service.start_turn(chat.id, "Wie lautet die URL?")
+
+    assert [message["role"] for message in turn.messages[2:]] == [
+        "user", "tool", "assistant", "user"
+    ]
+    assert turn.messages[3] == {
+        "role": "tool",
+        "content": (
+            "Persistierte MCP-Tool-Response von web.search:\n"
+            '{"result":[{"url":"https://example.test/avalon"}]}'
+        ),
+    }
+
+
+def test_follow_up_context_preserves_multiple_tool_result_positions(service) -> None:
+    chat_service, repository, _ = service
+    chat = repository.create_chat_with_message("Chat", "user", "Erste Suche", agent_id=1)
+    repository.add_technical_message(
+        chat.id, type="tool_result", tool="web.search", display=False, context=True,
+        messages='{"url":"https://example.test/one"}',
+    )
+    repository.add_message(chat.id, "assistant", "Erstes Ergebnis.")
+    repository.add_message(chat.id, "user", "Zweite Suche")
+    repository.add_technical_message(
+        chat.id, type="tool_result", tool="web.search", display=False, context=True,
+        messages='{"url":"https://example.test/two"}',
+    )
+    repository.add_message(chat.id, "assistant", "Zweites Ergebnis.")
+
+    turn = chat_service.start_turn(chat.id, "Nenne beide URLs.")
+
+    assert [message["content"] for message in turn.messages[2:]] == [
+        "Erste Suche",
+        "Persistierte MCP-Tool-Response von web.search:\n{\"url\":\"https://example.test/one\"}",
+        "Erstes Ergebnis.",
+        "Zweite Suche",
+        "Persistierte MCP-Tool-Response von web.search:\n{\"url\":\"https://example.test/two\"}",
+        "Zweites Ergebnis.",
+        "Nenne beide URLs.",
+    ]
+
+
 @pytest.mark.asyncio
 async def test_assistant_messages_preserve_agent_id_across_agent_invites(
     tmp_path: Path,

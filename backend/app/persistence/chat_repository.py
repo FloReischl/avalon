@@ -1,6 +1,6 @@
 """Persistent chat and message operations."""
 
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload, selectin_polymorphic, sessionmaker
 
 from app.user_config import get_user_config
@@ -227,6 +227,29 @@ class ChatRepository:
                 .where(TextMessage.chat_id == chat_id)
                 .order_by(TextMessage.created_at, TextMessage.id)
             ))
+
+    def get_llm_context_messages(self, chat_id: int) -> list[Message]:
+        """Return normal messages and context-relevant technical messages."""
+        with self._session_factory() as session:
+            technical_messages = TechnicalMessage.__table__
+            statement = (
+                select(Message)
+                .where(
+                    Message.chat_id == chat_id,
+                    or_(
+                        Message.kind == "text",
+                        exists(
+                            select(technical_messages.c.message_id).where(
+                                technical_messages.c.message_id == Message.id,
+                                technical_messages.c.context.is_(True),
+                            )
+                        ),
+                    ),
+                )
+                .order_by(Message.seq)
+                .options(selectin_polymorphic(Message, [TextMessage, TechnicalMessage]))
+            )
+            return list(session.scalars(statement))
 
     def get_attachments_for_messages(
         self, message_ids: list[int]

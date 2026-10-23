@@ -18,6 +18,7 @@ from app.services.context_compression import (
     _available_compression_chars,
     build_active_context,
     parse_compressed_context,
+    serialize_messages,
 )
 
 
@@ -106,6 +107,46 @@ async def test_compression_represents_only_unprotected_old_roundtrips(
         f"max_chars-Budgets bleiben: {expected_max_chars} Zeichen"
         in runtime.prompts[0][0]["content"]
     )
+
+
+@pytest.mark.asyncio
+async def test_compression_includes_context_relevant_tool_results_only(
+    repository: ChatRepository,
+    compression_settings,
+) -> None:
+    chat_id = repository.create_chat("Chat", agent_id=1).id
+    repository.add_message(chat_id, "user", "Frage 0")
+    repository.add_technical_message(
+        chat_id, type="tool_result", tool="web.search", display=False, context=True,
+        messages='{"url":"https://example.test/kept"}',
+    )
+    repository.add_message(chat_id, "assistant", "Antwort 0")
+    repository.add_message(chat_id, "user", "Frage 1")
+    repository.add_technical_message(
+        chat_id, type="progress", tool=None, display=True, context=False,
+        messages='["ignoriert"]',
+    )
+    repository.add_message(chat_id, "assistant", "Antwort 1")
+    repository.add_message(chat_id, "user", "Frage 2")
+    repository.add_message(chat_id, "assistant", "Antwort 2")
+    runtime = FakeRuntime(['{"summaries":["frueher"],"stars":[]}'])
+
+    await compression_service(runtime, repository).compress_if_needed(chat_id)
+
+    submitted = runtime.prompts[0][1]["content"]
+    assert '"tool":"web.search"' in submitted
+    assert "https://example.test/kept" in submitted
+    assert "ignoriert" not in submitted
+    chat = repository.get_chat(chat_id)
+    assert chat is not None
+    assert chat.compressed_through_seq == 3
+    active = build_active_context(
+        repository.get_llm_context_messages(chat_id),
+        parse_compressed_context(chat.compressed_context),
+        chat.compressed_through_seq,
+        DEFAULT_AGENT,
+    )
+    assert "https://example.test/kept" not in serialize_messages(active)
 
 
 @pytest.mark.asyncio

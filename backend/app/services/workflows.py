@@ -96,7 +96,7 @@ class WorkflowService:
 
         identity = self._context_identity(chat_repository, chat.agent_id)
         model_context = build_model_context(
-            chat_repository.get_text_messages(chat_id),
+            chat_repository.get_llm_context_messages(chat_id),
             parse_compressed_context(chat.compressed_context),
             chat.compressed_through_seq,
         )
