@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from app.api.routes.chats import get_chat, get_chat_repository
 from app.main import create_app
 from app.mcp.security import bearer_token_for_agent
-from app.persistence.models import Chat, TextMessage
+from app.persistence.models import Chat, TechnicalMessage, TextMessage, WorkflowExecution
 
 
 class FakeChatRepository:
@@ -169,6 +169,45 @@ def test_get_chat_returns_complete_history() -> None:
         "created_at" in message
         for message in payload["messages"]
     )
+
+
+def test_get_chat_filters_technical_messages_by_display_without_mutating_history() -> None:
+    repository = FakeChatRepository()
+    visible_progress = TechnicalMessage(
+        id=12,
+        chat_id=1,
+        type="progress",
+        tool=None,
+        display=True,
+        context=True,
+        messages='["Fortschritt"]',
+        created_at=datetime(2026, 9, 7, 20, 1, 2),
+        updated_at=datetime(2026, 9, 7, 20, 1, 2),
+    )
+    visible_progress.workflow_execution = WorkflowExecution(
+        id=1,
+        workflow_key="test-workflow",
+        state="running",
+    )
+    hidden_result = TechnicalMessage(
+        id=13,
+        chat_id=1,
+        type="tool_result",
+        tool="web.search",
+        display=False,
+        context=False,
+        messages='{"result":[{"url":"https://example.test"}]}',
+        created_at=datetime(2026, 9, 7, 20, 1, 3),
+        updated_at=datetime(2026, 9, 7, 20, 1, 3),
+    )
+    repository.messages[1].extend([visible_progress, hidden_result])
+
+    detail = get_chat(1, repository)  # type: ignore[arg-type]
+
+    assert [message.id for message in detail.messages] == [10, 11, 12]
+    assert detail.messages[-1].kind == "progress"
+    assert len(repository.messages[1]) == 4
+    assert repository.messages[1][-1] is hidden_result
 
 
 def test_get_chat_exposes_terminal_compression_error() -> None:
