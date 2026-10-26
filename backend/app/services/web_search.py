@@ -2,12 +2,14 @@
 
 import asyncio
 from collections.abc import Callable, Mapping
+import logging
 from typing import Any
 
 from ddgs import DDGS
 
 from app.persistence.web_read_history_repository import WebReadHistoryRepository
 
+logger = logging.getLogger(__file__)
 
 SearchProvider = Callable[[str, str, str | None], list[dict[str, Any]]]
 
@@ -46,6 +48,7 @@ class WebSearchService:
     ) -> list[dict[str, Any]]:
         ddgs = DDGS(timeout=cls._TIMEOUT_SECONDS)
         # search = ddgs.text if mode == "text" else ddgs.news
+        logger.info(f"DDGS: mode: '{mode}' | timelimit: '{timelimit}' | query: '{query}'")
 
         if mode == "text":
             return ddgs.text(
@@ -57,7 +60,7 @@ class WebSearchService:
                 timelimit=timelimit,
             )
         else:
-            return ddgs.news(
+            result = ddgs.news(
                 query,
                 # region="de-de",
                 safesearch="off",
@@ -65,6 +68,7 @@ class WebSearchService:
                 backend="auto",
                 timelimit=timelimit or "d",
             )
+            logger.info(f"news response: {str(result)}")
 
 
     @staticmethod

@@ -97,12 +97,11 @@ class WebSearchPermission:
     def approved_arguments(
         self, approved_items: list[object], original_arguments: dict[str, object]
     ) -> dict[str, object] | None:
-        del original_arguments
         if not approved_items:
             return None
         query = approved_items[0]
         assert isinstance(query, dict)
-        return {"query": query["query"]}
+        return {**original_arguments, "query": query["query"]}
 
 
 class WebGetContentPermission:

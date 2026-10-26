@@ -28,7 +28,7 @@ def register_web_tools(
         """Search DuckDuckGo for the supplied query."""
         logger.info(
             "tool=web.search request=%s",
-            json.dumps({"query": query}, ensure_ascii=False, separators=(",", ":")),
+            json.dumps({"mode": mode, "timelimit": timelimit, "query": query}, ensure_ascii=False, separators=(",", ":")),
         )
         return await search_service.search(query, mode, timelimit, unseen)
 
