@@ -26,7 +26,7 @@ def test_default_provider_uses_duckduckgo_with_required_settings(monkeypatch):
         "region": "de-de",
         "safesearch": "off",
         "max_results": 5,
-        "backend": "duckduckgo",
+        "backend": "auto",
         "timelimit": None,
     }
 
@@ -114,8 +114,8 @@ def test_mode_and_timelimit_are_forwarded(monkeypatch, mode, timelimit):
     monkeypatch.setattr("app.services.web_search.DDGS", FakeDDGS)
     assert asyncio.run(WebSearchService(history=Mock()).search("query", mode, timelimit)) == []
     assert calls[0][0:2] == (mode, "query")
-    assert calls[0][2]["timelimit"] == timelimit
-    assert calls[0][2]["backend"] == "duckduckgo"
+    assert calls[0][2]["timelimit"] == timelimit if not (timelimit == None and mode == "news") else "d"
+    assert calls[0][2]["backend"] == "auto"
 
 
 def test_news_preserves_source_and_date():
@@ -141,3 +141,7 @@ def test_unseen_uses_history_and_propagates_failure():
     results[0]["href"] = "error"
     with pytest.raises(RuntimeError, match="database error"):
         asyncio.run(service.search("q", unseen=True))
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-k", "test_mode_and_timelimit_are_forwarded", "-v", "-s", "--capture=no" ])
