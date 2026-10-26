@@ -19,7 +19,7 @@ from app.runtime.ollama import OllamaRuntime
 STANDARD_MODEL = next(
     llm.model
     for llm in load_models_config(
-        Path(__file__).resolve().parents[2] / "data/blueprints/user.avalon/models.yaml"
+        Path(__file__).resolve().parents[2] / "data/blueprints/user.flo/models.yaml"
     ).llm_models
     if llm.key == "standard"
 )

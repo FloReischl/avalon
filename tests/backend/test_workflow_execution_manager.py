@@ -38,12 +38,12 @@ def local_execution_manager(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(
         manager_module,
         "WORKFLOWS_CONFIG_PATH",
-        Path("data/blueprints/user.avalon/workflows.yaml"),
+        Path("data/blueprints/user.flo/workflows.yaml"),
     )
     monkeypatch.setattr(
         manager_module,
         "AGENTS_CONFIG_PATH",
-        Path("data/blueprints/user.avalon/agents.yaml"),
+        Path("data/blueprints/user.flo/agents.yaml"),
     )
     monkeypatch.setattr(manager_module, "create_database_engine", lambda: engine)
     try:

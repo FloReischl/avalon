@@ -151,7 +151,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   └── blueprints
 │       ├── desktop
 │       │   └── avalon.desktop
-│       └── user.avalon
+│       └── user.flo
 │           ├── agents
 │           │   ├── frieda
 │           │   │   └── portrait.png

@@ -1,7 +1,7 @@
 import { expect, test } from "../../frontend/node_modules/@playwright/test";
 
-const standardImage = "data/blueprints/user.avalon/avatars/standard/standard.png";
-const thinkingImage = "data/blueprints/user.avalon/avatars/standard/thinking.png";
+const standardImage = "data/blueprints/user.flo/avatars/standard/standard.png";
+const thinkingImage = "data/blueprints/user.flo/avatars/standard/thinking.png";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

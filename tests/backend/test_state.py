@@ -13,7 +13,7 @@ BLUEPRINT_CONFIG = (
     PROJECT_ROOT
     / "data"
     / "blueprints"
-    / "user.avalon"
+    / "user.flo"
     / "config.yaml"
 )
 BLUEPRINT_AVATARS_CONFIG = BLUEPRINT_CONFIG.with_name("avatars.yaml")

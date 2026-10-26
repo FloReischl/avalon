@@ -22,7 +22,7 @@ BLUEPRINT_CONFIG = (
     PROJECT_ROOT
     / "data"
     / "blueprints"
-    / "user.avalon"
+    / "user.flo"
     / "config.yaml"
 )
 BLUEPRINT_MODELS_CONFIG = BLUEPRINT_CONFIG.with_name("models.yaml")

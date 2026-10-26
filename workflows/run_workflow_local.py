@@ -19,7 +19,7 @@ DEFAULT_AGENT_ID = 1  # Standard Agent ID in Avalon
 
 def get_agent_config(name: str) -> dict :
     # blueprint file
-    agents_yaml = Path(Path(__file__).parent, "../data/blueprints/user.avalon/agents.yaml")
+    agents_yaml = Path(Path(__file__).parent, "../data/blueprints/user.flo/agents.yaml")
     with agents_yaml.open("r") as fs:
         y = yaml.safe_load(fs)
 

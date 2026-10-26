@@ -19,8 +19,8 @@ from app.workflows_config import load_workflows_config
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-WORKFLOWS_CONFIG_PATH = PROJECT_ROOT / "data/blueprints/user.avalon/workflows.yaml"
-AGENTS_CONFIG_PATH = PROJECT_ROOT / "data/blueprints/user.avalon/agents.yaml"
+WORKFLOWS_CONFIG_PATH = PROJECT_ROOT / "data/blueprints/user.flo/workflows.yaml"
+AGENTS_CONFIG_PATH = PROJECT_ROOT / "data/blueprints/user.flo/agents.yaml"
 BACKEND_URL = "http://127.0.0.1:8095"
 DEFAULT_AGENT_ID = 1  # Standard Agent ID in Avalon
 
@@ -29,7 +29,7 @@ class WorkflowExecutionManager:
     """Create persisted workflow executions for local debugging."""
 
     def __init__(self) -> None:
-        self.agents_yaml = Path(Path(__file__).parent, "../../data/blueprints/user.avalon/agents.yaml")
+        self.agents_yaml = Path(Path(__file__).parent, "../../data/blueprints/user.flo/agents.yaml")
         self.invocation_id = str(datetime.now().isoformat())
         pass
 
