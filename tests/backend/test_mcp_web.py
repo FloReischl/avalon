@@ -20,10 +20,12 @@ class FakeMusicService:
 class FakeWebSearchService:
     def __init__(self, error: Exception | None = None) -> None:
         self.queries: list[str] = []
+        self.requests: list[tuple[str, str, str | None, bool]] = []
         self.error = error
 
     async def search(self, query: str, mode="text", timelimit=None, unseen=False) -> list[dict[str, str]]:
         self.queries.append(query)
+        self.requests.append((query, mode, timelimit, unseen))
         if self.error:
             raise self.error
         return [{"title": "Avalon", "url": "https://example.test", "snippet": "Local AI"}]
@@ -199,6 +201,43 @@ def test_mcp_call_uses_central_permission_guard(monkeypatch):
     assert service.queries == ["Avalon"]
 
 
+def test_mcp_call_preserves_web_search_options_after_authorization(monkeypatch):
+    class FakeEngine:
+        def dispose(self):
+            pass
+
+    class FakeRepository:
+        def __init__(self, _):
+            pass
+
+        def get_permission_catalog_id(self, context, key):
+            return 11 if (context, key) == ("web", "search") else None
+
+    class FakeGuard:
+        def __init__(self, *_):
+            pass
+
+        async def execute(self, _agent_id, _context, _key, items, capability, _source_label, **_kwargs):
+            return await capability(items)
+
+    monkeypatch.setattr(mcp_server_module, "AuthorizationRepository", FakeRepository)
+    monkeypatch.setattr(mcp_server_module, "PermissionGuard", FakeGuard)
+    monkeypatch.setattr(mcp_server_module, "create_database_engine", FakeEngine)
+    monkeypatch.setattr(mcp_server_module, "create_session_factory", lambda _: object())
+    service = FakeWebSearchService()
+    token = current_agent_id.set(7)
+    try:
+        asyncio.run(
+            create_mcp_server(FakeMusicService(), web_search_service=service, web_content_service=FakeWebContentService()).call_tool(
+                "web.search", {"query": "Avalon", "mode": "news", "timelimit": "w", "unseen": True}
+            )
+        )
+    finally:
+        current_agent_id.reset(token)
+
+    assert service.requests == [("Avalon", "news", "w", True)]
+
+
 def test_mcp_call_denies_a_tool_without_catalog_entry(monkeypatch):
     class FakeEngine:
         def dispose(self):
@@ -239,7 +278,11 @@ def test_web_tool_logs_full_query_and_delegates(caplog):
 
     assert service.queries == ["Avalon local AI"]
     record = next(record for record in caplog.records if "tool=web.search" in record.message)
-    assert json.loads(record.message.split("request=", 1)[1]) == {"query": "Avalon local AI"}
+    assert json.loads(record.message.split("request=", 1)[1]) == {
+        "mode": "text",
+        "timelimit": None,
+        "query": "Avalon local AI",
+    }
 
 
 def test_web_tool_logs_query_before_provider_error(caplog):
