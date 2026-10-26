@@ -15,7 +15,7 @@ from app.persistence.authorization_repository import AuthorizationRepository
 Result = TypeVar("Result")
 RequestObserver = Callable[[AuthorizationRequest], None]
 
-logger = logging.getLogger(__file__)
+logger = logging.getLogger(__name__)
 
 
 class PermissionGuard:

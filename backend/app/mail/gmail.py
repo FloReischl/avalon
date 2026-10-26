@@ -35,7 +35,7 @@ from app.mail.models import (
 from app.mail.body import render_body, select_preferred_body
 from app.mail.providers import MailAuthenticationError, MailConnectionError, MailProtocolError
 
-logger = logging.getLogger(__file__)
+logger = logging.getLogger(__name__)
 
 _SCOPE = "https://mail.google.com/"
 _GMAIL_CREDENTIALS_PATH = Path("~/.avalon/security/gmail.json").expanduser()
