@@ -25,5 +25,7 @@ class ModelRuntime(Protocol):
     def generate_text_stream(
         self,
         messages: list[dict[str, str]],
+        *,
+        think: bool | None = None,
     ) -> AsyncIterator[str]:
         ...

@@ -170,21 +170,27 @@ class OllamaRuntime(ModelRuntime):
     async def generate_text_stream(
         self,
         messages: list[dict[str, str]],
+        *,
+        think: bool | None = None,
     ) -> AsyncIterator[str]:
         async with self._inference_model() as model:
             try:
                 async with httpx.AsyncClient(timeout=120.0) as client:
+                    request = {
+                        "model": model,
+                        "messages": messages,
+                        "stream": True,
+                        "keep_alive": OLLAMA_KEEP_ALIVE,
+                    }
+                    if think is not None:
+                        request["think"] = think
                     async with client.stream(
                         "POST",
                         f"http://{settings.ollama_host}/api/chat",
-                        json={
-                            "model": model,
-                            "messages": messages,
-                            "stream": True,
-                            "keep_alive": OLLAMA_KEEP_ALIVE,
-                        },
+                        json=request,
                     ) as response:
                         response.raise_for_status()
+                        received_content = False
                         async for line in response.aiter_lines():
                             if not line:
                                 continue
@@ -197,7 +203,10 @@ class OllamaRuntime(ModelRuntime):
                             if not isinstance(text, str):
                                 raise ValueError("Invalid Ollama stream response")
                             if text:
+                                received_content = True
                                 yield text
+                        if not received_content:
+                            raise ValueError("Ollama stream response was empty")
             except (httpx.RequestError, httpx.HTTPStatusError, ValueError) as exc:
                 logger.exception("[ollama] text stream generation failed for model %s", model)
                 raise RuntimeError(f"Ollama error: {exc}") from exc

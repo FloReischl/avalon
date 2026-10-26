@@ -389,7 +389,11 @@ class ContextCompressionService:
             },
         ]
         chunks = [
-            chunk async for chunk in self._runtime.generate_text_stream(prompt)
+            chunk
+            async for chunk in self._runtime.generate_text_stream(
+                prompt,
+                think=False,
+            )
         ]
         return parse_compressed_context("".join(chunks))
 

@@ -377,6 +377,54 @@ async def test_generate_text_stream_skips_empty_chunks(
 
 
 @pytest.mark.asyncio
+async def test_generate_text_stream_sends_think_option_only_when_requested(
+    httpx_mock: HTTPXMock,
+) -> None:
+    messages = [{"role": "user", "content": "Komprimiere"}]
+    httpx_mock.add_response(
+        method="POST",
+        url=f"http://{settings.ollama_host}/api/chat",
+        match_json={
+            "model": STANDARD_LLM.model,
+            "messages": messages,
+            "stream": True,
+            "keep_alive": "1h",
+            "think": False,
+        },
+        content=b'{"message":{"role":"assistant","content":"{}"},"done":true}\n',
+    )
+
+    runtime = OllamaRuntime()
+
+    chunks = [
+        chunk
+        async for chunk in runtime.generate_text_stream(messages, think=False)
+    ]
+
+    assert chunks == ["{}"]
+
+
+@pytest.mark.asyncio
+async def test_generate_text_stream_raises_runtime_error_for_empty_response(
+    httpx_mock: HTTPXMock,
+) -> None:
+    messages = [{"role": "user", "content": "Hallo"}]
+    httpx_mock.add_response(
+        method="POST",
+        url=f"http://{settings.ollama_host}/api/chat",
+        content=b'{"message":{"role":"assistant","content":""},"done":true}\n',
+    )
+
+    runtime = OllamaRuntime()
+
+    with pytest.raises(RuntimeError, match="stream response was empty"):
+        _ = [
+            chunk
+            async for chunk in runtime.generate_text_stream(messages)
+        ]
+
+
+@pytest.mark.asyncio
 async def test_generate_text_stream_raises_runtime_error_for_invalid_chunk(
     httpx_mock: HTTPXMock,
 ) -> None:

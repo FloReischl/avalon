@@ -34,12 +34,16 @@ class FakeRuntime:
     def __init__(self, outputs: list[str]) -> None:
         self.outputs = outputs
         self.prompts: list[list[dict[str, str]]] = []
+        self.thinking: list[bool | None] = []
 
     async def generate_text_stream(
         self,
         messages: list[dict[str, str]],
+        *,
+        think: bool | None = None,
     ) -> AsyncIterator[str]:
         self.prompts.append(messages)
+        self.thinking.append(think)
         output = self.outputs.pop(0)
         if output == "RUNTIME_ERROR":
             raise RuntimeError("offline")
@@ -108,6 +112,7 @@ async def test_compression_represents_only_unprotected_old_roundtrips(
         f"max_chars-Budgets bleiben: {expected_max_chars} Zeichen"
         in runtime.prompts[0][0]["content"]
     )
+    assert runtime.thinking == [False]
 
 
 @pytest.mark.asyncio
