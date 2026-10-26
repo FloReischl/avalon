@@ -742,9 +742,7 @@ async function applyAvatarInputShape() {
 
   try {
     await setWindowInputRegions(rectangles);
-    console.info(
-      `[input-shape] applied ${rectangles.length} input rectangles`,
-    );
+    //console.info(`[input-shape] applied ${rectangles.length} input rectangles`,);
   } catch (error) {
     console.error("[input-shape] failed to apply X11 input shape", error);
   }
