@@ -141,3 +141,12 @@ The shared instructions intentionally do not prescribe:
 - Role-specific reporting formats.
 
 These belong in the respective Coder and Reviewer configurations.
+
+## 8. Repository Search
+
+- Prefer `rg` over recursive `grep` or `find` for code searches.
+- Search the smallest relevant directory first.
+- Respect `.gitignore` and `.rgignore`.
+- Never recursively search dependency directories, virtual environments, build artifacts, or generated files unless explicitly required by the task.
+- Bound search output. For broad searches, prefer filenames or short matches over full file contents.
+- Use `rg --max-columns 200 --max-columns-preview` when searching files that may contain long lines.
