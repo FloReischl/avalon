@@ -24,6 +24,8 @@ Object.defineProperty(URL, "revokeObjectURL", {
 const {
   abortAudioRecordingMock,
   getAgentsMock,
+  getLlmStatusMock,
+  setLlmMock,
   getChatMock,
   getChatsMock,
   notifyTtsPlaybackEndedMock,
@@ -49,6 +51,8 @@ const {
 
   abortAudioRecordingMock: vi.fn(),
   getAgentsMock: vi.fn(),
+  getLlmStatusMock: vi.fn(),
+  setLlmMock: vi.fn(),
   getChatMock: vi.fn(),
   getChatsMock: vi.fn(),
   notifyTtsPlaybackEndedMock: vi.fn(),
@@ -83,6 +87,8 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
     ...original,
     abortAudioRecording: abortAudioRecordingMock,
     getAgents: getAgentsMock,
+    getLlmStatus: getLlmStatusMock,
+    setLlm: setLlmMock,
     getChat: getChatMock,
     getChats: getChatsMock,
     notifyTtsPlaybackEnded: notifyTtsPlaybackEndedMock,
@@ -206,6 +212,17 @@ describe("ChatWindow", () => {
       },
     ]);
     clearAgentsCache();
+
+    getLlmStatusMock.mockReset();
+    getLlmStatusMock.mockResolvedValue({
+      active_model: "standard",
+      models: [{ key: "standard" }, { key: "qwen" }],
+    });
+    setLlmMock.mockReset();
+    setLlmMock.mockResolvedValue({
+      active_model: "qwen",
+      models: [{ key: "standard" }, { key: "qwen" }],
+    });
 
     getChatMock.mockReset();
 
@@ -1253,6 +1270,254 @@ describe("ChatWindow", () => {
     expect(writeText).toHaveBeenCalledWith("**fett**");
   });
 
+  it("shows copy feedback for two seconds after a successful copy", async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    streamChatMessageMock.mockImplementation(
+      async (_message, handlers) => {
+        handlers.onChunk("Antwort");
+      },
+    );
+
+    try {
+      const wrapper = mount(ChatWindow);
+      await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+      await wrapper.get('[data-testid="send-chat"]').trigger("click");
+      await flushPromises();
+
+      const actions = wrapper.get('[data-testid="message-actions-assistant"]');
+      await actions.get('[data-testid="copy-message"]').trigger("click");
+      await nextTick();
+
+      expect(actions.get('[data-testid="copy-feedback"]').text()).toBe("Kopiert");
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      await nextTick();
+
+      expect(actions.find('[data-testid="copy-feedback"]').exists()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("resets copy feedback independently for each message", async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    streamChatMessageMock.mockImplementation(
+      async (_message, handlers) => {
+        handlers.onChunk("Antwort");
+      },
+    );
+
+    try {
+      const wrapper = mount(ChatWindow);
+      await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+      await wrapper.get('[data-testid="send-chat"]').trigger("click");
+      await flushPromises();
+
+      const userActions = wrapper.get('[data-testid="message-actions-user"]');
+      const assistantActions = wrapper.get('[data-testid="message-actions-assistant"]');
+      await userActions.get('[data-testid="copy-message"]').trigger("click");
+
+      expect(
+        userActions.get('[data-testid="copy-feedback"]').element.parentElement,
+      ).toSatisfy((element) => element?.classList.contains("copy-action--user"));
+      await vi.advanceTimersByTimeAsync(1_000);
+      await assistantActions.get('[data-testid="copy-message"]').trigger("click");
+      expect(
+        assistantActions.get('[data-testid="copy-feedback"]').element.parentElement,
+      ).toSatisfy((element) => element?.classList.contains("copy-action--assistant"));
+      await vi.advanceTimersByTimeAsync(500);
+      await userActions.get('[data-testid="copy-message"]').trigger("click");
+
+      await vi.advanceTimersByTimeAsync(500);
+      await nextTick();
+      expect(userActions.find('[data-testid="copy-feedback"]').exists()).toBe(true);
+      expect(assistantActions.find('[data-testid="copy-feedback"]').exists()).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      await nextTick();
+      expect(userActions.find('[data-testid="copy-feedback"]').exists()).toBe(true);
+      expect(assistantActions.find('[data-testid="copy-feedback"]').exists()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears active copy feedback when a message is removed in place", async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    streamChatMessageMock.mockImplementation(
+      async (_message, handlers) => {
+        handlers.onChunk("Antwort");
+      },
+    );
+
+    try {
+      const wrapper = mount(ChatWindow);
+      await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+      await wrapper.get('[data-testid="send-chat"]').trigger("click");
+      await flushPromises();
+
+      await wrapper
+        .get('[data-testid="message-actions-assistant"]')
+        .get('[data-testid="copy-message"]')
+        .trigger("click");
+      await nextTick();
+
+      const messages = wrapper.vm.$.setupState.messages as unknown[];
+      messages.splice(1, 1);
+      await nextTick();
+
+      expect(wrapper.find('[data-testid="copy-feedback"]').exists()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not create copy feedback after a removed message's clipboard write resolves", async () => {
+    vi.useFakeTimers();
+    let resolveWrite: (() => void) | undefined;
+    const writeText = vi.fn().mockImplementation(
+      () => new Promise<void>((resolve) => { resolveWrite = resolve; }),
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    streamChatMessageMock.mockImplementation(
+      async (_message, handlers) => {
+        handlers.onChunk("Antwort");
+      },
+    );
+
+    try {
+      const wrapper = mount(ChatWindow);
+      await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+      await wrapper.get('[data-testid="send-chat"]').trigger("click");
+      await flushPromises();
+
+      await wrapper
+        .get('[data-testid="message-actions-assistant"]')
+        .get('[data-testid="copy-message"]')
+        .trigger("click");
+
+      const messages = wrapper.vm.$.setupState.messages as unknown[];
+      messages.splice(1, 1);
+      await nextTick();
+      resolveWrite?.();
+      await flushPromises();
+
+      expect(wrapper.find('[data-testid="copy-feedback"]').exists()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not create copy feedback after unmount when a clipboard write resolves", async () => {
+    vi.useFakeTimers();
+    let resolveWrite: (() => void) | undefined;
+    const writeText = vi.fn().mockImplementation(
+      () => new Promise<void>((resolve) => { resolveWrite = resolve; }),
+    );
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    streamChatMessageMock.mockImplementation(
+      async (_message, handlers) => {
+        handlers.onChunk("Antwort");
+      },
+    );
+
+    try {
+      const wrapper = mount(ChatWindow);
+      await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+      await wrapper.get('[data-testid="send-chat"]').trigger("click");
+      await flushPromises();
+
+      await wrapper
+        .get('[data-testid="message-actions-assistant"]')
+        .get('[data-testid="copy-message"]')
+        .trigger("click");
+      wrapper.unmount();
+      resolveWrite?.();
+      await flushPromises();
+
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not show copy feedback when the clipboard write is rejected", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("Clipboard denied"));
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    streamChatMessageMock.mockImplementation(
+      async (_message, handlers) => {
+        handlers.onChunk("Antwort");
+      },
+    );
+
+    const wrapper = mount(ChatWindow, {
+      global: {
+        config: {
+          errorHandler: () => {},
+        },
+      },
+    });
+    await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+    await wrapper.get('[data-testid="send-chat"]').trigger("click");
+    await flushPromises();
+
+    await wrapper
+      .get('[data-testid="message-actions-assistant"]')
+      .get('[data-testid="copy-message"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="copy-feedback"]').exists()).toBe(false);
+  });
+
+  it("does not show copy feedback when the Clipboard API is unavailable", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    });
+    streamChatMessageMock.mockImplementation(
+      async (_message, handlers) => {
+        handlers.onChunk("Antwort");
+      },
+    );
+
+    const wrapper = mount(ChatWindow);
+    await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+    await wrapper.get('[data-testid="send-chat"]').trigger("click");
+    await flushPromises();
+
+    const actions = wrapper.get('[data-testid="message-actions-assistant"]');
+    await actions.get('[data-testid="copy-message"]').trigger("click");
+
+    expect(actions.find('[data-testid="copy-feedback"]').exists()).toBe(false);
+  });
+
   it("keeps Enter as newline behavior once the input contains a newline", async () => {
     const wrapper = mount(ChatWindow);
     const input = wrapper.get('[data-testid="chat-input"]');
@@ -2278,6 +2543,77 @@ describe("ChatWindow", () => {
 
     // Finish streaming
     streamResolve();
+    await flushPromises();
+  });
+
+  it("loads the active model and switches it through the backend", async () => {
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    const select = wrapper.get<HTMLSelectElement>('[data-testid="llm-select"]');
+    expect(select.element.value).toBe("standard");
+    expect(select.text()).toContain("qwen");
+
+    await select.setValue("qwen");
+    await flushPromises();
+
+    expect(setLlmMock).toHaveBeenCalledWith("qwen");
+    expect(select.element.value).toBe("qwen");
+  });
+
+  it("keeps the confirmed model after a failed switch", async () => {
+    setLlmMock.mockRejectedValue(new Error("switch failed"));
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    const select = wrapper.get<HTMLSelectElement>('[data-testid="llm-select"]');
+    await select.setValue("qwen");
+    await flushPromises();
+
+    expect(select.element.value).toBe("standard");
+  });
+
+  it("refreshes the model selection after an llm set command", async () => {
+    getLlmStatusMock
+      .mockResolvedValueOnce({
+        active_model: "standard",
+        models: [{ key: "standard" }, { key: "qwen" }],
+      })
+      .mockResolvedValueOnce({
+        active_model: "qwen",
+        models: [{ key: "standard" }, { key: "qwen" }],
+      });
+    streamChatMessageMock.mockImplementation(async (_request, handlers) => {
+      handlers.onDone?.();
+    });
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="chat-input"]').setValue("/llm set qwen");
+    await wrapper.get('[data-testid="send-chat"]').trigger("click");
+    await flushPromises();
+
+    expect(getLlmStatusMock).toHaveBeenCalledTimes(2);
+    expect(
+      wrapper.get<HTMLSelectElement>('[data-testid="llm-select"]').element.value,
+    ).toBe("qwen");
+  });
+
+  it("disables model selection while a chat generation is running", async () => {
+    let resolveStream: () => void = () => {};
+    streamChatMessageMock.mockImplementation(async (_request, handlers) => {
+      await new Promise<void>((resolve) => { resolveStream = resolve; });
+      handlers.onDone?.();
+    });
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="chat-input"]').setValue("Hallo");
+    await wrapper.get('[data-testid="send-chat"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="llm-select"]').attributes("disabled")).toBeDefined();
+    resolveStream();
     await flushPromises();
   });
 });

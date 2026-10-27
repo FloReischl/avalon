@@ -137,6 +137,25 @@ class ConversationMessage(BaseModel):
     content: str = Field(min_length=1)
 
 
+class LlmModelResponse(BaseModel):
+    """One selectable configured LLM."""
+
+    key: str
+
+
+class LlmStatusResponse(BaseModel):
+    """The active process-local LLM and the configured catalog."""
+
+    active_model: str
+    models: list[LlmModelResponse]
+
+
+class SetLlmRequest(BaseModel):
+    """Requested configured LLM key."""
+
+    key: str = Field(min_length=1)
+
+
 class LlmTextMessage(BaseModel):
     """One message passed directly to the configured text model."""
 

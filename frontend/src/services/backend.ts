@@ -14,6 +14,15 @@ function authenticatedFetch(input: RequestInfo | URL, init: RequestInit = {}): P
   return fetch(input, { ...init, headers });
 }
 
+export interface LlmModel {
+  key: string;
+}
+
+export interface LlmStatus {
+  active_model: string;
+  models: LlmModel[];
+}
+
 export interface BackendHealth {
   status: "ok";
   service: string;
@@ -160,6 +169,26 @@ export async function warmUpRuntime(): Promise<void> {
   if (!response.ok) {
     throw new Error(`Runtime warm-up failed with ${response.status}`);
   }
+}
+
+export async function getLlmStatus(): Promise<LlmStatus> {
+  const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/llm`);
+  if (!response.ok) {
+    throw new Error(`LLM status request failed with ${response.status}`);
+  }
+  return response.json() as Promise<LlmStatus>;
+}
+
+export async function setLlm(key: string): Promise<LlmStatus> {
+  const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/llm`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key }),
+  });
+  if (!response.ok) {
+    throw new Error(`LLM switch failed with ${response.status}`);
+  }
+  return response.json() as Promise<LlmStatus>;
 }
 
 export async function getAgents(): Promise<Agent[]> {

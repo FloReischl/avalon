@@ -1,15 +1,68 @@
-"""Stateless local LLM inference endpoints."""
+"""Local LLM inference and model selection endpoints."""
 
 import logging
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.api.schemas import LlmTextRequest, LlmTextResponse
+from app.api.schemas import (
+    LlmModelResponse,
+    LlmStatusResponse,
+    LlmTextRequest,
+    LlmTextResponse,
+    SetLlmRequest,
+)
+from app.commands.llm_set import (
+    LlmCommand,
+    LlmSwitchConflictError,
+    UnavailableLlmError,
+    UnknownLlmError,
+)
 from app.runtime.ollama import OllamaRuntime
+from app.state import get_avalon_state
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/llm", tags=["llm"])
+
+
+def model_status() -> LlmStatusResponse:
+    """Return the current process-local model selection."""
+    state = get_avalon_state()
+    return LlmStatusResponse(
+        active_model=state.current_llm.key,
+        models=[LlmModelResponse(key=model.key) for model in state.llms],
+    )
+
+
+@router.get("", response_model=LlmStatusResponse)
+async def get_llm() -> LlmStatusResponse:
+    """Return selectable configured models and the active model."""
+    return model_status()
+
+
+@router.put("", response_model=LlmStatusResponse)
+async def set_llm(request: SetLlmRequest) -> LlmStatusResponse:
+    """Switch the process-local model through the command's shared operation."""
+    state = get_avalon_state()
+    command = LlmCommand(state, OllamaRuntime(lambda: state))
+
+    try:
+        await command.switch(request.key)
+    except (UnknownLlmError, UnavailableLlmError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except LlmSwitchConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        logger.exception("[llm] model switch failed")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="LLM model switch failed.",
+        ) from exc
+
+    return model_status()
 
 
 @router.post("/text", response_model=LlmTextResponse)

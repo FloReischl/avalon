@@ -10,6 +10,18 @@ from .base import CommandContext
 logger = logging.getLogger(__name__)
 
 
+class LlmSwitchConflictError(RuntimeError):
+    """Raised when the runtime cannot accept a model switch right now."""
+
+
+class UnknownLlmError(ValueError):
+    """Raised when a configured LLM key cannot be found."""
+
+
+class UnavailableLlmError(ValueError):
+    """Raised when a configured LLM is not available in the runtime."""
+
+
 class LlmCommand:
     """Select the process-local current LLM."""
 
@@ -33,36 +45,26 @@ class LlmCommand:
             f"Available LLMs:\n{llms}"
         )
 
-    async def execute(
-        self,
-        payload: str,
-        context: CommandContext | None = None,
-    ) -> str:
-        del context
-        key = payload.strip()
-
-
+    async def switch(self, key: str) -> str:
+        """Activate a configured model using the command's switch operation."""
         if self._state.llm_inference_active:
-            return "LLM inference is active."
+            raise LlmSwitchConflictError("LLM inference is active.")
 
         if self._state.llm_switch_active:
-            return "LLM switch is already active."
+            raise LlmSwitchConflictError("LLM switch is already active.")
 
         target = self._state.get_llm(key)
-
         if target is None:
-            return f"Unknown LLM: '{key}'."
+            raise UnknownLlmError(f"Unknown LLM: '{key}'.")
 
         current = self._state.current_llm
-
         if target.key == current.key:
             return f"'{key}' already active."
 
         self._state.begin_llm_switch()
-
         try:
             if not await self._runtime.model_exists(target.model):
-                return f"LLM '{key}' is unavailable."
+                raise UnavailableLlmError(f"LLM '{key}' is unavailable.")
 
             await self._runtime.unload_model(current.model)
 
@@ -73,7 +75,6 @@ class LlmCommand:
                     "Failed to warm up target LLM '%s'",
                     target.key,
                 )
-
                 try:
                     await self._runtime.warm_up_model(current.model)
                 except Exception as recovery_error:
@@ -84,7 +85,6 @@ class LlmCommand:
                     raise SystemExit(
                         f"Failed to recover previous LLM '{current.key}'."
                     ) from recovery_error
-
                 raise RuntimeError(
                     f"Failed to activate LLM '{target.key}'."
                 ) from target_error
@@ -93,7 +93,22 @@ class LlmCommand:
                 raise RuntimeError(
                     f"Failed to select configured LLM '{target.key}'."
                 )
-
             return f"'{target.key}' ({target.model}) activated."
         finally:
             self._state.end_llm_switch()
+
+    async def execute(
+        self,
+        payload: str,
+        context: CommandContext | None = None,
+    ) -> str:
+        del context
+        key = payload.strip()
+        try:
+            return await self.switch(key)
+        except (
+            LlmSwitchConflictError,
+            UnknownLlmError,
+            UnavailableLlmError,
+        ) as exc:
+            return str(exc)

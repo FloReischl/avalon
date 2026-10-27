@@ -12,6 +12,7 @@ import {
 import MarkdownComposer from "./components/MarkdownComposer.vue";
 import MarkdownMessage from "./components/MarkdownMessage.vue";
 import WorkflowDecorator from "./components/WorkflowDecorator.vue";
+import type { ChatMessage } from "./types/chat";
 
 import watermarkUrl from "./assets/watermark.png";
 
@@ -26,7 +27,10 @@ import {
   startAudioCall,
   getAudioCallStatus,
   BACKEND_BASE_URL,
+  getLlmStatus,
+  setLlm,
   type Attachment,
+  type LlmModel,
 } from "./services/backend";
 import {
   exportChatToMarkdown,
@@ -101,6 +105,48 @@ const skipDialogTts = ref(false);
 const callTurnActive = ref(false);
 const boundCallActive = ref(false);
 const selectedAttachments = ref<Attachment[] | undefined>();
+const copiedMessages = ref<ChatMessage[]>([]);
+const copyFeedbackTimers = new Map<ChatMessage, ReturnType<typeof setTimeout>>();
+const llmModels = ref<LlmModel[]>([]);
+const selectedLlmKey = ref("");
+const activeLlmKey = ref("");
+const isLlmSwitching = ref(false);
+
+async function refreshLlmStatus() {
+  try {
+    const status = await getLlmStatus();
+    llmModels.value = status.models;
+    selectedLlmKey.value = status.active_model;
+    activeLlmKey.value = status.active_model;
+  } catch (error) {
+    console.error("[llm] failed to load model status", error);
+  }
+}
+
+async function switchLlm() {
+  const previousKey = activeLlmKey.value;
+  if (
+    selectedLlmKey.value === previousKey
+    || isGenerating.value
+    || isLlmSwitching.value
+  ) return;
+
+  isLlmSwitching.value = true;
+  try {
+    const status = await setLlm(selectedLlmKey.value);
+    llmModels.value = status.models;
+    selectedLlmKey.value = status.active_model;
+    activeLlmKey.value = status.active_model;
+  } catch (error) {
+    console.error("[llm] failed to switch model", error);
+    errorMessage.value = "Modell konnte nicht gewechselt werden.";
+    selectedLlmKey.value = previousKey;
+    await refreshLlmStatus();
+  } finally {
+    isLlmSwitching.value = false;
+  }
+}
+
 let unlistenAudioCall: (() => void) | undefined;
 let unlistenWorkflowExecutions: (() => void) | undefined;
 let isUnmounted = false;
@@ -554,6 +600,7 @@ onMounted(async () => {
   }
 
   await refreshChats(true, 20);
+  await refreshLlmStatus();
   await refreshCallStatus();
 
   try {
@@ -590,6 +637,8 @@ onBeforeUnmount(() => {
 
   replaceCurrentTts();
   resetRecordingState();
+  copyFeedbackTimers.forEach((timer) => clearTimeout(timer));
+  copyFeedbackTimers.clear();
   unlistenAudioCall?.();
   unlistenWorkflowExecutions?.();
 });
@@ -868,6 +917,17 @@ function startSidebarResize(event: PointerEvent) {
 watch(
   messages,
   async () => {
+    const activeMessages = new Set(messages.value);
+    copyFeedbackTimers.forEach((timer, message) => {
+      if (!activeMessages.has(message)) {
+        clearTimeout(timer);
+        copyFeedbackTimers.delete(message);
+      }
+    });
+    copiedMessages.value = copiedMessages.value.filter(
+      (message) => activeMessages.has(message),
+    );
+
     await nextTick();
 
     const element = messagesElement.value;
@@ -890,7 +950,36 @@ function setMessageRenderer(index: number, instance: unknown) {
   messageRenderers.delete(index);
 }
 
-async function copyMessage(index: number, content: string) {
+function isCopyFeedbackVisible(message: ChatMessage) {
+  return copiedMessages.value.includes(message);
+}
+
+function clearCopyFeedback(message: ChatMessage) {
+  const timer = copyFeedbackTimers.get(message);
+  if (timer) {
+    clearTimeout(timer);
+    copyFeedbackTimers.delete(message);
+  }
+  copiedMessages.value = copiedMessages.value.filter(
+    (copiedMessage) => copiedMessage !== message,
+  );
+}
+
+function showCopyFeedback(message: ChatMessage) {
+  clearCopyFeedback(message);
+
+  copiedMessages.value = [...copiedMessages.value, message];
+
+  copyFeedbackTimers.set(message, setTimeout(() => {
+    clearCopyFeedback(message);
+  }, 2_000));
+}
+
+async function copyMessage(
+  message: ChatMessage,
+  index: number,
+) {
+  const { content } = message;
   const renderedHtml = messageRenderers.get(index)?.getRenderedHtml() ?? "";
   const clipboard = navigator.clipboard;
 
@@ -910,11 +999,19 @@ async function copyMessage(index: number, content: string) {
     });
 
     await clipboard.write([item]);
+    if (isUnmounted || !messages.value.includes(message)) {
+      return;
+    }
+    showCopyFeedback(message);
     return;
   }
 
   if (clipboard?.writeText) {
     await clipboard.writeText(content);
+    if (isUnmounted || !messages.value.includes(message)) {
+      return;
+    }
+    showCopyFeedback(message);
   }
 }
 
@@ -923,10 +1020,14 @@ function toggleComposerExpanded() {
 }
 
 function sendComposerInput() {
+  const isLlmCommand = /^\/llm\s+set(?:\s|$)/i.test(input.value);
   void send()
     .then(async () => {
       if (boundCallActive.value) {
         await publishAudioCallChanged();
+      }
+      if (isLlmCommand) {
+        await refreshLlmStatus();
       }
     })
     .catch((error) => {
@@ -1506,22 +1607,36 @@ function handleInputKeydown(event: KeyboardEvent) {
                 </svg>
               </button>
 
-              <button
-                class="message-action-button icon-button"
-                type="button"
-                data-testid="copy-message"
-                aria-label="Nachricht kopieren"
-                title="Nachricht kopieren"
-                @click="copyMessage(index, message.content)"
+              <span
+                class="copy-action"
+                :class="`copy-action--${message.role}`"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
+                <button
+                  class="message-action-button icon-button"
+                  type="button"
+                  data-testid="copy-message"
+                  aria-label="Nachricht kopieren"
+                  title="Nachricht kopieren"
+                  @click="copyMessage(message, index)"
                 >
-                  <rect x="9" y="9" width="10" height="10" rx="2" />
-                  <path d="M15 9V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
-                </svg>
-              </button>
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <rect x="9" y="9" width="10" height="10" rx="2" />
+                    <path d="M15 9V7a2 2 0 0 0-2-2H7a2 2 0 0 0 2 2v6a2 2 0 0 0 2 2h2" />
+                  </svg>
+                </button>
+
+                <span
+                  v-if="isCopyFeedbackVisible(message)"
+                  class="copy-feedback"
+                  data-testid="copy-feedback"
+                  role="status"
+                >
+                  Kopiert
+                </span>
+              </span>
 
               <button
                 v-if="message.role === 'assistant'"
@@ -1642,6 +1757,21 @@ function handleInputKeydown(event: KeyboardEvent) {
 
 
 
+        </div>
+
+        <div class="model-selector">
+          <label for="llm-select">Modell</label>
+          <select
+            id="llm-select"
+            v-model="selectedLlmKey"
+            data-testid="llm-select"
+            :disabled="isGenerating || isLlmSwitching"
+            @change="switchLlm"
+          >
+            <option v-for="model in llmModels" :key="model.key" :value="model.key">
+              {{ model.key }}
+            </option>
+          </select>
         </div>
 
         <div class="composer-actions">
@@ -2218,6 +2348,32 @@ function handleInputKeydown(event: KeyboardEvent) {
   background: transparent;
 }
 
+.copy-action {
+  position: relative;
+  display: inline-flex;
+}
+
+.copy-feedback {
+  position: absolute;
+  top: 50%;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.25rem;
+  background: #333333;
+  color: #ffffff;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.copy-action--assistant .copy-feedback {
+  right: calc(100% + 0.25rem);
+  transform: translateY(-50%);
+}
+
+.copy-action--user .copy-feedback {
+  left: calc(100% + 0.25rem);
+  transform: translateY(-50%);
+}
+
 .message-time {
   margin: 0 0.2rem;
   color: #777777;
@@ -2298,6 +2454,22 @@ function handleInputKeydown(event: KeyboardEvent) {
   border-color: #8baee8;
 }
 
+
+.model-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.model-selector select {
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
 
 .composer-actions {
   min-height: 2rem;
