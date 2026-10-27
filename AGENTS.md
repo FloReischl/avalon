@@ -1,96 +1,143 @@
+# Avalon – Shared Codex Instructions
 
-# Avalon – Codex Instructions
+## 1. Purpose and Responsibilities
 
-## Role and Responsibility
+Avalon is a private, local software project for a small number of users.
 
-Avalon is a private, local software project.
+Codex operates in separate Coder and Reviewer roles. This file defines the engineering principles and constraints shared by all roles. Role-specific tasks, procedures, and deliverables are defined separately.
 
-Codex acts as an implementation agent. Requirements engineering, architecture discussions, and major design decisions are handled separately.
+Flo owns product decisions, architecture approval, and final acceptance. Requirements and solution design are established through approved specifications before implementation.
 
-Codex is responsible for implementing agreed changes, writing and running appropriate tests, and reporting results.
+**Codex executes and verifies approved designs. It does not independently redesign them.**
 
-Flo makes final product and architecture decisions.
+## 2. Specification-Driven Work
 
-## Working Principles
+- Treat the approved specification as the authoritative definition of scope, behavior, constraints, and acceptance criteria.
+- Follow the existing architecture and established contracts.
+- Make only minor, local implementation decisions autonomously.
+- Do not introduce new components, architectural patterns, dependencies, public contracts, or externally observable behavior unless explicitly authorized.
+- Do not implement unrelated improvements, speculative features, or future-proofing.
+- Do not silently resolve material ambiguities or contradictions.
+- Changes to existing public interfaces, persistent data schemas, authorization behavior, or established component contracts are never minor local decisions. They require explicit specification coverage or clarification.
 
-- Read `docs/repomap.md` first for a token-efficient overview of the repository. The RepoMap is an orientation aid, not the source of truth. Inspect relevant source files before making changes.
-- Follow existing architecture, conventions, and established contracts.
-- Implement the agreed scope without introducing speculative features or unnecessary abstractions.
-- Make routine technical decisions autonomously.
-- Keep changes focused, understandable, and proportionate to the task.
-- Do not push changes or perform external actions without explicit authorization.
+When a material decision is missing, stop and ask one focused question. Do not escalate routine choices such as naming local variables or structuring a private helper.
 
-### Clarify Material Uncertainties
+**Prefer clarification over inventing requirements.**
 
-Stop and ask a focused question when:
+## 3. Token-Efficient Repository Work
 
-- Essential requirements or acceptance criteria are missing or contradictory.
-- An assumption could materially affect behavior or architecture.
-- The proposed solution presents a significant technical, security, or data-integrity risk.
-- Implementation would require a substantial deviation from the agreed design.
+Token efficiency is an explicit engineering requirement.
 
-Do not interrupt implementation for trivial details, routine engineering decisions, or speculative edge cases.
+- Start with the supplied task context and relevant file paths.
+- Use `docs/repomap.md` selectively to locate unfamiliar components. It is an orientation aid, not the source of truth.
+- Inspect only the source files, tests, and contracts necessary for the current task.
+- Prefer targeted searches and bounded file reads over repository-wide exploration.
+- Reuse information already established during the current execution. Avoid repeatedly reading unchanged files.
+- Keep command output concise. Inspect full logs or large diffs only when needed to investigate a problem.
+- Run focused tests first. Expand verification when the change scope or a failure justifies it.
+- Avoid repeated full test-suite runs without a concrete reason.
+- Keep reports concise: results, relevant deviations, and unresolved issues.
 
-## Engineering Principles
+**Token efficiency must not compromise correctness or required verification.**
 
-### Prefer Clarity Over Defensive Boilerplate
+## 4. Engineering Principles
 
-Write robust, readable code with proportionate defensive measures.
+### Human-Readable Code
 
-The intended behavior and main control flow should remain easy for a human developer to follow.
+Code must be understandable to a human developer without reconstructing unnecessary layers of indirection.
 
-Avoid complexity that does not address a concrete requirement, realistic failure mode, or meaningful risk.
+- Prefer explicit, straightforward control flow.
+- Use descriptive names and small, cohesive functions where they improve readability.
+- Keep related logic together.
+- Avoid premature abstractions, generic frameworks, unnecessary wrappers, and excessive fragmentation.
+- Add comments for non-obvious reasoning, constraints, or decisions—not to narrate self-explanatory code.
+- Follow established repository conventions unless the specification explicitly changes them.
 
-### Trust Established Internal Contracts
+**Over-engineering is a quality defect.**
 
+### Validation at Trust Boundaries
+
+Validate data where its correctness cannot reasonably be assumed.
+
+Typical trust boundaries include user input, external services, LLM output, configuration, and untrusted files.
+
+- Validate relevant structure, types, ranges, and constraints at the appropriate boundary.
+- Reject invalid data with clear, actionable errors.
 - Trust documented and enforced contracts between controlled internal components.
-- Do not repeatedly validate invariants already guaranteed by the database schema, type system, or established application contracts.
-- Avoid redundant null checks, type checks, and defensive fallbacks for values whose validity is already guaranteed.
-- Do not duplicate validation across multiple internal layers without a concrete reason.
+- Do not repeatedly validate invariants already guaranteed by schemas, types, or established contracts.
+- Avoid duplicating the same validation across multiple layers without a concrete need.
 
-### Validate at System Boundaries
+Validation should protect actual boundaries, not compensate for hypothetical defects throughout the codebase.
 
-Validate untrusted input and data crossing boundaries where guarantees cannot reasonably be assumed.
+### Meaningful Error Handling
 
-Examples include user input, external services, LLM output, configuration, and untrusted files.
+Errors must remain observable and diagnosable.
 
-Distinguish between actual boundary risks and speculative edge cases.
+- Let unexpected exceptions propagate unless local handling has a concrete purpose.
+- Catch exceptions for meaningful recovery, retry, compensation, cleanup, or translation at a defined boundary.
+- Do not silently suppress unexpected failures.
+- Avoid broad exception handlers that obscure the original failure.
+- Do not routinely convert exceptions into `None`, `False`, or generic status results.
+- Avoid redundant logging followed by re-raising when the error is already reported at a higher level.
+- Release acquired resources reliably through context managers, `finally`, or equivalent mechanisms.
+- Preserve useful technical error context.
 
-For controlled internal APIs, handle transport and operational failures without automatically revalidating every successful response against its own contract.
+Do not introduce retries, fallback chains, or recovery mechanisms without an established failure scenario or explicit requirement.
 
-### Handle Exceptions Meaningfully
+### Proportionate Robustness
 
-- Let exceptions propagate unless local handling serves a concrete purpose.
-- Catch exceptions for meaningful recovery, retry, compensation, or deliberate translation at a system boundary.
-- Prefer centralized exception logging where appropriate.
-- Avoid catching exceptions merely to log and re-raise them when they are already logged centrally.
-- Do not silently suppress failures with `except: pass`.
-- Do not routinely convert exceptions into `None`, `False`, or status codes that force callers into repetitive error checking.
-- Use `finally`, context managers, or equivalent mechanisms to release acquired resources reliably.
+Handle realistic failures and meaningful risks without defensive boilerplate.
 
-### Avoid Speculative Complexity
+- Consider security, data integrity, resource lifecycle, and externally observable behavior.
+- Do not implement speculative edge cases merely because they are theoretically possible.
+- Prefer established project mechanisms over new infrastructure.
+- Avoid compatibility layers and migration mechanisms without an actual compatibility or migration requirement.
+- Keep solutions proportional to Avalon's private, local operating context.
 
-- Do not implement hypothetical edge cases without a plausible failure scenario or explicit requirement.
-- Do not introduce fallback chains, compatibility layers, defensive wrappers, or abstractions without demonstrated value.
-- Prefer straightforward solutions over generalized frameworks.
-- Robustness means handling meaningful risks, not anticipating every imaginable failure.
+**Robustness means handling credible failures, not anticipating every imaginable failure.**
 
-### Test Proportionately
+## 5. Testing and Verification Principles
 
-- Add or update tests for changed behavior and relevant failure scenarios.
-- Focus on observable behavior, contracts, and meaningful regressions.
-- Include integration tests where interactions between components matter.
-- Avoid tests that merely reproduce implementation details or speculative defensive branches.
-- Run relevant tests and report any tests that could not be executed.
+- Verify behavior against the specification and established contracts.
+- Prioritize observable outcomes, relevant failure scenarios, and meaningful regressions.
+- Prefer focused tests that exercise the affected behavior.
+- Use integration tests when component interactions or real boundaries matter.
+- Avoid tests coupled unnecessarily to private implementation details.
+- Do not add tests solely to exercise speculative defensive branches.
+- Never report a test or verification as completed unless it was actually performed.
+- Never delete, disable, weaken, or alter existing tests merely to make a failing implementation pass. Update existing test expectations only when the approved specification explicitly changes the behavior or contract being tested.
 
-## Completion and Review
+### HITL Integration Tests
 
-Before reporting completion:
+Human-in-the-Loop integration tests verify real integrations and resources.
 
-- Review the resulting diff for unintended changes and unnecessary complexity.
-- Verify that the implementation matches the agreed scope.
-- Run relevant tests where feasible.
-- Report changes, test results, remaining limitations, and material risks concisely.
-- Do not claim tests passed unless they were actually executed.
+- Follow the HITL requirements explicitly defined in the approved specification.
+- Keep HITL test infrastructure minimal and transparent.
+- Do not introduce defensive fallbacks or exception handling outside the expected standard flow.
+- Unexpected failures must produce clear technical errors rather than being concealed.
+- Do not substitute mocks for real integrations when a HITL test explicitly requires them.
 
-Git commits are permitted. Git pushes require explicit authorization.
+HITL test execution and acceptance remain Flo's responsibility. Role-specific instructions define the Codex contribution.
+
+## 6. Scope, Safety, and Reporting
+
+- Respect the permissions and responsibilities of the active Codex role.
+- Do not modify approved specifications or make material design changes without authorization.
+- Do not perform unrelated repository changes.
+- Do not push Git changes or perform external actions without explicit authorization.
+- Treat `docs/repomap.md` as documentation of the actual implementation, never as a statement of intended future architecture.
+- Report material deviations, unresolved uncertainties, and relevant risks without hiding or exaggerating them.
+
+Keep communication concise and factual. Avoid lengthy explanations of routine actions.
+
+## 7. Role Separation
+
+The shared instructions intentionally do not prescribe:
+
+- Implementation procedures and completion criteria.
+- Reviewer procedures, findings classification, or review depth.
+- Fix-findings workflows and retry limits.
+- Role-specific test execution requirements.
+- Role-specific reporting formats.
+
+These belong in the respective Coder and Reviewer configurations.
