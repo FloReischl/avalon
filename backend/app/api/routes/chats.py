@@ -14,9 +14,17 @@ from app.api.schemas import (
     SetChatPinnedRequest,
     ProactivePermissionResponse,
     ProactivePermissionUpdateRequest,
+    SetChatAgentRequest,
+    SetChatAgentResponse,
 )
 from app.persistence.authorization_repository import AuthorizationRepository
 from app.user_config import get_user_config
+from app.services.agent_assignment import (
+    AgentUnavailableError,
+    ChatAgentAssignmentService,
+)
+from app.services.chat_operations import chat_operations
+from app.state import get_avalon_state
 
 from app.persistence.chat_repository import ChatRepository
 from app.persistence.models import TechnicalMessage, TextMessage
@@ -148,6 +156,30 @@ def get_chat(
             if isinstance(message, TextMessage) or (isinstance(message, TechnicalMessage) and message.display)
         ],
     )
+
+
+@router.put("/{chat_id}/agent", response_model=SetChatAgentResponse)
+def set_chat_agent(
+    chat_id: int,
+    request: SetChatAgentRequest,
+    repository: ChatRepository = Depends(get_chat_repository),
+) -> SetChatAgentResponse:
+    """Assign a configured agent using the same operation as /agent invite."""
+    if not chat_operations.try_acquire(chat_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Chat has an active operation.",
+        )
+    assignment = ChatAgentAssignmentService(repository, get_avalon_state().agents)
+    try:
+        agent = assignment.assign(chat_id, request.agent_key)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except AgentUnavailableError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        chat_operations.release(chat_id)
+    return SetChatAgentResponse(chat_id=chat_id, agent_key=agent.key)
 
 
 @router.patch("/{chat_id}", response_model=ChatSummaryResponse)

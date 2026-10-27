@@ -78,6 +78,7 @@ def test_ui_config_exposes_only_frontend_runtime_data() -> None:
     payload = response.json()
 
     assert payload["name"] == "Frieda"
+    assert payload["defaultAgentKey"] == "default"
     assert agent_from_authorization(
         f"Bearer {payload['agentBearerToken']}"
     ) > 0
@@ -120,6 +121,23 @@ def test_ui_config_exposes_only_frontend_runtime_data() -> None:
     assert "base_path" not in serialized
     assert "kokoro" not in serialized
     assert "chatterbox" not in serialized
+
+
+def test_ui_config_exposes_the_configured_non_default_agent_key() -> None:
+    initialize_blueprint_config()
+    state = state_module.get_avalon_state()
+    state._user_config = state.user_config.model_copy(  # type: ignore[attr-defined]
+        update={
+            "chat": state.user_config.chat.model_copy(
+                update={"agent_key": "podcast"},
+            ),
+        },
+    )
+
+    response = request("/api/v1/ui/config")
+
+    assert response.status_code == 200
+    assert response.json()["defaultAgentKey"] == "podcast"
 
 
 def test_ui_agent_token_is_unauthenticated_and_bound_to_requested_agent() -> None:

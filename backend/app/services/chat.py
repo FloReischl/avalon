@@ -28,6 +28,10 @@ class ChatCompressionFailedError(Exception):
     """Raised when a chat has reached its terminal compression error state."""
 
 
+class ChatAgentUnavailableError(Exception):
+    """Raised when a new chat selects an unavailable agent."""
+
+
 @dataclass(frozen=True, slots=True)
 class ChatTurn:
     """Prepared persistent chat turn ready for response generation."""
@@ -72,17 +76,24 @@ class ChatService:
         self,
         chat_id: int | None,
         message: str,
+        agent_key: str | None = None,
     ) -> ChatTurn:
         """Persist the user input and prepare bounded model context."""
         if chat_id is None:
             title = datetime.now().strftime("New %Y-%m-%d %H:%M:%S")
-            try:
-                agent_key = get_user_config().chat_default_agent_key
-            except RuntimeError:
-                agent_key = "default"
+            if agent_key is None:
+                try:
+                    agent_key = get_user_config().chat_default_agent_key
+                except RuntimeError:
+                    agent_key = "default"
+            if not any(
+                configured.key.casefold() == agent_key.casefold()
+                for configured in self._agents
+            ):
+                raise ChatAgentUnavailableError("Selected chat agent is unavailable.")
             agent = self._repository.get_agent_by_key(agent_key)
             if agent is None:
-                raise RuntimeError("Configured chat default agent is missing.")
+                raise RuntimeError("Selected chat agent is missing.")
             chat = self._repository.create_chat_with_message(
                 title,
                 "user",

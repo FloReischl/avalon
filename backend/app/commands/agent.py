@@ -1,6 +1,9 @@
 from app.agents_config import AgentConfig
 from app.persistence.chat_repository import ChatRepository
-from app.user_config import get_user_config
+from app.services.agent_assignment import (
+    AgentUnavailableError,
+    ChatAgentAssignmentService,
+)
 
 from .base import CommandContext
 
@@ -36,63 +39,13 @@ class AgentInviteCommand:
         if context is None:
             raise RuntimeError("Agent invite requires a chat context.")
 
-        selector = payload.strip()
-        target = self._resolve_agent(selector)
-        if target is None:
-            return "Unknown agent"
-
-        chat = self._repository.get_chat(context.chat_id)
-        if chat is None:
-            raise RuntimeError(f"Chat {context.chat_id} does not exist.")
-
-        persisted = self._repository.get_agent_by_key(target.key)
-        if persisted is None:
-            raise RuntimeError(
-                f"Configured agent '{target.key}' was not reconciled."
-            )
-
-        if not self._repository.assign_agent(context.chat_id, persisted.id):
-            raise RuntimeError(f"Chat {context.chat_id} does not exist.")
-
+        assignment = ChatAgentAssignmentService(self._repository, self._agents)
+        try:
+            target = assignment.resolve(payload, allow_name_prefix=True)
+        except AgentUnavailableError as exc:
+            if str(exc) == "Ambiguous agent name":
+                raise ValueError(str(exc)) from exc
+            return str(exc)
+        assignment.assign(context.chat_id, target.key)
         return f"Agent {target.name} invited."
-
-    def _resolve_agent(self, selector: str) -> AgentConfig | None:
-        if not selector:
-            return None
-
-        normalized = selector.casefold()
-
-        exact_key = next(
-            (
-                agent
-                for agent in self._agents
-                if agent.key.casefold() == normalized
-            ),
-            None,
-        )
-        if exact_key is not None:
-            return exact_key
-
-        matches = [
-            agent
-            for agent in self._agents
-            if agent.name.casefold().startswith(normalized)
-        ]
-        if len(matches) > 1:
-            raise ValueError("Ambiguous agent name")
-        if not matches:
-            return None
-        return matches[0]
-
-    def _configured_agent(self, key: str) -> AgentConfig | None:
-        normalized = key.casefold()
-        return next(
-            (
-                agent
-                for agent in self._agents
-                if agent.key.casefold() == normalized
-            ),
-            None,
-        )
-
 

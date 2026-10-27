@@ -29,6 +29,9 @@ import {
   BACKEND_BASE_URL,
   getLlmStatus,
   setLlm,
+  setChatAgent,
+  loadAgentBearerToken,
+  setAgentBearerToken,
   type Attachment,
   type LlmModel,
 } from "./services/backend";
@@ -51,6 +54,7 @@ import { boundCallChatToSelect } from "./services/audioCallBinding";
 import { setChatWindowTitle } from "./services/windowTitle";
 import { listenToBrokerEvent } from "./services/eventBroker";
 import {
+  agents,
   loadAgents,
   resolveAgentPortraitUrl,
   resolveAgentName,
@@ -70,11 +74,12 @@ const {
   errorMessage,
   chatSummaries,
   selectedChatId,
+  isSelectingChat,
   isChatCompressionFailed,
   refreshChats,
   refreshSelectedChat,
   selectChat,
-  newChat,
+  newChat: createNewChat,
   renameChat,
   setChatPinned,
   deleteChat,
@@ -111,6 +116,18 @@ const llmModels = ref<LlmModel[]>([]);
 const selectedLlmKey = ref("");
 const activeLlmKey = ref("");
 const isLlmSwitching = ref(false);
+const transientAgentKey = ref("default");
+const isAgentSwitching = ref(false);
+const agentTokenReady = ref(true);
+let agentTokenRequest = 0;
+
+function newChat() {
+  createNewChat();
+  const defaultKey = uiConfig.value?.defaultAgentKey ?? "default";
+  transientAgentKey.value = defaultKey;
+  const agent = agents.value.find((candidate) => candidate.key === defaultKey);
+  if (agent) void refreshAgentToken(agent.id, undefined);
+}
 
 async function refreshLlmStatus() {
   try {
@@ -152,6 +169,9 @@ let unlistenWorkflowExecutions: (() => void) | undefined;
 let isUnmounted = false;
 
 const isBoundCallTurnActive = computed(() => callTurnActive.value);
+const isChatIdentityReady = computed(
+  () => agentTokenReady.value && !isSelectingChat.value,
+);
 
 function openAttachments(attachments: Attachment[]) {
   selectedAttachments.value = attachments;
@@ -244,8 +264,99 @@ const selectedChat = computed(() => {
 });
 
 const activeAgentKey = computed(
-  () => selectedChat.value?.agent_key ?? "default",
+  () => selectedChat.value?.agent_key ?? transientAgentKey.value,
 );
+
+watch(
+  () => uiConfig.value?.defaultAgentKey,
+  (defaultAgentKey) => {
+    if (defaultAgentKey && selectedChatId.value === undefined) {
+      transientAgentKey.value = defaultAgentKey;
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  () => selectedChat.value?.agent_id,
+  async (agentId) => {
+    if (agentId === undefined) return;
+    await refreshAgentToken(agentId, selectedChat.value?.id);
+  },
+);
+
+async function refreshAgentToken(
+  agentId: number,
+  expectedChatId: number | undefined,
+): Promise<boolean> {
+  const request = ++agentTokenRequest;
+  if (selectedChatId.value !== expectedChatId) {
+    return false;
+  }
+  agentTokenReady.value = false;
+  try {
+    const token = await loadAgentBearerToken(agentId);
+    if (request !== agentTokenRequest || selectedChatId.value !== expectedChatId) {
+      return false;
+    }
+    setAgentBearerToken(token);
+    agentTokenReady.value = true;
+    return true;
+  } catch (error) {
+    if (request === agentTokenRequest && selectedChatId.value === expectedChatId) {
+      console.error("[agent] failed to load agent token", error);
+      errorMessage.value = "Agent-Token konnte nicht aktualisiert werden.";
+    }
+    return false;
+  }
+}
+
+async function selectTransientAgent(agentKey: string) {
+  if (isAgentSwitching.value || isSelectingChat.value) return;
+  const agent = agents.value.find((candidate) => candidate.key === agentKey);
+  if (!agent) return;
+  if (agentKey === transientAgentKey.value) {
+    await refreshAgentToken(agent.id, undefined);
+    return;
+  }
+  if (await refreshAgentToken(agent.id, undefined)) {
+    transientAgentKey.value = agent.key;
+  }
+}
+
+async function switchAgent(agentKey: string) {
+  const chat = selectedChat.value;
+  if (!chat || isGenerating.value || isAgentSwitching.value || isSelectingChat.value) {
+    return;
+  }
+
+  const agent = agents.value.find((candidate) => candidate.key === agentKey);
+  if (!agent) {
+    return;
+  }
+
+  if (agentKey === chat.agent_key) {
+    await refreshAgentToken(agent.id, chat.id);
+    return;
+  }
+
+  isAgentSwitching.value = true;
+  try {
+    await setChatAgent(chat.id, agentKey);
+    Object.assign(chat, {
+      agent_id: agent.id,
+      agent_key: agent.key,
+      agent_name: agent.name,
+      agent_icon: agent.icon,
+    });
+    await refreshAgentToken(agent.id, chat.id);
+  } catch (error) {
+    console.error("[agent] failed to switch agent", error);
+    errorMessage.value = "Agent konnte nicht gewechselt werden.";
+  } finally {
+    isAgentSwitching.value = false;
+  }
+}
 
 function resolveMessagePortrait(message: { agent_id?: number | null }): string {
   return resolveAgentPortraitUrl(message.agent_id, activeAgentKey.value);
@@ -314,6 +425,8 @@ async function startAudioRecording(event: PointerEvent) {
     || isChatCompressionFailed.value
     || isRecording.value
     || recordingStartPending
+    || !isChatIdentityReady.value
+    || isAgentSwitching.value
   ) {
     return;
   }
@@ -803,6 +916,10 @@ async function readMessageAloud(index: number) {
 
 async function runDialogLoop() {
   while (isDialogActive.value) {
+    if (!isChatIdentityReady.value || isAgentSwitching.value) {
+      isDialogActive.value = false;
+      return;
+    }
     skipDialogTts.value = false;
 
     const result = await sendDialogAudio();
@@ -1020,8 +1137,9 @@ function toggleComposerExpanded() {
 }
 
 function sendComposerInput() {
+  if (!isChatIdentityReady.value || isAgentSwitching.value) return;
   const isLlmCommand = /^\/llm\s+set(?:\s|$)/i.test(input.value);
-  void send()
+  void send(selectedChatId.value === undefined ? transientAgentKey.value : undefined)
     .then(async () => {
       if (boundCallActive.value) {
         await publishAudioCallChanged();
@@ -1042,6 +1160,8 @@ function handleInputKeydown(event: KeyboardEvent) {
     event.key !== "Enter"
     || isGenerating.value
     || isChatCompressionFailed.value
+    || !isChatIdentityReady.value
+    || isAgentSwitching.value
   ) {
     return;
   }
@@ -1751,7 +1871,7 @@ function handleInputKeydown(event: KeyboardEvent) {
             v-model="input"
             placeholder="Dein Prompt hier"
             :toolbar-enabled="isComposerExpanded"
-            :disabled="isChatCompressionFailed"
+            :disabled="isChatCompressionFailed || isSelectingChat"
             @keydown="handleInputKeydown"
           />
 
@@ -1759,7 +1879,8 @@ function handleInputKeydown(event: KeyboardEvent) {
 
         </div>
 
-        <div class="model-selector">
+        <div class="model-selectors">
+          <div class="model-selector">
           <label for="llm-select">Modell</label>
           <select
             id="llm-select"
@@ -1772,6 +1893,25 @@ function handleInputKeydown(event: KeyboardEvent) {
               {{ model.key }}
             </option>
           </select>
+          </div>
+          <div class="model-selector">
+            <label for="agent-select">Agent</label>
+            <select
+              id="agent-select"
+              :value="activeAgentKey"
+              data-testid="agent-select"
+              :disabled="isGenerating || isAgentSwitching || isSelectingChat"
+              @change="(event) => {
+                const key = (event.target as HTMLSelectElement).value;
+                if (selectedChatId === undefined) void selectTransientAgent(key);
+                else void switchAgent(key);
+              }"
+            >
+              <option v-for="agent in agents" :key="agent.key" :value="agent.key">
+                {{ agent.name }}
+              </option>
+            </select>
+          </div>
         </div>
 
         <div class="composer-actions">
@@ -1879,7 +2019,7 @@ function handleInputKeydown(event: KeyboardEvent) {
             data-testid="send-chat"
             aria-label="Nachricht senden"
             title="Nachricht senden"
-            :disabled="input.length === 0 || isDialogActive || isBoundCallTurnActive || isChatCompressionFailed"
+            :disabled="input.length === 0 || isDialogActive || isBoundCallTurnActive || isChatCompressionFailed || !isChatIdentityReady || isAgentSwitching"
             @click="sendComposerInput"
           >
             <svg
@@ -2454,6 +2594,11 @@ function handleInputKeydown(event: KeyboardEvent) {
   border-color: #8baee8;
 }
 
+
+.model-selectors {
+  display: flex;
+  gap: 12px;
+}
 
 .model-selector {
   display: flex;

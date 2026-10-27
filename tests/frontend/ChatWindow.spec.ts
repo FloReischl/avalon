@@ -26,6 +26,7 @@ const {
   getAgentsMock,
   getLlmStatusMock,
   setLlmMock,
+  setChatAgentMock,
   getChatMock,
   getChatsMock,
   notifyTtsPlaybackEndedMock,
@@ -53,6 +54,7 @@ const {
   getAgentsMock: vi.fn(),
   getLlmStatusMock: vi.fn(),
   setLlmMock: vi.fn(),
+  setChatAgentMock: vi.fn(),
   getChatMock: vi.fn(),
   getChatsMock: vi.fn(),
   notifyTtsPlaybackEndedMock: vi.fn(),
@@ -89,6 +91,7 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
     getAgents: getAgentsMock,
     getLlmStatus: getLlmStatusMock,
     setLlm: setLlmMock,
+    setChatAgent: setChatAgentMock,
     getChat: getChatMock,
     getChats: getChatsMock,
     notifyTtsPlaybackEnded: notifyTtsPlaybackEndedMock,
@@ -223,6 +226,8 @@ describe("ChatWindow", () => {
       active_model: "qwen",
       models: [{ key: "standard" }, { key: "qwen" }],
     });
+    setChatAgentMock.mockReset();
+    setChatAgentMock.mockResolvedValue({ chat_id: 42, agent_key: "hedwig" });
 
     getChatMock.mockReset();
 
@@ -826,6 +831,7 @@ describe("ChatWindow", () => {
     expect(streamChatMessageMock).toHaveBeenCalledTimes(1);
     expect(streamChatMessageMock.mock.calls[0][0]).toEqual({
       message: "Hallo",
+      agentKey: "default",
     });
     expect(wrapper.get(".composer").classes()).not.toContain(
       "composer--expanded",
@@ -908,6 +914,7 @@ describe("ChatWindow", () => {
     expect(streamChatMessageMock).toHaveBeenCalledTimes(1);
     expect(streamChatMessageMock.mock.calls[0][0]).toEqual({
       message: "Hallo",
+      agentKey: "default",
     });
     expect(wrapper.get('[data-testid="message-user"]').text()).toContain(
       "Hallo",
@@ -1544,6 +1551,7 @@ describe("ChatWindow", () => {
     expect(streamChatMessageMock).toHaveBeenCalledTimes(1);
     expect(streamChatMessageMock.mock.calls[0][0]).toEqual({
       message: "Zeile 1\nZeile 2",
+      agentKey: "default",
     });
   });
 
@@ -2616,4 +2624,25 @@ describe("ChatWindow", () => {
     resolveStream();
     await flushPromises();
   });
+
+  it("passes the transient agent selection with the first chat turn", async () => {
+    streamChatMessageMock.mockImplementation(async (request, handlers) => {
+      handlers.onChat?.(42);
+      handlers.onDone?.();
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="agent-select"]').setValue("hedwig");
+    await wrapper.get('[data-testid="chat-input"]').setValue("Hallo");
+    await wrapper.get('[data-testid="send-chat"]').trigger("click");
+    await flushPromises();
+
+    expect(streamChatMessageMock).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Hallo", agentKey: "hedwig" }),
+      expect.any(Object),
+      expect.any(AbortSignal),
+    );
+  });
+
 });

@@ -133,6 +133,8 @@ export function useTransientChat(
   const chatSummaries = ref<ChatSummary[]>([]);
   const chatStates = new Map<number, ChatState>();
   const runningChatIds = reactive(new Set<number>());
+  let chatSelectionRequest = 0;
+  const isSelectingChat = ref(false);
 
   const messages = computed({
     get: () => currentState.value.messages,
@@ -305,17 +307,23 @@ export function useTransientChat(
       return;
     }
 
+    const selectionRequest = ++chatSelectionRequest;
+    isSelectingChat.value = true;
     let detail;
+    let token: string;
 
     try {
       const summary = chatSummaries.value.find((chat) => chat.id === chatId);
       if (summary === undefined) {
         throw new Error("Selected chat is missing from the chat list");
       }
-      setAgentBearerToken(await loadAgentToken(summary.agent_id));
-
+      token = await loadAgentToken(summary.agent_id);
+      if (selectionRequest !== chatSelectionRequest) {
+        return;
+      }
       const runningState = chatStates.get(chatId);
       if (runningState?.activeTurn) {
+        setAgentBearerToken(token);
         currentState.value.input = "";
         runningState.input = "";
         currentState.value = runningState;
@@ -323,27 +331,37 @@ export function useTransientChat(
       }
 
       detail = await chatManagement.getChat(chatId);
+      if (selectionRequest !== chatSelectionRequest) {
+        return;
+      }
+
+      currentState.value.input = "";
+
+      const state = createChatState(
+        detail.id,
+        detail.messages.map(toChatMessage),
+      );
+      applyCompressionStatus(state, detail.compression_error_code);
+
+      chatStates.set(detail.id, state);
+      setAgentBearerToken(token);
+      currentState.value = state;
 
     } catch (error) {
       console.error("[chat] failed to load chat", error);
       currentState.value.errorMessage =
         "Chat konnte nicht geladen werden.";
       return;
+    } finally {
+      if (selectionRequest === chatSelectionRequest) {
+        isSelectingChat.value = false;
+      }
     }
-
-    currentState.value.input = "";
-
-    const state = createChatState(
-      detail.id,
-      detail.messages.map(toChatMessage),
-    );
-    applyCompressionStatus(state, detail.compression_error_code);
-
-    chatStates.set(detail.id, state);
-    currentState.value = state;
   }
 
   function newChat() {
+    chatSelectionRequest += 1;
+    isSelectingChat.value = false;
     if (
       currentState.value.chatId === undefined
       && currentState.value.messages.length === 0
@@ -428,7 +446,7 @@ export function useTransientChat(
     return true;
   }
 
-  async function send() {
+  async function send(agentKey?: string) {
 
     const state = currentState.value;
 
@@ -474,7 +492,7 @@ export function useTransientChat(
     }
 
     const request: ChatStreamRequest = state.chatId === undefined
-      ? { message: prompt }
+      ? { message: prompt, agentKey }
       : {
           chatId: state.chatId,
           message: prompt,
@@ -864,6 +882,7 @@ export function useTransientChat(
     errorMessage,
     chatSummaries,
     selectedChatId,
+    isSelectingChat,
     isChatCompressionFailed,
     refreshChats,
     refreshSelectedChat,

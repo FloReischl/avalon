@@ -31,6 +31,12 @@ export interface BackendHealth {
 export interface ChatStreamRequest {
   chatId?: number;
   message: string;
+  agentKey?: string;
+}
+
+export interface ChatAgentResponse {
+  chat_id: number;
+  agent_key: string;
 }
 
 export interface ChatStreamHandlers {
@@ -221,6 +227,25 @@ export async function getChat(chatId: number): Promise<ChatDetail> {
   return response.json() as Promise<ChatDetail>;
 }
 
+
+export async function setChatAgent(
+  chatId: number,
+  agentKey: string,
+): Promise<ChatAgentResponse> {
+  const response = await authenticatedFetch(
+    `${BACKEND_BASE_URL}/api/v1/chats/${chatId}/agent`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agent_key: agentKey }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(`Chat agent switch failed with ${response.status}`);
+  }
+  return response.json() as Promise<ChatAgentResponse>;
+}
+
 export async function renameChat(
   chatId: number,
   title: string,
@@ -287,7 +312,10 @@ export async function streamChatMessage(
   signal: AbortSignal,
 ): Promise<void> {
   const body = request.chatId === undefined
-    ? { message: request.message }
+    ? {
+        message: request.message,
+        ...(request.agentKey === undefined ? {} : { agent_key: request.agentKey }),
+      }
     : {
         chat_id: request.chatId,
         message: request.message,

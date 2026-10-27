@@ -51,6 +51,7 @@ class UiConfigResponse(BaseModel):
 
     name: str
     agentBearerToken: str
+    defaultAgentKey: str
     avatarZoom: float
     avatar: UiAvatarResponse
 
@@ -91,6 +92,7 @@ class ChatRequest(BaseModel):
 
     chat_id: int | None = Field(default=None, gt=0)
     message: str = Field(min_length=1)
+    agent_key: str | None = None
 
 
 class AuthorizationDecisionRequest(BaseModel):
@@ -209,6 +211,17 @@ class AttachmentResponse(BaseModel):
     mime_type: str
     size: int
     created_at: datetime
+
+
+class SetChatAgentRequest(BaseModel):
+    """Assign a configured agent to an existing chat."""
+
+    agent_key: str = Field(min_length=1)
+
+
+class SetChatAgentResponse(BaseModel):
+    chat_id: int
+    agent_key: str
 
 
 class ChatSummaryResponse(BaseModel):

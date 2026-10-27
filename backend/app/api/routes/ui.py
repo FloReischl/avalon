@@ -66,6 +66,7 @@ async def ui_config(
     return UiConfigResponse(
         name=state.user_config.name,
         agentBearerToken=agent_token,
+        defaultAgentKey=state.user_config.chat_default_agent_key,
         avatarZoom=get_user_settings().avatar_zoom,
         avatar=UiAvatarResponse(
             greetingAudioUrl=_avatar_asset_url(

@@ -535,3 +535,54 @@ async def test_assistant_messages_preserve_agent_id_across_agent_invites(
 if __name__ == "__main__":
     # Führt alle Tests in genau dieser Datei aus (__file__)
     pytest.main([__file__, "-v", "-s"])
+
+
+def test_start_turn_creates_new_chat_with_explicit_agent_key(tmp_path) -> None:
+    from app.persistence.database import create_database_engine, create_session_factory
+    from app.persistence.migrations import run_migrations
+    from app.persistence.models import Agent
+    from app.persistence.chat_repository import ChatRepository
+    from app.services.chat import ChatService
+
+    database = tmp_path / "avalon.sqlite"
+    run_migrations(database)
+    engine = create_database_engine(database)
+    factory = create_session_factory(engine)
+    with factory() as session:
+        session.add(Agent(key="deejane", name="DeeJane", icon=""))
+        session.commit()
+
+    repository = ChatRepository(factory)
+    deejane = SimpleNamespace(
+        key="deejane", name="DeeJane", persona="", instructions="",
+    )
+    service = ChatService(FakeRuntime(), repository, agents=(deejane,))
+    turn = service.start_turn(None, "Hallo", "deejane")
+
+    assert repository.get_chat(turn.chat_id).agent.key == "deejane"
+    engine.dispose()
+
+
+def test_start_turn_ignores_agent_key_for_existing_chat(tmp_path) -> None:
+    from app.persistence.database import create_database_engine, create_session_factory
+    from app.persistence.migrations import run_migrations
+    from app.persistence.models import Agent
+    from app.persistence.chat_repository import ChatRepository
+    from app.services.chat import ChatService
+
+    database = tmp_path / "avalon.sqlite"
+    run_migrations(database)
+    engine = create_database_engine(database)
+    factory = create_session_factory(engine)
+    with factory() as session:
+        session.add(Agent(key="deejane", name="DeeJane", icon=""))
+        session.commit()
+
+    repository = ChatRepository(factory)
+    deejane = SimpleNamespace(key="deejane", name="DeeJane", persona="", instructions="")
+    service = ChatService(FakeRuntime(), repository, agents=(deejane,))
+    chat = repository.create_chat("Existing", agent_id=2)
+    service.start_turn(chat.id, "Weiter", "unknown")
+
+    assert repository.get_chat(chat.id).agent.key == "deejane"
+    engine.dispose()

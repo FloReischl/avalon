@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 import pytest
 from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
+from starlette.requests import ClientDisconnect
 
 from app.api.routes import chat as chat_route
 from app.api.routes.chat import (
@@ -20,6 +21,7 @@ from app.services.chat import (
     ChatNotFoundError,
     ChatTurn,
 )
+from app.services.chat_operations import ChatOperationRegistry
 
 
 class FakeChatService:
@@ -157,6 +159,90 @@ def test_chat_streams_chat_id_chunks_and_done_event() -> None:
         "event: done\ndata: {}\n\n"
     )
 
+
+@pytest.mark.asyncio
+async def test_first_chat_turn_reserves_created_chat_until_stream_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    registry = ChatOperationRegistry()
+    monkeypatch.setattr(chat_route, "chat_operations", registry)
+
+    response = await create_chat_response(
+        ChatRequest(message="Hallo"),
+        FakeChatService(["Antwort"]),  # type: ignore[arg-type]
+    )
+
+    assert not registry.try_acquire(42)
+    assert [event async for event in response.body_iterator]
+    assert registry.try_acquire(42)
+    registry.release(42)
+
+
+@pytest.mark.asyncio
+async def test_chat_response_keeps_lock_until_asgi_stream_finishes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    registry = ChatOperationRegistry()
+    monkeypatch.setattr(chat_route, "chat_operations", registry)
+    response = await create_chat_response(
+        ChatRequest(chat_id=42, message="Hallo"),
+        FakeChatService(["Antwort"]),  # type: ignore[arg-type]
+    )
+    stream_started = asyncio.Event()
+    finish_stream = asyncio.Event()
+
+    async def receive() -> dict:
+        await asyncio.Event().wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict) -> None:
+        if message["type"] == "http.response.start":
+            stream_started.set()
+            await finish_stream.wait()
+
+    task = asyncio.create_task(
+        response(
+            {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.4"}},
+            receive,
+            send,
+        )
+    )
+    await stream_started.wait()
+    assert not registry.try_acquire(42)
+
+    finish_stream.set()
+    await task
+    assert registry.try_acquire(42)
+    registry.release(42)
+
+
+@pytest.mark.asyncio
+async def test_chat_response_releases_lock_after_asgi_client_disconnect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    registry = ChatOperationRegistry()
+    monkeypatch.setattr(chat_route, "chat_operations", registry)
+    response = await create_chat_response(
+        ChatRequest(chat_id=42, message="Hallo"),
+        FakeChatService(["Antwort"]),  # type: ignore[arg-type]
+    )
+
+    async def receive() -> dict:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: dict) -> None:
+        if message["type"] == "http.response.body" and message.get("body"):
+            raise OSError("client disconnected")
+
+    with pytest.raises(ClientDisconnect):
+        await response(
+            {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.4"}},
+            receive,
+            send,
+        )
+
+    assert registry.try_acquire(42)
+    registry.release(42)
 
 def test_chat_streams_command_response_as_regular_chunk() -> None:
     class CommandChatService(FakeChatService):
