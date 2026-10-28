@@ -51,7 +51,6 @@ def _iter_references(references: Any) -> Iterable[dict[str, Any]]:
                 }
 
 
-
 @pytest.mark.asyncio
 async def test_serena_locates_avalon_state_and_its_references() -> None:
     parameters = StdioServerParameters(
