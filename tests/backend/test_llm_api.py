@@ -109,7 +109,10 @@ async def test_get_llm_returns_configured_models_and_active_key(
 
     assert response.model_dump() == {
         "active_model": "standard",
-        "models": [{"key": "standard"}, {"key": "qwen"}],
+        "models": [
+            {"key": "standard", "model": "test:standard"},
+            {"key": "qwen", "model": "test:qwen"},
+        ],
     }
 
 

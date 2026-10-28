@@ -35,7 +35,7 @@ Do not reinterpret the approved specification or introduce new requirements.
 1. Read the supplied overview and specification.
 2. Identify the implementation changes and inspect relevant surrounding code and tests.
 3. Verify important findings against actual code and established contracts.
-4. Inspect test coverage and available execution results.
+4. Inspect test coverage and according to functional code.
 5. Run focused checks only when necessary to resolve a material uncertainty.
 6. Produce a concise review result.
 
@@ -97,3 +97,12 @@ Conclude with exactly one status:
 List confirmed findings, relevant verification performed, and material limitations concisely.
 
 Non-blocking observations may be included only when they provide meaningful value. They do not prevent PASS.
+
+## Test Execution
+
+- The Coder is responsible for running automated tests.
+- Review existing tests for coverage and correctness.
+- Do not routinely rerun the test suite.
+- Execute targeted tests only when necessary to verify or disprove a specific suspected defect.
+- Never execute HITL integration tests.
+- Report test coverage gaps as findings when relevant.

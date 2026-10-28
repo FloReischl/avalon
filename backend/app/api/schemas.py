@@ -140,9 +140,10 @@ class ConversationMessage(BaseModel):
 
 
 class LlmModelResponse(BaseModel):
-    """One selectable configured LLM."""
+    """One selectable configured LLM and its Ollama runtime model."""
 
     key: str
+    model: str
 
 
 class LlmStatusResponse(BaseModel):

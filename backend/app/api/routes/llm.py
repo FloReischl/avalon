@@ -30,7 +30,10 @@ def model_status() -> LlmStatusResponse:
     state = get_avalon_state()
     return LlmStatusResponse(
         active_model=state.current_llm.key,
-        models=[LlmModelResponse(key=model.key) for model in state.llms],
+        models=[
+            LlmModelResponse(key=model.key, model=model.model)
+            for model in state.llms
+        ],
     )
 
 
