@@ -24,17 +24,13 @@ Flo owns product decisions, architecture approval, and final acceptance.
 
 - Start with the supplied task context and relevant file paths.
 - Use `docs/repomap.md` selectively for orientation, not as source of truth.
-- Inspect only files relevant to the current task.
-- Prefer `rg` and targeted, bounded searches over recursive `grep` or `find`.
-- Search the smallest relevant directory first.
-- Respect `.gitignore` and `.rgignore`.
-- Never recursively search dependencies, virtual environments, build artifacts, or generated files unless explicitly required.
-- Bound output; prefer filenames or short matches for broad searches.
-- Use `rg --max-columns 200 --max-columns-preview` for potentially long lines.
-- Avoid rereading unchanged files or repeatedly running broad searches.
-- Keep command output, diffs, and reports concise.
+- Prefer Serena MCP for symbol navigation, code inspection, and reference lookup. Retrieve only relevant symbol bodies.
+- Use targeted `rg` searches for text, configuration, documentation, or when Serena is unsuitable.
+- Search the smallest relevant scope first; respect `.gitignore` and `.rgignore`.
+- Avoid broad scans, generated files, dependencies, and repeated reads unless necessary.
+- Keep tool output, diffs, and reports concise.
 
-**Token efficiency must not compromise correctness.**
+**Minimize retrieved context without compromising correctness.**
 
 ## 3. Engineering Principles
 
