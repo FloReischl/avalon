@@ -26,7 +26,10 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── 0011_add_agent_name.py
 │       ├── 0012_remove_principal_entity.py
 │       ├── 0013_add_agent_icon.py
-│       └── 0014_add_message_agent_id.py
+│       ├── 0014_add_message_agent_id.py
+│       ├── 0015_add_web_read_history.py
+│       ├── 0016_technical_messages.py
+│       └── 0017_add_scheduled_tasks.py
 ├── backend
 │   └── app
 │       ├── agents_config.py
@@ -110,6 +113,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── migrations.py
 │       │   ├── models.py
 │       │   ├── music_repository.py
+│       │   ├── scheduled_task_repository.py
 │       │   └── workflow_execution_repository.py
 │       ├── runtime
 │       │   ├── base.py
@@ -397,6 +401,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_portrait_assets_contract.py
 │   │   ├── test_proactive_permissions.py
 │   │   ├── test_runtime_blueprint.py
+│   │   ├── test_scheduled_task_repository.py
 │   │   ├── test_state.py
 │   │   ├── test_tool_runner.py
 │   │   ├── test_tts_blueprint.py
@@ -619,6 +624,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `services/context_compression.py`: `ContextCompressionService`, `CompressedContext`, `build_active_context`; char-basierte Schätzung, aktuelle Runden schützen, falls nötig einbeziehen, konkretes Outputbudget bei jedem Versuch neu berechnen, geringwertige Summaries deterministisch entfernen, versioniertes CAS, terminaler Fehler nur wenn Stars allein nicht passen.
 - `persistence/chat_repository.py`: atomarer Erstturn, monoton steigende Nachrichten-`seq`, Aktivitätsliste, CRUD/Pin/Auto-Titel-Claim, atomarer Kompressionszustand per erwarteter Version; Textkontext liest ausschließlich `TextMessage`, während Chat-Details Text- und Progress-Messages chronologisch projizieren.
 - `persistence/models.py`: SQLAlchemy `Chat` (Titel, manuell, Pin, komprimierter Kontext, Seq/Version/Fehler); `Message` als gemeinsame chronologische Basis mit optionalem agent_id (ForeignKey agents.id, SET NULL) und konkreten `TextMessage`- und `ProgressMessage`-Daten; `WorkflowExecution` hält Workflow-Key und Lifecycle-State und ist mit seiner ProgressMessage verbunden; immutable `Attachment` und `MessageAttachment`. Ein separater Workflow-Runtime-Token wird nicht persistiert.
+- `persistence/scheduled_task_repository.py`: persistente Task-Konfigurationen mit zentraler, lokalzeitbasierter Berechnung des nächsten regulären Daily-, Weekly- oder Monthly-Termins. Überfällige aktivierte Tasks werden ohne Zustandsänderung gelesen; Ausführungsfelder stehen für die spätere Execution Engine bereit.
 - Workflow-Persistenz korreliert Progress über `(chat_id, invocation_id)`. Eine neue Invocation erzeugt eine neue `ProgressMessage`; deren Inhalt darf später aktualisiert werden, ohne ihre chronologische Position zu verändern. `WorkflowExecution` und `ProgressMessage` bleiben getrennte Verantwortlichkeiten: Execution = technische Lifecycle-Wahrheit, ProgressMessage = sichtbarer Conversation-Container.
 - `persistence/attachment_repository.py`, `services/attachments.py`: transaktionelles Persistieren/Verknüpfen und Copy-in-Storage mit UUID-Dateinamen, inhaltsbasierter MIME-Ermittlung via lokalem `file`-Tool (Fallback `application/octet-stream`) und 50-MB-Limit.
 - `services/audio_text_chat.py:AudioTextChatService`: orchestriert PTT/Dialog als STT-first-Pipeline; Streaming-Chunks seriell transkribieren/mergen, finalen Usertext vor normalem Text-LLM persistieren, Post-Recording-STT-Timeout/Fehler/Empty behandeln, temporäre Audioartefakte bereinigen. PTT startet Capture vor parallelem Whisper-Warm-up.

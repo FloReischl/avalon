@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd ~/dev/avalon
+cd $HOME/dev/avalon
 
 agent_dir="data/agent-communication"
 snapshot_dir="$agent_dir/coder-baseline"

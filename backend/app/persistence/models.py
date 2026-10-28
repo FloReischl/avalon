@@ -165,6 +165,40 @@ class Chat(Base):
     agent: Mapped["Agent"] = relationship()
 
 
+class ScheduledTask(Base):
+    """One persistent, regularly scheduled Avalon task."""
+
+    __tablename__ = "scheduled_tasks"
+    __table_args__ = (
+        CheckConstraint("task_type IN ('prompt', 'workflow')", name="ck_scheduled_tasks_task_type"),
+        CheckConstraint("schedule_type IN ('daily', 'weekly', 'monthly')", name="ck_scheduled_tasks_schedule_type"),
+        CheckConstraint(
+            "last_execution_status IN ('completed', 'failed', 'interrupted') OR last_execution_status IS NULL",
+            name="ck_scheduled_tasks_execution_status",
+        ),
+        Index("ix_scheduled_tasks_enabled_next_execution", "enabled", "next_execution_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    task_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    agent_id: Mapped[int] = mapped_column(ForeignKey("agents.id", ondelete="RESTRICT"), nullable=False)
+    prompt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    workflow_key: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    workflow_payload: Mapped[str | None] = mapped_column(Text, nullable=True)
+    use_context: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    schedule_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    schedule_time: Mapped[str] = mapped_column(String(5), nullable=False)
+    weekdays: Mapped[str | None] = mapped_column(Text, nullable=True)
+    month_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    chat_id: Mapped[int | None] = mapped_column(ForeignKey("chats.id", ondelete="SET NULL"), nullable=True)
+    last_execution_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_execution_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    next_execution_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    execution_started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class Message(Base):
     """One chronologically positioned conversation element."""
 
