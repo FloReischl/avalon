@@ -2,9 +2,10 @@
 
 from typing import Any
 
+import json
 import httpx
 import httpx2
-from mcp import Client
+from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 
 
@@ -14,7 +15,6 @@ DEFAULT_BASE_URL = "http://127.0.0.1:8095"
 def _validate_agent_identity(agent_id: int | None, agent_key: str | None) -> None:
     if (agent_id is None) == (agent_key is None):
         raise ValueError("Provide exactly one of agent_id or agent_key.")
-
 
 async def _get_token_for_agent(http: httpx.AsyncClient, agent_id: int) -> str:
     response = await http.get("/api/v1/ui/token", params={"agent_id": agent_id})
@@ -61,6 +61,16 @@ async def get_bearer_token(
     _validate_agent_identity(agent_id, agent_key)
     async with httpx.AsyncClient(base_url=base_url) as http:
         return await _get_bearer_token(http, agent_id=agent_id, agent_key=agent_key)
+
+def _tool_result_json(result: Any) -> Any:
+    text_parts = [
+        content.text
+        for content in result.content
+        if getattr(content, "type", None) == "text"
+    ]
+    if not text_parts:
+        raise RuntimeError("Serena tool call returned no text payload.")
+    return json.loads("\n".join(text_parts))
 
 
 class HITLTestClient:
@@ -113,7 +123,7 @@ class HITLTestClient:
         response.raise_for_status()
         return response
 
-    async def call_tool(self, name: str, arguments: dict | None = None) -> Any:
+    async def call_tool(self, name: str, arguments: dict | None = None, handle_errors: bool = True) -> Any:
         if self._bearer_token is None:
             raise RuntimeError("HITLTestClient must be used with async with.")
         async with httpx2.AsyncClient(
@@ -121,4 +131,11 @@ class HITLTestClient:
         ) as http:
             transport = streamable_http_client(f"{self._base_url}/mcp", http_client=http)
             async with Client(transport) as client:
-                return await client.call_tool(name, arguments)
+                result = await client.call_tool(name, arguments)
+                if result.is_error:
+                    raise MCPError(99, f"Error while MCP tool-call '{name}': {result.content}")
+                return result
+
+    async def call_tool_json(self, name: str, arguments: dict | None = None) -> dict | list:
+        raw = self.call_tool(name, arguments, True)
+        return _tool_result_json(raw)

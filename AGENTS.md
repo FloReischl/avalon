@@ -56,16 +56,20 @@ project conventions.
 - Avoid tests coupled unnecessarily to private implementation details.
 - Do not add tests solely for speculative defensive cases.
 - Never weaken, disable, or delete tests to conceal implementation failures.
-- Update existing expectations only when the approved specification changes
-  the tested behavior or contract.
+- Update existing expectations only when the approved specification changes the tested behavior or contract.
 - Never claim verification that was not performed.
 
 For HITL integration tests:
 
 - Follow the explicit HITL requirements in the approved specification.
-- Test real integrations without substituting mocks.
-- Keep test infrastructure minimal and transparent.
-- Do not conceal unexpected failures with fallbacks or defensive handling.
+- Exercise only the intended happy path against real integrations, without mocks.
+- Strictly follow **Fail Fast & Fail Native**.
+- No defensive validation of API responses or expected data structures.
+- No custom error handling, exception wrappers, or fallbacks.
+- Let unexpected exceptions propagate unchanged with their original traceback.
+- Keep test clients and infrastructure minimal and transparent.
+- Output actual integration results for manual inspection.
+- HITL tests are diagnostic tools, not production-grade applications.
 - HITL execution and final acceptance remain Flo's responsibility.
 
 Role-specific instructions determine which tests Codex executes.
