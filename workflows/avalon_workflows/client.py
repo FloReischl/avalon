@@ -57,6 +57,7 @@ class AvalonWorkflowClient:
         self.backend_url = str(avalon["backend_url"]).rstrip("/")
         self.workflow_execution_id = int(avalon["workflow_execution_id"])
         self.bearer_token = str(avalon["bearer_token"])
+        self.non_interactive = bool(avalon.get("non_interactive", False))
         self.model_persona = avalon.get("model_persona")
         self.model_instructions = avalon.get("model_instructions")
         self.model_context = avalon.get("model_context")
@@ -76,7 +77,10 @@ class AvalonWorkflowClient:
         print(f"[workflow] {message}", file=sys.stderr, flush=True)
 
     def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self.bearer_token}"}
+        headers = {"Authorization": f"Bearer {self.bearer_token}"}
+        if self.non_interactive:
+            headers["X-Avalon-Non-Interactive"] = "true"
+        return headers
 
     async def call_tool(
         self,

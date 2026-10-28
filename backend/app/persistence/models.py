@@ -218,6 +218,10 @@ class Message(Base):
         ForeignKey("agents.id", ondelete="SET NULL"),
         nullable=True,
     )
+    source_task_id: Mapped[int | None] = mapped_column(
+        ForeignKey("scheduled_tasks.id", ondelete="SET NULL"), nullable=True
+    )
+    source_task_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     invocation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     seq: Mapped[int] = mapped_column(nullable=False)

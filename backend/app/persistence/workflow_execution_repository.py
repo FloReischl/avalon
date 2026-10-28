@@ -26,6 +26,8 @@ class WorkflowExecutionRepository:
         invocation_id: str,
         workflow_key: str,
         agent_id: int | None = None,
+        source_task_id: int | None = None,
+        source_task_name: str | None = None,
     ) -> WorkflowExecution:
         """Create one stable progress element and its running execution atomically."""
         with self._session_factory.begin() as session:
@@ -38,6 +40,8 @@ class WorkflowExecutionRepository:
                 invocation_id=invocation_id,
                 seq=chat.next_message_seq,
                 agent_id=effective_agent_id,
+                source_task_id=source_task_id,
+                source_task_name=source_task_name,
             )
             chat.next_message_seq += 1
             execution = WorkflowExecution(

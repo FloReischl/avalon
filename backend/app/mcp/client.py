@@ -18,13 +18,16 @@ Result = TypeVar("Result")
 class HttpMcpToolClient:
     _REQUEST_TIMEOUT_SECONDS = 60 * 60
 
-    def __init__(self, agent_id: int, chat_id: int | None = None) -> None:
+    def __init__(self, agent_id: int, chat_id: int | None = None, non_interactive: bool = False) -> None:
         self._agent_id = agent_id
         self._chat_id = chat_id
         self._invocation_id = str(uuid.uuid4())
+        self._non_interactive = non_interactive
 
     async def _request(self, operation: Callable[[Client], Awaitable[Result]]) -> Result:
         headers = {"Authorization": f"Bearer {bearer_token_for_agent(self._agent_id)}"}
+        if self._non_interactive:
+            headers["X-Avalon-Non-Interactive"] = "true"
         async with httpx2.AsyncClient(
             headers=headers, timeout=self._REQUEST_TIMEOUT_SECONDS
         ) as http:

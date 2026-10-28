@@ -184,6 +184,8 @@ class TextMessageResponse(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     agent_id: int | None = None
+    source_task_id: int | None = None
+    source_task_name: str | None = None
     created_at: datetime
     attachments: list["AttachmentResponse"] = Field(default_factory=list)
 
@@ -192,6 +194,8 @@ class ProgressMessageResponse(BaseModel):
     id: int
     kind: Literal["progress"] = "progress"
     agent_id: int | None = None
+    source_task_id: int | None = None
+    source_task_name: str | None = None
     created_at: datetime
     updated_at: datetime
     messages: list[str]

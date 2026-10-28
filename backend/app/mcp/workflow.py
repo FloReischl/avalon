@@ -8,7 +8,7 @@ from mcp.server.mcpserver.context import Context
 from pydantic import JsonValue
 
 from app.config import settings
-from app.mcp.security import current_agent_id
+from app.mcp.security import current_agent_id, current_non_interactive
 from app.services.workflows import WorkflowService
 
 
@@ -37,6 +37,7 @@ def register_workflow_tools(mcp: MCPServer, service: WorkflowService) -> None:
             or not isinstance(execution_context.get("invocation_id"), str)
         ):
             raise ValueError("workflow.execute requires Avalon execution context.")
+        non_interactive = current_non_interactive.get()
         execution_id = await service.execute(
             workflow_key,
             payload,
@@ -44,5 +45,8 @@ def register_workflow_tools(mcp: MCPServer, service: WorkflowService) -> None:
             execution_context["invocation_id"],
             f"http://{settings.api_host}:{settings.api_port}",
             current_agent_id.get(),
+            **({"non_interactive": True} if non_interactive else {}),
         )
+        if non_interactive:
+            await service.wait_for_completion(execution_id)
         return {"workflow_execution_id": execution_id}

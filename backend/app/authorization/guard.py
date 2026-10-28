@@ -44,6 +44,7 @@ class PermissionGuard:
         capability: Callable[[list[object]], Awaitable[Result]],
         source_label: str = "Chat: chat-default",
         permission_catalog_id: int | None = None,
+        interactive: bool = True,
     ) -> Result:
         definition = (
             self._repository.get_permission_set_by_catalog_id(
@@ -61,6 +62,9 @@ class PermissionGuard:
         for grant in self._repository.get_grants(definition.id):
             if permission.check(definition, grant, items, now):
                 return await capability(items)
+
+        if not interactive:
+            raise PermissionDenied(f"{context}/{key} has no valid grant for non-interactive execution.")
 
         request = self._requests.create(
             context,

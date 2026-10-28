@@ -16,6 +16,7 @@ from app.api.routes.chats import get_chat_repository
 from app.persistence.chat_repository import ChatRepository
 from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
 from app.services.workflow_events import WorkflowExecutionEvent, get_workflow_event_manager
+from app.mcp.security import current_non_interactive
 from app.workflow_confirmations import (
     ConfirmationCancelled,
     ConfirmationValidationError,
@@ -135,6 +136,19 @@ async def request_confirmation(
     execution = _owned_execution(execution_id, http_request, repository)
     if execution.state != "running":
         raise HTTPException(status_code=409, detail="Workflow execution is not running.")
+    if current_non_interactive.get():
+        updated = repository.append_process_failure(
+            execution_id, "Workflow requires user confirmation."
+        )
+        if updated is not None:
+            get_workflow_event_manager().publish(
+                WorkflowExecutionEvent(
+                    updated.id,
+                    updated.state,
+                    json.loads(updated.progress_message.messages),
+                )
+            )
+        raise HTTPException(status_code=409, detail="workflow_confirmation_not_available")
     manager = get_workflow_confirmation_manager()
     try:
         confirmation = manager.create(execution_id, request.confirmation_schema, request.rows)

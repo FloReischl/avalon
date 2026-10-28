@@ -73,7 +73,7 @@ class WorkflowService:
             )
         return configured_agent
 
-    async def execute(self, workflow_key: str, payload: JsonValue, chat_id: int, invocation_id: str, backend_url: str, agent_id: int) -> int:
+    async def execute(self, workflow_key: str, payload: JsonValue, chat_id: int, invocation_id: str, backend_url: str, agent_id: int, *, use_context: bool = True, source_task_id: int | None = None, source_task_name: str | None = None, non_interactive: bool = False) -> int:
         if not isinstance(agent_id, int) or isinstance(agent_id, bool) or agent_id < 1:
             raise WorkflowExecutionError("Workflow execution requires a parent agent.")
         config = self._config or get_workflows_config()
@@ -96,9 +96,9 @@ class WorkflowService:
 
         identity = self._context_identity(chat_repository, chat.agent_id)
         model_context = build_model_context(
-            chat_repository.get_llm_context_messages(chat_id),
+            chat_repository.get_llm_context_messages(chat_id) if use_context else [],
             parse_compressed_context(chat.compressed_context),
-            chat.compressed_through_seq,
+            chat.compressed_through_seq if use_context else 0,
         )
 
         execution = repository.create(
@@ -106,6 +106,8 @@ class WorkflowService:
             invocation_id,
             workflow_key,
             agent_id=chat.agent_id,
+            source_task_id=source_task_id,
+            source_task_name=source_task_name,
         )
         self._publish(execution)
         envelope = {
@@ -117,6 +119,7 @@ class WorkflowService:
                 "model_instructions": "" if identity is None else identity.instructions,
                 "model_context": model_context,
                 "current_datetime": build_current_datetime_context(),
+                "non_interactive": non_interactive,
             },
             "payload": payload,
         }
@@ -140,6 +143,25 @@ class WorkflowService:
             if engine is not None:
                 engine.dispose()
             raise
+
+    async def wait_for_completion(self, execution_id: int) -> None:
+        """Wait for a workflow started through a non-interactive MCP call."""
+        repository, _, engine = self._repositories_for_call()
+        try:
+            while True:
+                execution = repository.get(execution_id)
+                if execution is None:
+                    raise WorkflowExecutionError("Workflow execution does not exist.")
+                if execution.state == "completed":
+                    return
+                if execution.state in {"failed", "aborted"}:
+                    raise WorkflowExecutionError(
+                        f"Workflow execution {execution.state}."
+                    )
+                await asyncio.sleep(0.05)
+        finally:
+            if engine is not None:
+                engine.dispose()
 
     async def _pipe_log(self, stream: asyncio.StreamReader | None, log, workflow_key: str) -> None:
         if stream is None:

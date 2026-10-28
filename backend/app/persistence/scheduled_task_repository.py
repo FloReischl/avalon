@@ -124,6 +124,18 @@ class ScheduledTaskRepository:
                 .order_by(ScheduledTask.next_execution_at, ScheduledTask.id)
             ).all())
 
+    def get_interrupted_tasks(self) -> list[ScheduledTask]:
+        """Return enabled tasks whose previous process ended mid-execution."""
+        with self._session_factory() as session:
+            return list(session.scalars(
+                select(ScheduledTask)
+                .where(
+                    ScheduledTask.enabled.is_(True),
+                    ScheduledTask.execution_started_at.is_not(None),
+                )
+                .order_by(ScheduledTask.id)
+            ).all())
+
     def update_execution_fields(self, task_id: int, **fields: object) -> bool:
         allowed = {"last_execution_at", "last_execution_status", "next_execution_at", "execution_started_at"}
         if not fields or fields.keys() - allowed:

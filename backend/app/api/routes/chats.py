@@ -126,6 +126,8 @@ def get_chat(
                 role=message.role,
                 content=message.content,
                 agent_id=message.agent_id,
+                source_task_id=message.source_task_id,
+                source_task_name=message.source_task_name,
                 created_at=message.created_at,
                 attachments=[
                     {
@@ -143,6 +145,8 @@ def get_chat(
                 id=message.id,
                 kind="progress",
                 agent_id=message.agent_id,
+                source_task_id=message.source_task_id,
+                source_task_name=message.source_task_name,
                 created_at=message.created_at,
                 updated_at=message.updated_at,
                 messages=json.loads(message.messages),

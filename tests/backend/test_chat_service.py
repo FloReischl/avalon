@@ -365,6 +365,37 @@ def test_terminal_compression_error_rejects_before_persisting_user_message(
 
 
 @pytest.mark.asyncio
+async def test_contextless_task_ignores_persisted_compression_error(service) -> None:
+    chat_service, repository, runtime = service
+    chat = repository.create_chat_with_message("Chat", "user", "Old context", agent_id=1)
+    assert repository.set_compression_error_if_version(
+        chat.id, expected_version=0, error_code="chat_context_compression_failed"
+    )
+
+    await chat_service.execute_task(
+        chat.id, "Current task", use_context=False,
+        source_task_id=None, source_task_name="Task",  # type: ignore[arg-type]
+    )
+
+    assert_runtime_context(runtime.messages, [{"role": "user", "content": "Current task"}])
+
+
+@pytest.mark.asyncio
+async def test_contextual_task_keeps_compression_error_behavior(service) -> None:
+    chat_service, repository, _ = service
+    chat = repository.create_chat("Chat", agent_id=1)
+    assert repository.set_compression_error_if_version(
+        chat.id, expected_version=0, error_code="chat_context_compression_failed"
+    )
+
+    with pytest.raises(ChatCompressionFailedError, match="chat_context_compression_failed"):
+        await chat_service.execute_task(
+            chat.id, "Current task", use_context=True,
+            source_task_id=None, source_task_name="Task",  # type: ignore[arg-type]
+        )
+
+
+@pytest.mark.asyncio
 async def test_runtime_failure_keeps_user_without_partial_assistant(service) -> None:
     chat_service, repository, runtime = service
 

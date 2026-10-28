@@ -198,6 +198,41 @@ class ChatService:
                 agent_id=agent_id,
             )
 
+    async def execute_task(
+        self, chat_id: int, prompt: str, *, use_context: bool,
+        source_task_id: int, source_task_name: str,
+    ) -> None:
+        """Run an internal task prompt without creating a user message."""
+        chat = self._repository.get_chat(chat_id)
+        if chat is None:
+            raise ChatNotFoundError(f"Chat {chat_id} does not exist.")
+        if use_context and chat.compression_error_code is not None:
+            raise ChatCompressionFailedError(chat.compression_error_code)
+        messages = build_active_context(
+            self._repository.get_llm_context_messages(chat_id) if use_context else [],
+            parse_compressed_context(chat.compressed_context) if use_context else [],
+            chat.compressed_through_seq if use_context else 0,
+            self._context_identity(chat.agent_id),
+        )
+        messages.append({"role": "user", "content": prompt})
+        agent_id = chat.agent_id
+        assert agent_id is not None
+        chunks = (
+            self._tool_runner.stream_response(
+                agent_id, messages, self._authorization_source_label(chat.title), chat_id
+            )
+            if self._tool_runner is not None
+            else self._runtime.generate_text_stream(messages)
+        )
+        response = "".join([chunk async for chunk in chunks])
+        if response:
+            self._repository.add_message(
+                chat_id, "assistant", response, agent_id=agent_id,
+                source_task_id=source_task_id, source_task_name=source_task_name,
+            )
+        if use_context:
+            await self._compression_service.compress_if_needed(chat_id)
+
     def persist_stream_error(self, turn: ChatTurn, error: Exception) -> None:
         """Persist one safe visible error without leaking technical diagnostics."""
         del error

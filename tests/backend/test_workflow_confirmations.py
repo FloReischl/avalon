@@ -18,6 +18,7 @@ from app.workflow_confirmations import (
     ConfirmationValidationError,
     WorkflowConfirmationManager,
 )
+from app.mcp.security import current_non_interactive
 
 
 SCHEMA = {
@@ -186,6 +187,36 @@ def test_runtime_invalid_request_is_400_and_creates_nothing(monkeypatch, tmp_pat
         asyncio.run(scenario())
         assert manager.pending() is None
     finally:
+        engine.dispose()
+
+
+def test_non_interactive_confirmation_fails_workflow_without_pending_confirmation(monkeypatch, tmp_path) -> None:
+    database = tmp_path / "avalon.sqlite"
+    run_migrations(database)
+    engine = create_database_engine(database)
+    factory = create_session_factory(engine)
+    repository = WorkflowExecutionRepository(factory)
+    with factory.begin() as session:
+        agent = Agent(key="workflow-test", name="Workflow test")
+        session.add(agent)
+        session.flush()
+        agent_id = agent.id
+    chat = ChatRepository(factory).create_chat("Workflow", agent_id=agent_id)
+    execution = repository.create(chat.id, "turn-1", "review")
+    manager = WorkflowConfirmationManager()
+    monkeypatch.setattr(workflows, "get_workflow_confirmation_manager", lambda: manager)
+    token = current_non_interactive.set(True)
+    try:
+        with pytest.raises(HTTPException, match="workflow_confirmation_not_available"):
+            asyncio.run(workflows.request_confirmation(
+                execution.id,
+                WorkflowConfirmationRequest.model_validate({"schema": SCHEMA, "rows": ROWS}),
+                request_for(agent_id), repository,
+            ))
+        assert repository.get(execution.id).state == "failed"
+        assert manager.pending() is None
+    finally:
+        current_non_interactive.reset(token)
         engine.dispose()
 
 

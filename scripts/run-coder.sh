@@ -39,7 +39,8 @@ git ls-files --others --exclude-standard -z > "$snapshot_dir/untracked.list"
 tar --null -T "$snapshot_dir/untracked.list" -cf "$snapshot_dir/untracked.tar"
 
 # start codex
-codex exec --profile avalon-coder \
+#codex exec --profile avalon-coder \
+codex --profile avalon-coder \
     "New change.
 For high-level context, read the overview document: $overview.
 For your current task, read the specification: $spec.

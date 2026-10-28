@@ -8,7 +8,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
 
 from app.mcp.workflow import register_workflow_tools
-from app.mcp.security import current_agent_id
+from app.mcp.security import current_agent_id, current_non_interactive
 from app.mcp.server import create_mcp_server
 import app.mcp.server as mcp_server_module
 
@@ -17,7 +17,7 @@ class FakeWorkflowService:
     def __init__(self) -> None:
         self.calls: list[tuple[str, object]] = []
 
-    async def execute(self, workflow_key: str, payload: object, chat_id: int, invocation_id: str, backend_url: str, agent_id: int | None) -> int:
+    async def execute(self, workflow_key: str, payload: object, chat_id: int, invocation_id: str, backend_url: str, agent_id: int | None, **kwargs) -> int:
         self.calls.append((workflow_key, payload, chat_id, invocation_id, backend_url, agent_id))
         return 31
 
@@ -39,6 +39,28 @@ def test_workflow_tool_logs_and_delegates_json_payload(caplog) -> None:
         "workflow_key": "test-workflow",
         "payload": payload,
     }
+
+
+def test_non_interactive_workflow_tool_waits_for_completion() -> None:
+    class Service(FakeWorkflowService):
+        def __init__(self):
+            super().__init__()
+            self.waited_for = None
+
+        async def wait_for_completion(self, execution_id):
+            self.waited_for = execution_id
+
+    mcp = MCPServer("Test")
+    service = Service()
+    register_workflow_tools(mcp, service)  # type: ignore[arg-type]
+    context = Context(request_context=SimpleNamespace(meta={"avalon/execution_context": {"chat_id": 42, "invocation_id": "turn-1"}}))
+    token = current_non_interactive.set(True)
+    try:
+        asyncio.run(mcp.call_tool("workflow.execute", {"workflow_key": "test-workflow", "payload": {}}, context))
+    finally:
+        current_non_interactive.reset(token)
+
+    assert service.waited_for == 31
 
 
 def test_workflow_discovery_is_filtered_by_permission_set(monkeypatch) -> None:

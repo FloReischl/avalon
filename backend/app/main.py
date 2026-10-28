@@ -13,22 +13,28 @@ from app.config import LlmConfig, configure_logging, settings
 from app.avatars_config import initialize_avatars_config
 from app.models_config import initialize_models_config
 from app.mcp.server import create_mcp_server
-from app.mcp.security import current_agent_id, agent_from_authorization
+from app.mcp.security import current_agent_id, current_non_interactive, agent_from_authorization
 from app.persistence.migrations import run_migrations
 from app.persistence.authorization_repository import AuthorizationRepository
 from app.persistence.database import create_database_engine, create_session_factory
 from app.persistence.chat_repository import ChatRepository
 from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
 from app.persistence.web_read_history_repository import WebReadHistoryRepository
+from app.persistence.scheduled_task_repository import ScheduledTaskRepository
 from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
 from app.runtime.ollama import OllamaRuntime
-from app.state import initialize_avalon_state
+from app.state import get_avalon_state, initialize_avalon_state
 from app.user_config import initialize_user_config
 from app.user_settings import initialize_user_settings
 from app.agents_config import initialize_agents_config, load_agents_config
 from app.workflows_config import initialize_workflows_config
 from app.services.workflows import WorkflowService
+from app.services.scheduled_tasks import ScheduledTaskScheduler
+from app.services.scheduled_task_executor import ScheduledTaskExecutor
+from app.services.chat import ChatService
+from app.services.tool_runner import ToolRunner
+from app.mcp.client import HttpMcpToolClient
 
 
 logger = logging.getLogger(__name__)
@@ -91,6 +97,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
                 repository.reconcile_agents_permissions(agents_config)
             finally:
                 engine.dispose()
+            application.state.scheduled_task_scheduler.start()
         except Exception:
             logger.exception("[startup] backend initialization failed")
             raise
@@ -98,6 +105,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
+            await application.state.scheduled_task_scheduler.stop()
             application.state.workflow_engine.dispose()
 
 
@@ -161,6 +169,9 @@ class AgentBearerMiddleware:
             return
 
         token = current_agent_id.set(agent_id)
+        non_interactive_token = current_non_interactive.set(
+            dict(scope["headers"]).get(b"x-avalon-non-interactive") == b"true"
+        )
 
         try:
             await self.app(scope, receive, logging_send)
@@ -174,6 +185,7 @@ class AgentBearerMiddleware:
 
         finally:
             current_agent_id.reset(token)
+            current_non_interactive.reset(non_interactive_token)
             logger.info(
                 "[mcp] %s %s -> %s (%.1f ms) agent=%s",
                 method,
@@ -236,6 +248,36 @@ def create_app() -> FastAPI:
         )
     )
     application.state.workflow_engine = workflow_engine
+    async def execute_scheduled_task(task, chat_id):
+        state = get_avalon_state()
+        tool_runner = (
+            ToolRunner(
+                OllamaRuntime(),
+                lambda agent_id, task_chat_id: HttpMcpToolClient(
+                    agent_id, task_chat_id, non_interactive=True
+                ),
+                ChatRepository(workflow_session_factory),
+            )
+            if state.current_llm.tool_support else None
+        )
+        executor = ScheduledTaskExecutor(
+            ChatService(
+                OllamaRuntime(), ChatRepository(workflow_session_factory),
+                tool_runner=tool_runner, agents=state.agents,
+            ),
+            WorkflowService(
+                repository=WorkflowExecutionRepository(workflow_session_factory),
+                chat_repository=ChatRepository(workflow_session_factory),
+            ),
+            workflow_session_factory,
+        )
+        await executor(task, chat_id)
+
+    application.state.scheduled_task_scheduler = ScheduledTaskScheduler(
+        ScheduledTaskRepository(workflow_session_factory),
+        ChatRepository(workflow_session_factory),
+        execute_scheduled_task,
+    )
     application.state.mcp = mcp
     application.mount(
         "/mcp",

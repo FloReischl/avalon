@@ -75,6 +75,8 @@ class ChatRepository:
         role: str,
         content: str,
         agent_id: int | None = None,
+        source_task_id: int | None = None,
+        source_task_name: str | None = None,
     ) -> Message:
         """Append one complete message to a persistent chat."""
         self._validate_message(role, content)
@@ -102,6 +104,8 @@ class ChatRepository:
                 content=content,
                 seq=next_sequence - 1,
                 agent_id=effective_agent_id,
+                source_task_id=source_task_id,
+                source_task_name=source_task_name,
             )
             session.add(message)
             session.commit()
@@ -129,6 +133,7 @@ class ChatRepository:
     def add_technical_message(
         self, chat_id: int, *, type: str, tool: str | None,
         display: bool, context: bool, messages: str,
+        source_task_id: int | None = None, source_task_name: str | None = None,
     ) -> TechnicalMessage:
         """Append a technical message in the shared conversation sequence."""
         with self._session_factory.begin() as session:
@@ -140,6 +145,7 @@ class ChatRepository:
             message = TechnicalMessage(
                 chat_id=chat_id, seq=next_sequence - 1, type=type, tool=tool,
                 display=display, context=context, messages=messages,
+                source_task_id=source_task_id, source_task_name=source_task_name,
             )
             session.add(message)
             session.flush()

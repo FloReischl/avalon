@@ -24,7 +24,7 @@ from app.services.web_content import WebContentService
 from app.services.audio_creation import AudioCreationService
 from app.persistence.authorization_repository import AuthorizationRepository
 from app.persistence.database import create_database_engine, create_session_factory
-from app.mcp.security import current_agent_id
+from app.mcp.security import current_agent_id, current_non_interactive
 from app.services.workflows import WorkflowService
 from app.services.file_copy import FileCopyService
 from app.authorization.permissions import FileCopyPermission
@@ -119,6 +119,7 @@ class AuthorizedMcpServer(MCPServer):
                 authorized_capability,
                 "MCP",
                 permission_catalog_id=permission_catalog_id,
+                interactive=not current_non_interactive.get(),
             )
         finally:
             engine.dispose()

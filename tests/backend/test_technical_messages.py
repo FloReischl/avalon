@@ -8,6 +8,8 @@ from sqlalchemy import text
 from app.persistence.chat_repository import ChatRepository
 from app.persistence.database import create_database_engine, create_session_factory, database_url
 from app.persistence.migrations import migration_script_location
+from app.persistence.models import Agent
+from app.persistence.scheduled_task_repository import ScheduledTaskRepository
 
 
 @pytest.mark.parametrize("with_progress", [False, True])
@@ -56,4 +58,33 @@ def test_technical_messages_roundtrip_in_shared_sequence(tmp_path):
     assert (loaded[1].id, loaded[1].type, loaded[1].tool, loaded[1].display, loaded[1].context, loaded[1].messages) == (progress.id, "progress", None, True, False, '["step"]')
     assert (loaded[2].id, loaded[2].type, loaded[2].tool, loaded[2].display, loaded[2].context, loaded[2].messages) == (result.id, "tool_result", "web.search", False, True, '["https://example.org"]')
     assert (loaded[3].id, loaded[3].display, loaded[3].context) == (independent.id, True, True)
+    engine.dispose()
+
+
+def test_task_sources_are_persisted_for_chat_messages(tmp_path):
+    path = tmp_path / "db.sqlite"
+    from app.persistence.migrations import run_migrations
+    run_migrations(path)
+    engine = create_database_engine(path)
+    factory = create_session_factory(engine)
+    with factory.begin() as session:
+        session.add(Agent(key="agent", name="Agent"))
+    task = ScheduledTaskRepository(factory).create_task(
+        name="Daily report", task_type="prompt", agent_id=1, prompt="Report",
+        schedule_type="daily", schedule_time="09:00",
+    )
+    repo = ChatRepository(factory)
+    chat = repo.create_chat("Chat")
+
+    message = repo.add_message(
+        chat.id, "assistant", "Task result", source_task_id=task.id,
+        source_task_name="Daily report",
+    )
+    progress = repo.add_technical_message(
+        chat.id, type="progress", tool=None, display=True, context=False,
+        messages='["step"]', source_task_id=task.id, source_task_name="Daily report",
+    )
+
+    assert (message.source_task_id, message.source_task_name) == (task.id, "Daily report")
+    assert (progress.source_task_id, progress.source_task_name) == (task.id, "Daily report")
     engine.dispose()

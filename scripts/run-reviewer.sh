@@ -69,6 +69,7 @@ If blocking findings exist:
 If no blocking findings exist:
 - Remove any existing findings-spec.md to prevent stale findings
   from being processed.
+- Commit the changes to the current branch with a meaningful message.
 
 Do not modify application code.
 Report PASS or FAIL with concise findings."
