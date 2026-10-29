@@ -72,6 +72,30 @@ class AgentResponse(BaseModel):
     portrait_url: str
 
 
+class ScheduledTaskRequest(BaseModel):
+    name: str
+    task_type: Literal["prompt", "workflow"]
+    agent_id: int
+    prompt: str | None = None
+    workflow_key: str | None = None
+    workflow_payload: str | dict | list | None = None
+    use_context: bool = False
+    schedule_type: Literal["daily", "weekly", "monthly"]
+    schedule_time: str
+    weekdays: list[int] | None = None
+    month_day: int | None = None
+    enabled: bool = True
+    chat_id: int | None = None
+
+
+class ScheduledTaskResponse(ScheduledTaskRequest):
+    id: int
+    last_execution_at: datetime | None = None
+    last_execution_status: Literal["completed", "failed", "interrupted"] | None = None
+    next_execution_at: datetime
+    runtime_status: Literal["queued", "running"] | None = None
+
+
 class UserSettingsUpdateRequest(BaseModel):
     """Request payload for updating user settings."""
 
@@ -240,6 +264,7 @@ class ChatSummaryResponse(BaseModel):
     agent_name: str | None = None
     agent_icon: str | None = None
     created_at: datetime
+    task_unread_status: Literal["unread", "error"] | None = None
 
 
 

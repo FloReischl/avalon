@@ -16,6 +16,7 @@ from app.api.routes import (
     llm,
     runtime,
     tts,
+    tasks,
     ui,
     workflows,
 )
@@ -38,3 +39,4 @@ api_router.include_router(runtime.router, prefix="/api/v1")
 api_router.include_router(llm.router, prefix="/api/v1")
 api_router.include_router(tts.router, prefix="/api/v1")
 api_router.include_router(workflows.router, prefix="/api/v1")
+api_router.include_router(tasks.router, prefix="/api/v1")

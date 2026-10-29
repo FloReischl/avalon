@@ -55,9 +55,9 @@ async def test_manual_tasks_share_fifo_queue_and_keep_schedule(repositories):
     scheduler = ScheduledTaskScheduler(repository, chats, execute)
     before = repository.get_task(first.id).next_execution_at
     scheduler.start()
-    assert scheduler.enqueue_task(first.id)
-    assert not scheduler.enqueue_task(first.id)
-    assert scheduler.enqueue_task(second.id)
+    assert await scheduler.enqueue_task(first.id)
+    assert not await scheduler.enqueue_task(first.id)
+    assert await scheduler.enqueue_task(second.id)
     await started.wait()
     assert scheduler.runtime_status(first.id) == "Running"
     assert scheduler.runtime_status(second.id) == "Queued"
@@ -180,8 +180,8 @@ async def test_executor_failure_is_visible_and_does_not_block_next_task(reposito
 
     scheduler = ScheduledTaskScheduler(repository, chats, execute)
     scheduler.start()
-    assert scheduler.enqueue_task(failed.id)
-    assert scheduler.enqueue_task(succeeding.id)
+    assert await scheduler.enqueue_task(failed.id)
+    assert await scheduler.enqueue_task(succeeding.id)
     await asyncio.wait_for(scheduler._queue.join(), timeout=1)
     await scheduler.stop()
 
@@ -208,9 +208,31 @@ async def test_existing_task_chat_is_reused(repositories):
 
     scheduler = ScheduledTaskScheduler(repository, chats, execute)
     scheduler.start()
-    assert scheduler.enqueue_task(task.id)
+    assert await scheduler.enqueue_task(task.id)
     await asyncio.wait_for(scheduler._queue.join(), timeout=1)
     await scheduler.stop()
 
     assert used_chat_ids == [existing.id]
     assert repository.get_task(task.id).chat_id == existing.id
+
+@pytest.mark.asyncio
+async def test_concurrent_manual_starts_accept_exactly_one_task(repositories):
+    repository, chats, factory = repositories
+    task = create_task(repository, factory, enabled=False)
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def execute(current, chat_id):
+        started.set()
+        await release.wait()
+
+    scheduler = ScheduledTaskScheduler(repository, chats, execute)
+    scheduler.start()
+    results = await asyncio.gather(
+        scheduler.enqueue_task(task.id), scheduler.enqueue_task(task.id),
+    )
+    assert results.count(True) == 1
+    await started.wait()
+    release.set()
+    await asyncio.wait_for(scheduler._queue.join(), timeout=1)
+    await scheduler.stop()

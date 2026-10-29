@@ -15,6 +15,7 @@ from app.persistence.database import (
 )
 from app.persistence.migrations import run_migrations
 from app.persistence.models import Agent, Chat, Message
+from app.persistence.scheduled_task_repository import ScheduledTaskRepository
 import app.user_config as user_config_mod
 
 
@@ -537,3 +538,15 @@ def test_create_chat_with_message_defaults_assistant_to_chat_agent(repository) -
     assert msg.agent_id == agent_id
 
 
+
+
+def test_task_response_does_not_overwrite_unread_error(repository):
+    repo, factory = repository
+    chat = repo.create_chat("Task")
+    task = ScheduledTaskRepository(factory).create_task(
+        name="Report", task_type="prompt", agent_id=chat.agent_id, prompt="Report",
+        schedule_type="daily", schedule_time="09:00",
+    )
+    repo.mark_task_error_unread(chat.id)
+    repo.add_message(chat.id, "assistant", "completed", source_task_id=task.id, source_task_name="Report")
+    assert repo.get_chat(chat.id).task_unread_status == "error"

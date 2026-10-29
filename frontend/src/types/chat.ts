@@ -9,6 +9,7 @@ export interface ChatSummary {
   agent_name: string | null;
   agent_icon?: string | null;
   created_at: string;
+  task_unread_status?: "unread" | "error" | null;
 }
 
 export interface TextMessage {
@@ -19,6 +20,7 @@ export interface TextMessage {
   agent_id?: number | null;
   created_at: string;
   attachments: Attachment[];
+  source_task_name?: string | null;
 }
 
 export interface ProgressMessage {
@@ -29,6 +31,7 @@ export interface ProgressMessage {
   updated_at: string;
   messages: string[];
   workflow_execution: WorkflowExecution;
+  source_task_name?: string | null;
 }
 
 export interface ChatMessage {
@@ -41,4 +44,5 @@ export interface ChatMessage {
   attachments?: Attachment[];
   progress_messages?: string[];
   workflow_execution?: WorkflowExecution;
+  source_task_name?: string | null;
 }

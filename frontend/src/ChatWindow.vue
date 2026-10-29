@@ -166,6 +166,7 @@ async function switchLlm() {
 
 let unlistenAudioCall: (() => void) | undefined;
 let unlistenWorkflowExecutions: (() => void) | undefined;
+let chatRefreshPoll: number | undefined;
 let isUnmounted = false;
 
 const isBoundCallTurnActive = computed(() => callTurnActive.value);
@@ -713,6 +714,10 @@ onMounted(async () => {
   }
 
   await refreshChats(true, 20);
+  chatRefreshPoll = window.setInterval(() => {
+    void refreshChats();
+    void refreshSelectedChat();
+  }, 1000);
   await refreshLlmStatus();
   await refreshCallStatus();
 
@@ -736,6 +741,9 @@ onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", closeChatMenu);
   window.removeEventListener("keydown", handleWindowKeydown);
   window.removeEventListener("focus", handleWindowFocus);
+  if (chatRefreshPoll !== undefined) {
+    window.clearInterval(chatRefreshPoll);
+  }
 
   if (isRecording.value) {
     void abortBackendAudioRecording().catch((error) => {
@@ -1242,7 +1250,7 @@ function handleInputKeydown(event: KeyboardEvent) {
               class="chat-history-title"
               :title="chat.agent_name ? `${chat.title}\nAgent: ${chat.agent_name}` : chat.title"
             >
-              {{ chat.agent_icon ? `${chat.agent_icon} ${chat.title}` : chat.title }}
+              {{ chat.task_unread_status === "error" ? "❗ " : chat.task_unread_status === "unread" ? "🔹 " : "" }}{{ chat.agent_icon ? `${chat.agent_icon} ${chat.title}` : chat.title }}
             </span>
 
             <span
@@ -1392,7 +1400,7 @@ function handleInputKeydown(event: KeyboardEvent) {
               class="chat-history-title"
               :title="chat.agent_name ? `${chat.title}\nAgent: ${chat.agent_name}` : chat.title"
             >
-              {{ chat.agent_icon ? `${chat.agent_icon} ${chat.title}` : chat.title }}
+              {{ chat.task_unread_status === "error" ? "❗ " : chat.task_unread_status === "unread" ? "🔹 " : "" }}{{ chat.agent_icon ? `${chat.agent_icon} ${chat.title}` : chat.title }}
             </span>
 
             <span
@@ -1684,6 +1692,9 @@ function handleInputKeydown(event: KeyboardEvent) {
               ]"
               :data-testid="`message-${message.role}`"
             >
+              <div v-if="message.source_task_name" class="task-source" data-testid="task-source">
+                Task: {{ message.source_task_name }} · {{ formatMessageTime(message) }}
+              </div>
               <div v-if="message.kind !== 'progress'" class="message-role">
                 {{ resolveMessageRole(message) }}
               </div>
@@ -2512,6 +2523,12 @@ function handleInputKeydown(event: KeyboardEvent) {
 .copy-action--user .copy-feedback {
   left: calc(100% + 0.25rem);
   transform: translateY(-50%);
+}
+
+.task-source {
+  color: #777777;
+  font-size: 0.75rem;
+  margin-bottom: 0.25rem;
 }
 
 .message-time {

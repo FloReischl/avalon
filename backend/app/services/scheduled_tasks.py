@@ -36,6 +36,7 @@ class ScheduledTaskScheduler:
         self._poll_interval = poll_interval
         self._queue: asyncio.Queue[int] = asyncio.Queue()
         self._states: dict[int, str] = {}
+        self._state_lock = asyncio.Lock()
         self._poller: asyncio.Task[None] | None = None
         self._worker: asyncio.Task[None] | None = None
 
@@ -56,22 +57,24 @@ class ScheduledTaskScheduler:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    def enqueue_task(self, task_id: int) -> bool:
+    async def enqueue_task(self, task_id: int) -> bool:
         """Queue a manual execution unless that task is already active."""
-        if task_id in self._states or self._repository.get_task(task_id) is None:
-            return False
-        self._enqueue(task_id)
-        return True
+        async with self._state_lock:
+            if task_id in self._states or self._repository.get_task(task_id) is None:
+                return False
+            self._enqueue(task_id)
+            return True
 
     def runtime_status(self, task_id: int) -> str | None:
         """Return the non-persistent Queued/Running state for one task."""
         return self._states.get(task_id)
 
-    def delete_task(self, task_id: int) -> bool:
-        """Refuse deletion while an in-memory queue entry is active."""
-        if task_id in self._states:
-            return False
-        return self._repository.delete_task(task_id)
+    async def delete_task(self, task_id: int) -> bool | None:
+        """Delete a waiting task, but never one which is already running."""
+        async with self._state_lock:
+            if self._states.get(task_id) == "Running":
+                return None
+            return self._repository.delete_task(task_id)
 
     def _enqueue(self, task_id: int) -> None:
         self._states[task_id] = "Queued"
@@ -144,6 +147,7 @@ class ScheduledTaskScheduler:
                 chat_id, "assistant", f"Task-Ausführung fehlgeschlagen: {error}", agent_id=task.agent_id,
                 source_task_id=task.id, source_task_name=task.name,
             )
+            self._chat_repository.mark_task_error_unread(chat_id)
             self._repository.update_execution_fields(
                 task.id, last_execution_at=self._now(), last_execution_status="failed",
                 execution_started_at=None,

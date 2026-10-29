@@ -78,6 +78,7 @@ function toChatMessage(message: PersistentMessage): ChatMessage {
     agent_id: message.agent_id,
     content: "",
     created_at: message.created_at,
+    source_task_name: message.source_task_name,
     progress_messages: message.messages,
     workflow_execution: message.workflow_execution,
   };
@@ -346,6 +347,7 @@ export function useTransientChat(
       chatStates.set(detail.id, state);
       setAgentBearerToken(token);
       currentState.value = state;
+      await refreshChats();
 
     } catch (error) {
       console.error("[chat] failed to load chat", error);

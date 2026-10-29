@@ -30,7 +30,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── 0015_add_web_read_history.py
 │       ├── 0016_technical_messages.py
 │       ├── 0017_add_scheduled_tasks.py
-│       └── 0018_add_task_message_sources.py
+│       ├── 0018_add_task_message_sources.py
+│       └── 0019_add_chat_task_unread_status.py
 ├── backend
 │   └── app
 │       ├── agents_config.py
@@ -50,6 +51,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── __init__.py
 │       │   │   ├── llm.py
 │       │   │   ├── runtime.py
+│       │   │   ├── tasks.py
 │       │   │   ├── tts.py
 │       │   │   ├── ui.py
 │       │   │   └── workflows.py

@@ -50,6 +50,8 @@ class WorkflowExecutionRepository:
                 state="running",
             )
             session.add_all([message, execution])
+            if source_task_id is not None and chat.task_unread_status != "error":
+                chat.task_unread_status = "unread"
             session.flush()
             execution_id = execution.id
         loaded = self.get(execution_id)
@@ -101,6 +103,10 @@ class WorkflowExecutionRepository:
             execution.progress_message.messages = serialized
             execution.state = next_state
             execution.updated_at = datetime.now()
+            if execution.progress_message.source_task_id is not None:
+                chat = session.get(Chat, execution.progress_message.chat_id)
+                if chat is not None and chat.task_unread_status != "error":
+                    chat.task_unread_status = "unread"
             session.flush()
             session.refresh(execution)
             return execution

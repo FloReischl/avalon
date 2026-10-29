@@ -108,9 +108,25 @@ class ChatRepository:
                 source_task_name=source_task_name,
             )
             session.add(message)
+            if source_task_id is not None:
+                session.execute(
+                    update(Chat)
+                    .where(Chat.id == chat_id, or_(Chat.task_unread_status.is_(None), Chat.task_unread_status != "error"))
+                    .values(task_unread_status="unread")
+                )
             session.commit()
             session.refresh(message)
             return message
+
+    def mark_task_error_unread(self, chat_id: int) -> None:
+        with self._session_factory() as session:
+            session.execute(update(Chat).where(Chat.id == chat_id).values(task_unread_status="error"))
+            session.commit()
+
+    def clear_task_unread(self, chat_id: int) -> None:
+        with self._session_factory() as session:
+            session.execute(update(Chat).where(Chat.id == chat_id).values(task_unread_status=None))
+            session.commit()
 
     def update_message_content(
         self,

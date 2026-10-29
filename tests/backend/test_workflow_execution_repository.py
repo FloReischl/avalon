@@ -9,6 +9,7 @@ from app.persistence.chat_repository import ChatRepository
 from app.persistence.database import create_database_engine, create_session_factory
 from app.persistence.migrations import run_migrations
 from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
+from app.persistence.scheduled_task_repository import ScheduledTaskRepository
 from app.services.workflows import WorkflowService
 
 
@@ -151,3 +152,17 @@ async def test_start_failure_appends_clear_system_progress(monkeypatch, reposito
     assert execution is not None
     assert execution.state == "failed"
     assert execution.progress_message.messages == '["Workflow failed to start: permission denied"]'
+
+
+def test_task_workflow_progress_marks_chat_unread_without_overwriting_error(repository) -> None:
+    repo, chat = repository
+    task = ScheduledTaskRepository(repo._session_factory).create_task(
+        name="Report", task_type="prompt", agent_id=chat.agent_id, prompt="Report",
+        schedule_type="daily", schedule_time="09:00",
+    )
+    execution = repo.create(chat.id, "task-run", "morning-news", source_task_id=task.id, source_task_name="Report")
+    assert ChatRepository(repo._session_factory).get_chat(chat.id).task_unread_status == "unread"
+
+    ChatRepository(repo._session_factory).mark_task_error_unread(chat.id)
+    repo.update(execution.id, state=None, progress_content=["next"], has_progress=True)
+    assert ChatRepository(repo._session_factory).get_chat(chat.id).task_unread_status == "error"

@@ -75,6 +75,7 @@ def _summary_response(chat) -> ChatSummaryResponse:
         agent_name=agent_name,
         agent_icon=agent_icon,
         created_at=chat.created_at,
+        task_unread_status=chat.task_unread_status,
     )
 
 
@@ -102,6 +103,8 @@ def get_chat(
             status_code=404,
             detail=f"Chat {chat_id} does not exist.",
         )
+    repository.clear_task_unread(chat_id)
+    chat.task_unread_status = None
 
     messages = repository.get_messages(chat_id)
     attachments_by_message = repository.get_attachments_for_messages(

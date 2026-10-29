@@ -151,6 +151,7 @@ class Chat(Base):
         default=1,
         server_default="1",
     )
+    task_unread_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
 
         DateTime,

@@ -124,6 +124,31 @@ export interface ChatDetail extends ChatSummary {
   compression_error_code?: string | null;
 }
 
+export interface ScheduledTask {
+  id: number; name: string; task_type: "prompt" | "workflow"; agent_id: number;
+  prompt: string | null; workflow_key: string | null; workflow_payload: string | null;
+  use_context: boolean; schedule_type: "daily" | "weekly" | "monthly"; schedule_time: string;
+  weekdays: number[] | null; month_day: number | null; enabled: boolean; chat_id: number | null;
+  last_execution_at: string | null; last_execution_status: string | null; next_execution_at: string;
+  runtime_status: "queued" | "running" | null;
+}
+export type ScheduledTaskInput = Omit<ScheduledTask, "id" | "last_execution_at" | "last_execution_status" | "next_execution_at" | "runtime_status">;
+
+async function taskRequest(path: string, init?: RequestInit): Promise<Response> {
+  const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/tasks${path}`, init);
+  if (!response.ok) {
+    const detail = await response.json().then((body: { detail?: unknown }) => body.detail).catch(() => undefined);
+    throw new Error(typeof detail === "string" ? detail : `Task request failed with ${response.status}`);
+  }
+  return response;
+}
+export async function getTasks(): Promise<ScheduledTask[]> { return (await taskRequest("")).json() as Promise<ScheduledTask[]>; }
+export async function saveTask(task: ScheduledTaskInput, id?: number): Promise<ScheduledTask> {
+  return (await taskRequest(id === undefined ? "" : `/${id}`, { method: id === undefined ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(task) })).json() as Promise<ScheduledTask>;
+}
+export async function executeTask(id: number): Promise<void> { await taskRequest(`/${id}/execute`, { method: "POST" }); }
+export async function deleteTask(id: number): Promise<void> { await taskRequest(`/${id}`, { method: "DELETE" }); }
+
 export async function loadAgentBearerToken(agentId: number): Promise<string> {
   const response = await fetch(
     `${BACKEND_BASE_URL}/api/v1/ui/token?agent_id=${encodeURIComponent(String(agentId))}`,
