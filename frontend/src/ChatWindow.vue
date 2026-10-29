@@ -2614,23 +2614,47 @@ function handleInputKeydown(event: KeyboardEvent) {
 
 .model-selectors {
   display: flex;
-  gap: 12px;
+  gap: 16px;
 }
 
 .model-selector {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-top: 6px;
   font-size: 12px;
 }
 
+.model-selector label {
+  color: #6b7280;
+}
+
 .model-selector select {
-  color: inherit;
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  padding: 3px 6px;
+  appearance: none;
+  color: #374151;
+  background-color: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 6px 28px 6px 10px;
+  font: inherit;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+
+.model-selector select:hover {
+  border-color: #9ca3af;
+}
+
+.model-selector select:focus-visible {
+  outline: 2px solid #8baee8;
+  outline-offset: 2px;
+}
+
+.model-selector select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .composer-actions {
