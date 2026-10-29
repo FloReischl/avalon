@@ -9,12 +9,12 @@ cd "$agent_dir"
 rm -rf -- "$snapshot_dir"
 mkdir -p -- "$snapshot_dir"
 
-echo "" > ./findings-spec.md
-echo "" > ./overview.md
-echo "" > ./spec.md
-echo "" > ./spec1.md
-echo "" > ./spec2.md
-echo "" > ./spec3.md
-echo "" > ./spec4.md
-echo "" > ./spec5.md
+> ./findings-spec.md
+> ./overview.md
+> ./spec.md
+> ./spec1.md
+> ./spec2.md
+> ./spec3.md
+> ./spec4.md
+> ./spec5.md
 

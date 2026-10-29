@@ -238,6 +238,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── assets
 │   │   │   └── watermark.png
 │   │   ├── ChatWindow.vue
+│   │   ├── ManagementWindow.vue
 │   │   ├── components
 │   │   │   ├── confirmationGridModel.ts
 │   │   │   ├── ConfirmationGrid.vue
@@ -501,7 +502,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 - `main`: Avatar, always-on-top, transparent, ohne Dekoration; Schließen beendet die App.
 - `chat`: initial verborgen, resizable, mit Dekoration; Schließen versteckt Webview-State nur. Nativer Fenstertitel ist bei transientem Chat `New Chat - Avalon` und folgt bei persistierten Chats dem selektierten Chat-Titel (`<title> - Avalon`).
-- `confirmation`: generisches HITL-/Feedback-Window mit Tabs `Permissions` und `Confirmations`. Permission-Ansicht unterstützt reaktive Authorization-Requests und proaktive Grant-Verwaltung; Workflow-Confirmations erlauben tabellarische Human-in-the-loop-Prüfung mit Edit/Validierung sowie Approve/Reject je Row. Beide verwenden das Avalon-eigene generische AG-Grid-Modell. Pending-State wird über den zentralen SSE-Broker und Tauri Events invalidiert und im bestehenden Avatar-Pending-Ballon aggregiert.
+- `management`: generisches Management-Window mit Tabs `Permissions`, `Confirmations`, `Logs` und `Tasks`. Permission-Ansicht unterstützt reaktive Authorization-Requests und proaktive Grant-Verwaltung; Workflow-Confirmations erlauben tabellarische Human-in-the-loop-Prüfung mit Edit/Validierung sowie Approve/Reject je Row. Beide verwenden das Avalon-eigene generische AG-Grid-Modell. Pending-State wird über den zentralen SSE-Broker und Tauri Events invalidiert und im bestehenden Avatar-Pending-Ballon aggregiert.
 
 - Avatar-Doppelklick zeigt/fokussiert vorhandenes Chatfenster. Geometrie-Persistenz nicht implementiert.
 - Chat-Laufzeitstatus geht über Tauri-Events an Avatar-Webview.
@@ -658,7 +659,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 ### Frontend
 
-- `frontend/src/main.ts`: Root nach Tauri-Window-Label (`chat` → ChatWindow, `confirmation` → ConfirmationWindow, sonst App); initialer Chat-Titel `New Chat - Avalon`; Browser-Entwicklung ohne Tauri; Bootstrap-Fehler loggen.
+- `frontend/src/main.ts`: Root nach Tauri-Window-Label (`chat` → ChatWindow, `management` → ManagementWindow, sonst App); initialer Chat-Titel `New Chat - Avalon`; Browser-Entwicklung ohne Tauri; Bootstrap-Fehler loggen.
+- `ManagementWindow.vue`: Management-Container mit Tabs `Permissions`, `Confirmations`, `Logs` und `Tasks`; Permission- und Workflow-Confirmation-Verhalten sowie Log-Streaming bleiben unverändert.
 - `ConfirmationWindow.vue`: generischer HITL-/Feedback-Container mit Tabs `Permissions` und `Confirmations`. Permission-Tab behält reactive/proactive Authorization-Semantik; Confirmation-Tab lädt die aktuelle Workflow-Confirmation, rendert Titel/Schema/Rows, verwaltet Edit/Validierung und Row-Entscheidungen und sendet vollständige Rows bei OK. Close/Hide einer offenen Workflow-Confirmation entspricht Cancel.
 - `components/ConfirmationGrid.vue`: generischer Avalon-Grid-Renderer auf AG Grid Community; rendert Avalon-eigenes Grid-Modell mit sichtbaren/editierbaren Columns, Cell-Validation und Row-Multi-Selection. Gefilterte Selection-Aktionen und programmgesteuerte Updates bleiben über das generische Modell zugänglich; Permission- und Workflow-Confirmation-Semantik bleiben außerhalb des Renderers.
 
@@ -695,7 +697,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - HITL: `tests/integration/hitl_tests.py` aktiviert reale HITL-Tests ausschließlich über `AVALON_RUN_HITL_INTEGRATION`; `hitl_client.py` stellt asynchrone Agent-Token-, REST- und kurzlebige MCP-Aufrufe bereit. `test_hitl_token_smoke.py` prüft gegen ein laufendes Backend die Token-Auflösung für den Default-Agenten; `test_hitl_llm_switch.py` prüft mit dem Standard-Agenten `/llm set qwen`, einen regulären Qwen-Chatturn anhand der LLM-Statusmetadaten und den Rückwechsel. `test_serena_mcp.py` startet Serena direkt per stdio-MCP, lokalisiert `AvalonState` und gibt alle statisch auflösbaren Referenzen aus. Ohne Aktivierung werden sie übersprungen.
 - UI/User-Konfiguration: `test_ui_config_contract.py`, `test_portrait_assets_contract.py`, `test_user_config.py`, `test_config.py`, `test_health.py`.
 - Commands/MCP/Musik/Web/Workflow/Content/File/Mail: `test_commands.py`, `test_mcp_music.py`, `test_mcp_web.py`, `test_mcp_content.py`, `test_audio_creation_service.py`, `test_file_copy.py`, `test_mail.py`, Workflow-MCP-/Service-/Runtime-Contract-Tests, `test_web_search_service.py`, `test_music_service.py`, `test_music_repository.py`, `test_music_adapters.py`; Agent-/MCP-/ToolRunner-Tests prüfen Bearer→Agent-Auflösung, agent-spezifische Discovery, zentrale Authorization, generischen Dispatch, Request-`_meta`-Kontext, Caching und Call-Deduplizierung. Mail-Tests prüfen Providerwechsel, Gmail-Metadaten/Thread-Suche, Special-Use-Ordner und Zeitgrenzen per Fake-IMAP. Integrationen: `tests/integration/test_music_mcp.py`; `test_api_documentation.py` generiert deterministisch `docs/api/openapi.json`, `fastapi.md` und `mcp.md` aus den tatsächlichen FastAPI- und MCP-Contracts; opt-in MCP/Ollama-Spike `test_mcp_ollama_tool_calling_spike.py` mit bewusst volatiler lokaler Modellmatrix.
-- Frontend: `tests/frontend/App.spec.ts`, `ChatWindow.spec.ts`, `ConfirmationWindow.spec.ts`, `ConfirmationGrid.spec.ts`, `useTransientChat.spec.ts`; bei konkreten Flows ggf. auch `backend.spec.ts`, `backend.dialog.spec.ts`, `useTransientChat.dialog.spec.ts`, `MarkdownMessage.spec.ts`, `externalLinks.spec.ts` prüfen. ConfirmationGrid-Tests decken die reale AG-Grid-Grenze einschließlich Modellabbildung, stabiler Row-IDs und Selection-Events ab.
+- Frontend: `tests/frontend/App.spec.ts`, `ChatWindow.spec.ts`, `ManagementWindow.spec.ts`, `ConfirmationWindow.spec.ts`, `ConfirmationGrid.spec.ts`, `useTransientChat.spec.ts`; bei konkreten Flows ggf. auch `backend.spec.ts`, `backend.dialog.spec.ts`, `useTransientChat.dialog.spec.ts`, `MarkdownMessage.spec.ts`, `externalLinks.spec.ts` prüfen. ConfirmationGrid-Tests decken die reale AG-Grid-Grenze einschließlich Modellabbildung, stabiler Row-IDs und Selection-Events ab.
 
 - Fixture `tests/data/german-transcription.wav`: kleine reale faster-whisper-Integration für den CPU/int8-Produktions-STT-Pfad.
 

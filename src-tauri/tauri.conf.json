@@ -37,8 +37,8 @@
         "visible": false
       },
       {
-        "label": "admin",
-        "title": "Admin",
+        "label": "management",
+        "title": "Management",
         "width": 900,
         "height": 620,
         "minWidth": 650,

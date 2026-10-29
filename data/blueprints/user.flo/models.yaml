@@ -1,29 +1,92 @@
-models:
-- key: standard
-  model: gemma4:e4b-it-q4_K_M-ctx32k
-  tool_support: true
-- key: gemma
-  model: gemma4:e4b-it-q4_K_M-ctx32k
-  tool_support: true
-# - key: gemma-small
+ollama_servers:
+- key: notebook
+  base_url: http://127.0.0.1:11434
+  models:
+  - key: default
+    model: gemma4:e4b-it-q4_K_M-ctx32k
+    num_ctx: 32768
+    tool_support: true
+    long_term_memory: true
+  - key: gemma
+    model: gemma4:e4b-it-q4_K_M-ctx32k
+    num_ctx: 32768
+    tool_support: true
+    long_term_memory: true
+  - key: qwen
+    model: qwen3.5:9b-q4_K_M
+    num_ctx: 16384
+    tool_support: true
+    long_term_memory: true
+  - key: uncensored
+    model: hf.co/mradermacher/NeuralDaredevil-8B-abliterated-GGUF:Q4_K_M
+    num_ctx: 16384
+    tool_support: false
+    long_term_memory: false
+  - key: nsfw
+    model: hf.co/mradermacher/L3-8B-Stheno-v3.2-GGUF:Q4_K_M
+    num_ctx: 32768
+    tool_support: false
+    long_term_memory: false
+
+
+# models:
+# - key: standard
 #   model: gemma4:e4b-it-q4_K_M-ctx32k
 #   tool_support: true
-# - key: gemma-large
-#   model: gemma4:12b-it-q4_K_M-ctx16k
+# - key: gemma
+#   model: gemma4:e4b-it-q4_K_M-ctx32k
 #   tool_support: true
-- key: qwen
-  model: qwen3.5:9b-q4_K_M
-  # model: qwen2.5-coder:7b-instruct-ctx16k
-  tool_support: true
-# - key: qwen-small
-#   model: qwen2.5-coder:7b-instruct-ctx16k
+# - key: qwen
+#   model: qwen3.5:9b-q4_K_M
+#   # model: qwen2.5-coder:7b-instruct-ctx16k
 #   tool_support: true
-# - key: qwen-large
-#   model: qwen2.5-coder:14b-instruct-ctx16k
-#   tool_support: true
-- key: uncensored
-  model: hf.co/mradermacher/NeuralDaredevil-8B-abliterated-GGUF:Q4_K_M
-  tool_support: false
-- key: nsfw
-  model: hf.co/mradermacher/L3-8B-Stheno-v3.2-GGUF:Q4_K_M
-  tool_support: false
+# - key: uncensored
+#   model: hf.co/mradermacher/NeuralDaredevil-8B-abliterated-GGUF:Q4_K_M
+#   tool_support: false
+# - key: nsfw
+#   model: hf.co/mradermacher/L3-8B-Stheno-v3.2-GGUF:Q4_K_M
+#   tool_support: false
+
+
+
+# # note to myself: 32k = 32768, 16k = 16384
+# ollama_servers:
+# - key: radagast
+#   base_url: http://127.0.0.2:11434
+#   models:
+#   - key: standard
+#     model: hf.co/bartowski/gemma-4-12b-it-GGUF:Q4_K_M
+#     num_ctx: 32768
+#     tool_support: true
+#     long_term_memory: true
+#   - key: gemma
+#     model: hf.co/bartowski/gemma-4-12b-it-GGUF:Q4_K_M
+#     num_ctx: 32768
+#     tool_support: true
+#     long_term_memory: true
+#   - key: qwen
+#     model: hf.co/bartowski/Qwen2.5-Coder-14B-Instruct-GGUF:Q4_K_M
+#     num_ctx: 16384
+#     tool_support: true
+#     long_term_memory: true
+#   - key: architect
+#     model: hf.co/yuxinlu1/gemma-4-12B-agentic-fable5-composer2.5-v2-3.5x-tau2-GGUF:latest
+#     num_ctx: 32768
+#     tool_support: true
+#     long_term_memory: true
+#   - key: uncensored
+#     model: hf.co/mradermacher/Qwen2.5-14B-Instruct-abliterated-v2-GGUF:Q4_K_M
+#     num_ctx: 16384
+#     tool_support: false
+#     long_term_memory: false
+#   - key: nsfw
+#     model: hf.co/mradermacher/L3-8B-Stheno-v3.2-GGUF:Q4_K_M
+#     num_ctx: 32768
+#     tool_support: false
+#     long_term_memory: false
+# - key: notebook
+#   base_url: http://127.0.0.1:11434
+#   models:
+#   - key: text_embeddings
+#     model: nomic-embed-text:latest
+#     num_ctx: 16384

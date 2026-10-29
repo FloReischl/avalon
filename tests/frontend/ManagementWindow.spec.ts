@@ -41,7 +41,7 @@ vi.mock("../../frontend/src/components/ConfirmationGrid.vue", () => ({
   },
 }));
 
-import AdminWindow from "../../frontend/src/AdminWindow.vue";
+import ManagementWindow from "../../frontend/src/ManagementWindow.vue";
 
 function reactiveRequest(id = "request-1") {
   return { id, sourceLabel: "Agent", context: "web", key: "search", items: ["query"], defaultExpiry: 3600, validityType: "duration" as const };
@@ -67,11 +67,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("AdminWindow", () => {
+describe("ManagementWindow", () => {
   it("shows the Permissions tab and reactive requests as grid rows", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue(null); loadUiConfigMock.mockResolvedValue({});
     getPendingAuthorizationRequestsMock.mockResolvedValue([reactiveRequest()]);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     expect(wrapper.text()).toContain("Permissions");
     expect(wrapper.get('[data-testid="grid-row-request-1"]').text()).toContain("web|search||");
     expect(wrapper.text()).toContain("Approve"); expect(wrapper.text()).toContain("Abort");
@@ -80,7 +80,7 @@ describe("AdminWindow", () => {
   it("reloads reactive confirmations for both broker notifications", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue(null); loadUiConfigMock.mockResolvedValue({});
     getPendingAuthorizationRequestsMock.mockResolvedValue([]);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     const authorizationLoads = getPendingAuthorizationRequestsMock.mock.calls.length;
     const workflowLoads = getPendingWorkflowConfirmationMock.mock.calls.length;
 
@@ -96,7 +96,7 @@ describe("AdminWindow", () => {
   it("uses the selected reactive rows and the shared expiry to approve complete requests", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue(null); loadUiConfigMock.mockResolvedValue({});
     getPendingAuthorizationRequestsMock.mockResolvedValue([reactiveRequest()]);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     await wrapper.get('[data-testid="select-all"]').trigger("click");
     await wrapper.get('[data-testid="approve-reactive"]').trigger("click"); await flushPromises();
     expect(confirmAuthorizationMock).toHaveBeenCalledWith("request-1", [0], expect.any(Number));
@@ -106,7 +106,7 @@ describe("AdminWindow", () => {
     getProactiveConfirmationChatMock.mockResolvedValue({ chatId: 42, agentId: 7 });
     loadAgentBearerTokenMock.mockResolvedValue("token-7");
     getChatPermissionsMock.mockResolvedValue([proactivePermission({ grant: { id: 10, expiresAt: "2026-10-07T18:20:00Z" } })]);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     expect(loadUiConfigMock).not.toHaveBeenCalled();
     expect(wrapper.get('[data-testid="grid-row-1"]').text()).toContain("web|search|✓|");
   });
@@ -115,7 +115,7 @@ describe("AdminWindow", () => {
     getProactiveConfirmationChatMock.mockResolvedValue({ chatId: 42, agentId: 7 }); loadAgentBearerTokenMock.mockResolvedValue("token-7");
     getChatPermissionsMock.mockResolvedValue([proactivePermission(), proactivePermission({ id: 2, key: "copy", validityType: "permanent" })]);
     saveChatPermissionMock.mockResolvedValue({});
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     await wrapper.get('[data-testid="select-all"]').trigger("click");
     await wrapper.get('[data-testid="approve-proactive"]').trigger("click"); await flushPromises();
     expect(saveChatPermissionMock).toHaveBeenCalledWith(42, 1, true, expect.any(String));
@@ -125,7 +125,7 @@ describe("AdminWindow", () => {
   it("keeps proactive range permissions read-only", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue({ chatId: 42, agentId: 7 }); loadAgentBearerTokenMock.mockResolvedValue("token-7");
     getChatPermissionsMock.mockResolvedValue([proactivePermission({ validityType: "range", readOnly: true })]);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     await wrapper.get('[data-testid="select-all"]').trigger("click");
     await wrapper.get('[data-testid="approve-proactive"]').trigger("click"); await flushPromises();
     expect(saveChatPermissionMock).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe("AdminWindow", () => {
   it("revokes an unapproved proactive permission without a UI error", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue({ chatId: 42, agentId: 7 }); loadAgentBearerTokenMock.mockResolvedValue("token-7");
     getChatPermissionsMock.mockResolvedValue([proactivePermission()]); saveChatPermissionMock.mockResolvedValue({});
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     await wrapper.get('[data-testid="select-all"]').trigger("click");
     await wrapper.get('[data-testid="revoke-proactive"]').trigger("click"); await flushPromises();
     expect(saveChatPermissionMock).toHaveBeenCalledWith(42, 1, false, undefined);
@@ -145,7 +145,7 @@ describe("AdminWindow", () => {
     getProactiveConfirmationChatMock.mockResolvedValue({ chatId: 42, agentId: 7 }); loadAgentBearerTokenMock.mockResolvedValue("token-7");
     getChatPermissionsMock.mockResolvedValue([proactivePermission()]); saveChatPermissionMock.mockRejectedValue(new Error("offline"));
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     await wrapper.get('[data-testid="select-all"]').trigger("click"); await wrapper.get('[data-testid="approve-proactive"]').trigger("click"); await flushPromises();
     expect(getChatPermissionsMock).toHaveBeenCalledTimes(2);
     expect(wrapper.text()).toContain("Permissions konnten nicht geändert werden.");
@@ -155,7 +155,7 @@ describe("AdminWindow", () => {
   it("keeps reactive reload recovery after UI configuration failure", async () => {
     vi.useFakeTimers(); getProactiveConfirmationChatMock.mockResolvedValue(null);
     loadUiConfigMock.mockRejectedValueOnce(new Error("offline")); getPendingAuthorizationRequestsMock.mockResolvedValue([]);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     expect(wrapper.text()).toContain("Permissions konnten nicht geladen werden.");
     loadUiConfigMock.mockResolvedValue({}); await vi.advanceTimersByTimeAsync(500); await flushPromises();
     expect(wrapper.text()).toContain("Keine offenen Permissions.");
@@ -169,7 +169,7 @@ describe("AdminWindow", () => {
     getChatPermissionsMock.mockResolvedValue([proactivePermission()]);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     expect(wrapper.text()).toContain("Permissions konnten nicht geladen werden.");
 
     loadAgentBearerTokenMock.mockResolvedValue("token-7");
@@ -184,7 +184,7 @@ describe("AdminWindow", () => {
   it("leaves permissions unchanged when Close is used", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue(null); loadUiConfigMock.mockResolvedValue({});
     getPendingAuthorizationRequestsMock.mockResolvedValue([reactiveRequest()]);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     await wrapper.get('[data-testid="close-confirmation"]').trigger("click");
     expect(hideConfirmationWindowMock).toHaveBeenCalledOnce();
     expect(confirmAuthorizationMock).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe("AdminWindow", () => {
         { key: "title", label: "Title", type: "str", nullable: false, editable: true, visible: true },
       ] }, rows: [{ internal: "4711", title: "Foo", avalon_confirmation: "unconfirmed" }],
     });
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     expect(wrapper.text()).toContain("Confirmations");
     expect(wrapper.text()).toContain("Review topics");
     const grid = wrapper.getComponent({ name: "ConfirmationGrid" });
@@ -214,7 +214,7 @@ describe("AdminWindow", () => {
     getProactiveConfirmationChatMock.mockResolvedValue(null); loadUiConfigMock.mockResolvedValue({}); getPendingAuthorizationRequestsMock.mockResolvedValue([]);
     const confirmation = { id: "confirmation-1", executionId: 4, schema: { title: "Review", columns: [{ key: "title", type: "str", nullable: false, editable: true, visible: true }] }, rows: [{ title: "Foo", avalon_confirmation: "unconfirmed" }] };
     getPendingWorkflowConfirmationMock.mockResolvedValue(confirmation);
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     expect(wrapper.get('[data-testid="confirm-workflow"]').attributes("disabled")).toBeDefined();
     await wrapper.get('[data-testid="confirmation-grid"] [data-testid="select-all"]').trigger("click");
     await wrapper.get('[data-testid="approve-workflow"]').trigger("click"); await flushPromises();
@@ -226,7 +226,7 @@ describe("AdminWindow", () => {
   it("cancels a workflow confirmation before hiding the window", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue(null); loadUiConfigMock.mockResolvedValue({}); getPendingAuthorizationRequestsMock.mockResolvedValue([]);
     getPendingWorkflowConfirmationMock.mockResolvedValue({ id: "confirmation-1", executionId: 4, schema: { title: "Review", columns: [] }, rows: [] });
-    const wrapper = mount(AdminWindow); await flushPromises();
+    const wrapper = mount(ManagementWindow); await flushPromises();
     await wrapper.get('[data-testid="cancel-workflow"]').trigger("click"); await flushPromises();
     expect(cancelWorkflowConfirmationMock).toHaveBeenCalledWith("confirmation-1");
     expect(hideConfirmationWindowMock).toHaveBeenCalled();
@@ -234,14 +234,14 @@ describe("AdminWindow", () => {
 });
 
 
-describe("Admin logs", () => {
+describe("Management logs", () => {
   it("streams records, deduplicates and aborts on leaving the tab", async () => {
     getProactiveConfirmationChatMock.mockResolvedValue(null);
     loadUiConfigMock.mockResolvedValue({});
     getPendingAuthorizationRequestsMock.mockResolvedValue([]);
     getAdminLogsMock.mockResolvedValue({ records: [{ sequence: 1, line: "first\ntraceback" }], sequence: 1 });
     streamAdminLogsMock.mockImplementation(() => new Promise(() => {}));
-    const wrapper = mount(AdminWindow);
+    const wrapper = mount(ManagementWindow);
     await flushPromises();
     await wrapper.findAll("button").find((button) => button.text() === "Logs")!.trigger("click"); await flushPromises();
     const [sequence, signal, handlers] = streamAdminLogsMock.mock.lastCall!;
@@ -262,7 +262,7 @@ describe("Admin logs", () => {
     getAdminLogsMock.mockReset().mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce({ records: [], sequence: 0 });
     streamAdminLogsMock.mockReset().mockImplementation(() => new Promise(() => {}));
-    const wrapper = mount(AdminWindow);
+    const wrapper = mount(ManagementWindow);
     await flushPromises();
     vi.useFakeTimers();
     await wrapper.findAll("button").find((button) => button.text() === "Logs")!.trigger("click");
@@ -281,7 +281,7 @@ describe("Admin logs", () => {
     loadUiConfigMock.mockResolvedValue({});
     getPendingAuthorizationRequestsMock.mockResolvedValue([]);
     getAdminLogsMock.mockReset().mockRejectedValue(new Error("offline"));
-    const wrapper = mount(AdminWindow);
+    const wrapper = mount(ManagementWindow);
     await flushPromises();
     vi.useFakeTimers();
     await wrapper.findAll("button").find((button) => button.text() === "Logs")!.trigger("click");

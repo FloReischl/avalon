@@ -4,7 +4,7 @@ import { createApp } from "vue";
 
 import App from "./App.vue";
 import ChatWindow from "./ChatWindow.vue";
-import AdminWindow from "./AdminWindow.vue";
+import ManagementWindow from "./ManagementWindow.vue";
 import "./styles.css";
 
 async function bootstrap() {
@@ -13,13 +13,13 @@ async function bootstrap() {
     ? getCurrentWindow()
     : undefined;
   const isChatWindow = currentWindow?.label === "chat";
-  const isAdminWindow = currentWindow?.label === "admin";
+  const isManagementWindow = currentWindow?.label === "management";
 
   if (currentWindow && isChatWindow) {
     await currentWindow.setTitle("New Chat - Avalon");
   }
 
-  createApp(isAdminWindow ? AdminWindow : isChatWindow ? ChatWindow : App).mount("#app");
+  createApp(isManagementWindow ? ManagementWindow : isChatWindow ? ChatWindow : App).mount("#app");
 }
 
 void bootstrap().catch((error) => {
