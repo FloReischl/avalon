@@ -14,7 +14,6 @@ from app.api.schemas import (
 from app.commands.llm_set import (
     LlmCommand,
     LlmSwitchConflictError,
-    UnavailableLlmError,
     UnknownLlmError,
 )
 from app.runtime.ollama import OllamaRuntime
@@ -51,7 +50,7 @@ async def set_llm(request: SetLlmRequest) -> LlmStatusResponse:
 
     try:
         await command.switch(request.key)
-    except (UnknownLlmError, UnavailableLlmError) as exc:
+    except UnknownLlmError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),

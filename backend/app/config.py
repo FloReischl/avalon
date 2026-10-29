@@ -13,7 +13,9 @@ class LlmConfig:
     """One selectable Ollama model."""
 
     key: str
+    base_url: str
     model: str
+    num_ctx: int
     tool_support: bool = False
 
 
@@ -33,7 +35,6 @@ class Settings:
     context_compression_chars_per_token: int = 3
     context_compression_protected_roundtrips: int = 2
     context_compression_max_attempts: int = 3
-    ollama_host: str = "127.0.0.1:11434"
     tts_engine: str = "kokoro"
     tts_device: str = "auto"
 

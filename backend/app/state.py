@@ -32,7 +32,7 @@ class AvalonState:
 
         self._current_avatar = avatars_config.standard_avatar
         self._current_llm = next(
-            llm for llm in self._llm_models if llm.key == "standard"
+            llm for llm in self._llm_models if llm.key == "default"
         )
         self._llm_inference_count = 0
         self._llm_switch_active = False

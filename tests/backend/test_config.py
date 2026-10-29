@@ -8,12 +8,6 @@ def test_local_api_address_is_fixed() -> None:
     assert settings.api_port == 8095
     assert settings.music_db_path == "/media/flo/2TB_SSD/music/mp3db.sqlite3"
 
-
-
-def test_ollama_runtime_settings_are_recorded() -> None:
-    assert settings.ollama_host == "127.0.0.1:11434"
-
-
 def test_chatterbox_tts_settings_are_recorded() -> None:
     assert settings.tts_device == "auto"
     assert settings.tts_chatterbox_reference_audio == "data/tts/chatterbox/frieda1.wav"

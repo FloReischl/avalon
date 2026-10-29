@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
-from app.config import LlmConfig, configure_logging, settings
+from app.config import configure_logging, settings
 from app.avatars_config import initialize_avatars_config
 from app.models_config import initialize_models_config
 from app.mcp.server import create_mcp_server
@@ -23,7 +23,6 @@ from app.persistence.web_read_history_repository import WebReadHistoryRepository
 from app.persistence.scheduled_task_repository import ScheduledTaskRepository
 from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
-from app.runtime.ollama import OllamaRuntime
 from app.state import get_avalon_state, initialize_avalon_state
 from app.user_config import initialize_user_config
 from app.user_settings import initialize_user_settings
@@ -38,37 +37,6 @@ from app.mcp.client import HttpMcpToolClient
 
 
 logger = logging.getLogger(__name__)
-
-
-async def validate_configured_llms(
-    runtime: OllamaRuntime,
-    llm_models: tuple[LlmConfig, ...],
-) -> None:
-    """Validate configured Ollama models required by this process."""
-    standard = next(
-        llm for llm in llm_models if llm.key == "standard"
-    )
-
-    if not await runtime.model_exists(standard.model):
-        logger.error(
-            "[startup] required LLM '%s' is unavailable: %s",
-            standard.key,
-            standard.model,
-        )
-        raise RuntimeError(
-            f"Required LLM '{standard.key}' is unavailable: {standard.model}"
-        )
-
-    for llm in llm_models:
-        if llm.key == "standard":
-            continue
-
-        if not await runtime.model_exists(llm.model):
-            logger.warning(
-                "[startup] optional LLM '%s' is unavailable: %s",
-                llm.key,
-                llm.model,
-            )
 
 
 @asynccontextmanager
@@ -89,7 +57,6 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
                 agents_config,
             )
 
-            await validate_configured_llms(OllamaRuntime(), models_config.llm_models)
             run_migrations()
             engine = create_database_engine()
             try:

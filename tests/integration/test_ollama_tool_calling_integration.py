@@ -12,12 +12,14 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app.config import settings
+from app.models_config import load_models_config
 from app.runtime.ollama import OllamaRuntime
 from app.services.tool_runner import ToolRunner
 
 
 pytestmark = pytest.mark.integration
+
+OLLAMA_BASE_URL = load_models_config().llm_models[0].base_url
 
 _RUN_ENVIRONMENT_VARIABLE = "AVALON_RUN_TOOL_CALL_INTEGRATION"
 _MODELS = (
@@ -82,7 +84,7 @@ class _TracingToolRuntime:
 
 async def _stop_active_ollama_models() -> None:
     """Unload every model currently resident in Ollama before one heavy test."""
-    ollama_url = f"http://{settings.ollama_host}"
+    ollama_url = OLLAMA_BASE_URL
     async with httpx.AsyncClient(timeout=120.0) as client:
         response = await client.get(f"{ollama_url}/api/ps")
         response.raise_for_status()

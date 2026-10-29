@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 
-from app.config import settings
+from app.config import LlmConfig
 from app.runtime.base import ModelRuntime
 from app.state import AvalonState, get_avalon_state
 
@@ -72,64 +72,15 @@ class OllamaRuntime(ModelRuntime):
         )
 
     @asynccontextmanager
-    async def _inference_model(self) -> AsyncIterator[str]:
+    async def _inference_model(self) -> AsyncIterator[LlmConfig]:
         state = self._state()
         if state.llm_switch_active:
             raise RuntimeError("LLM switch is in progress.")
         state.begin_llm_inference()
         try:
-            yield state.current_llm.model
+            yield state.current_llm
         finally:
             state.end_llm_inference()
-
-    async def model_exists(self, model: str) -> bool:
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.post(
-                    f"http://{settings.ollama_host}/api/show",
-                    json={"model": model},
-                )
-                response.raise_for_status()
-                return True
-        except (httpx.RequestError, httpx.HTTPStatusError):
-            return False
-
-    async def health(self) -> bool:
-        return await self.model_exists(self._state().current_llm.model)
-
-    async def unload_model(self, model: str) -> None:
-        try:
-            async with httpx.AsyncClient(timeout=120.0) as client:
-                response = await client.post(
-                    f"http://{settings.ollama_host}/api/generate",
-                    json={"model": model, "keep_alive": 0},
-                )
-                response.raise_for_status()
-        except (httpx.RequestError, httpx.HTTPStatusError) as exc:
-            logger.exception("[ollama] model unload failed for model %s", model)
-            raise RuntimeError(f"Ollama error: {exc}") from exc
-
-    async def warm_up_model(self, model: str) -> None:
-        try:
-            async with httpx.AsyncClient(timeout=120.0) as client:
-                response = await client.post(
-                    f"http://{settings.ollama_host}/api/chat",
-                    json={
-                        "model": model,
-                        "messages": [{"role": "user", "content": "Hallo"}],
-                        "stream": False,
-                        "keep_alive": OLLAMA_KEEP_ALIVE,
-                    },
-                )
-                response.raise_for_status()
-                message = response.json().get("message")
-                if not isinstance(message, dict) or not isinstance(
-                    message.get("content"), str
-                ):
-                    raise ValueError("Invalid Ollama response")
-        except (httpx.RequestError, httpx.HTTPStatusError, ValueError) as exc:
-            logger.exception("[ollama] model warm-up failed for model %s", model)
-            raise RuntimeError(f"Ollama error: {exc}") from exc
 
     async def warm_up(self) -> None:
         await self.generate_text("Hallo")
@@ -147,12 +98,13 @@ class OllamaRuntime(ModelRuntime):
             try:
                 async with httpx.AsyncClient(timeout=120.0) as client:
                     response = await client.post(
-                        f"http://{settings.ollama_host}/api/chat",
+                        f"{model.base_url}/api/chat",
                         json={
-                            "model": model,
+                            "model": model.model,
                             "messages": messages,
                             "stream": False,
                             "keep_alive": OLLAMA_KEEP_ALIVE,
+                            "options": {"num_ctx": model.num_ctx},
                         },
                     )
                     response.raise_for_status()
@@ -164,7 +116,7 @@ class OllamaRuntime(ModelRuntime):
                         raise ValueError("Invalid Ollama response")
                     return text
             except (httpx.RequestError, httpx.HTTPStatusError, ValueError) as exc:
-                logger.exception("[ollama] text message generation failed for model %s", model)
+                logger.exception("[ollama] text message generation failed for model %s", model.model)
                 raise RuntimeError(f"Ollama error: {exc}") from exc
 
     async def generate_text_stream(
@@ -177,16 +129,17 @@ class OllamaRuntime(ModelRuntime):
             try:
                 async with httpx.AsyncClient(timeout=120.0) as client:
                     request = {
-                        "model": model,
+                        "model": model.model,
                         "messages": messages,
                         "stream": True,
                         "keep_alive": OLLAMA_KEEP_ALIVE,
+                        "options": {"num_ctx": model.num_ctx},
                     }
                     if think is not None:
                         request["think"] = think
                     async with client.stream(
                         "POST",
-                        f"http://{settings.ollama_host}/api/chat",
+                        f"{model.base_url}/api/chat",
                         json=request,
                     ) as response:
                         response.raise_for_status()
@@ -208,7 +161,7 @@ class OllamaRuntime(ModelRuntime):
                         if not received_content:
                             raise ValueError("Ollama stream response was empty")
             except (httpx.RequestError, httpx.HTTPStatusError, ValueError) as exc:
-                logger.exception("[ollama] text stream generation failed for model %s", model)
+                logger.exception("[ollama] text stream generation failed for model %s", model.model)
                 raise RuntimeError(f"Ollama error: {exc}") from exc
 
     async def generate_tool_response_stream(
@@ -227,18 +180,19 @@ class OllamaRuntime(ModelRuntime):
                 async with httpx.AsyncClient(timeout=120.0) as client:
                     async with client.stream(
                         "POST",
-                        f"http://{settings.ollama_host}/api/chat",
+                        f"{model.base_url}/api/chat",
                         json={
-                            "model": model,
+                            "model": model.model,
                             "messages": messages,
                             "tools": tools,
                             "stream": True,
                             "keep_alive": OLLAMA_KEEP_ALIVE,
+                            "options": {"num_ctx": model.num_ctx},
                         },
                     ) as response:
                         response.raise_for_status()
 
-                        is_qwen_coder = model == "qwen2.5-coder" or model.startswith(
+                        is_qwen_coder = model.model == "qwen2.5-coder" or model.model.startswith(
                             "qwen2.5-coder:"
                         )
                         qwen_content: list[str] = []
@@ -278,12 +232,12 @@ class OllamaRuntime(ModelRuntime):
                                 complete_message["tool_calls"] = qwen_tool_calls
 
                             normalized = _normalize_qwen_text_tool_call(
-                                model, complete_message
+                                model.model, complete_message
                             )
                             if normalized.get("content") or normalized.get("tool_calls"):
                                 yield normalized
             except (httpx.RequestError, httpx.HTTPStatusError, ValueError) as exc:
-                logger.exception("[ollama] tool response stream failed for model %s", model)
+                logger.exception("[ollama] tool response stream failed for model %s", model.model)
                 raise RuntimeError(f"Ollama error: {exc}") from exc
 
     async def generate_tool_response(
@@ -296,20 +250,21 @@ class OllamaRuntime(ModelRuntime):
             try:
                 async with httpx.AsyncClient(timeout=120.0) as client:
                     response = await client.post(
-                        f"http://{settings.ollama_host}/api/chat",
+                        f"{model.base_url}/api/chat",
                         json={
-                            "model": model,
+                            "model": model.model,
                             "messages": messages,
                             "tools": tools,
                             "stream": False,
                             "keep_alive": OLLAMA_KEEP_ALIVE,
+                            "options": {"num_ctx": model.num_ctx},
                         },
                     )
                     response.raise_for_status()
                     message = response.json().get("message")
                     if not isinstance(message, dict):
                         raise ValueError("Invalid Ollama tool response")
-                    return _normalize_qwen_text_tool_call(model, message)
+                    return _normalize_qwen_text_tool_call(model.model, message)
             except (httpx.RequestError, httpx.HTTPStatusError, ValueError) as exc:
-                logger.exception("[ollama] tool response generation failed for model %s", model)
+                logger.exception("[ollama] tool response generation failed for model %s", model.model)
                 raise RuntimeError(f"Ollama error: {exc}") from exc

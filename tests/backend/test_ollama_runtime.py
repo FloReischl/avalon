@@ -6,11 +6,11 @@ import pytest
 from httpx import ConnectError
 from pytest_httpx import HTTPXMock
 
-from app.config import LlmConfig, settings
+from app.config import LlmConfig
 from app.runtime.ollama import OllamaRuntime, _normalize_qwen_text_tool_call
 
 
-STANDARD_LLM = LlmConfig(key="standard", model="test:standard", tool_support=True)
+STANDARD_LLM = LlmConfig(key="default", base_url="http://notebook:11434", model="test:default", num_ctx=32768, tool_support=True)
 
 
 class FakeRuntimeState:
@@ -40,118 +40,18 @@ def runtime_state(
 
 
 @pytest.mark.asyncio
-async def test_health_returns_true_when_model_is_available(
-    httpx_mock: HTTPXMock,
-) -> None:
-    httpx_mock.add_response(
-        method="POST",
-        match_json={"model": STANDARD_LLM.model},
-        url=f"http://{settings.ollama_host}/api/show",
-        json={"details": {"format": "gguf"}},
-    )
-
-    runtime = OllamaRuntime()
-
-    assert await runtime.health() is True
-
-
-@pytest.mark.asyncio
-async def test_health_returns_false_when_model_is_missing(
-    httpx_mock: HTTPXMock,
-) -> None:
-    httpx_mock.add_response(
-        method="POST",
-        url=f"http://{settings.ollama_host}/api/show",
-        match_json={"model": STANDARD_LLM.model},
-        status_code=404,
-        json={"error": "model not found"},
-    )
-
-    runtime = OllamaRuntime()
-
-    assert await runtime.health() is False
-
-
-@pytest.mark.asyncio
-async def test_health_returns_false_when_ollama_is_unreachable(
-    httpx_mock: HTTPXMock,
-) -> None:
-    httpx_mock.add_exception(
-        ConnectError("connection failed"),
-        method="POST",
-        url=f"http://{settings.ollama_host}/api/show",
-    )
-
-    runtime = OllamaRuntime()
-
-    assert await runtime.health() is False
-
-
-@pytest.mark.asyncio
-async def test_model_exists_checks_explicit_model(
-    httpx_mock: HTTPXMock,
-) -> None:
-    model = "example:model"
-    httpx_mock.add_response(
-        method="POST",
-        match_json={"model": model},
-        url=f"http://{settings.ollama_host}/api/show",
-        json={"details": {"format": "gguf"}},
-    )
-
-    assert await OllamaRuntime().model_exists(model) is True
-
-
-@pytest.mark.asyncio
-async def test_unload_model_uses_zero_keep_alive(
-    httpx_mock: HTTPXMock,
-) -> None:
-    model = "example:model"
-    httpx_mock.add_response(
-        method="POST",
-        url=f"http://{settings.ollama_host}/api/generate",
-        match_json={
-            "model": model,
-            "keep_alive": 0,
-        },
-        json={"done": True},
-    )
-
-    await OllamaRuntime().unload_model(model)
-
-
-@pytest.mark.asyncio
-async def test_warm_up_model_uses_explicit_model(
-    httpx_mock: HTTPXMock,
-) -> None:
-    model = "example:model"
-    httpx_mock.add_response(
-        method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
-        match_json={
-            "model": model,
-            "messages": [{"role": "user", "content": "Hallo"}],
-            "stream": False,
-            "keep_alive": "1h",
-        },
-        json={"message": {"role": "assistant", "content": "Hallo"}},
-    )
-
-    await OllamaRuntime().warm_up_model(model)
-
-
-@pytest.mark.asyncio
 async def test_warm_up_uses_stateless_text_generation(
     httpx_mock: HTTPXMock,
 ) -> None:
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         match_json={
             "model": STANDARD_LLM.model,
             "messages": [{"role": "user", "content": "Hallo"}],
             "stream": False,
             "keep_alive": "1h",
+            "options": {"num_ctx": STANDARD_LLM.num_ctx},
         },
         json={"message": {"role": "assistant", "content": "Hallo"}},
     )
@@ -166,19 +66,22 @@ async def test_generate_tool_response_normalizes_qwen_text_json_tool_call(
 ) -> None:
     runtime_state.current_llm = LlmConfig(
         key="qwen",
+        base_url="http://server:11434",
         model="qwen2.5-coder:7b-instruct-ctx16k",
+        num_ctx=16384,
     )
     messages = [{"role": "user", "content": "Suche Avalon."}]
     tools = [{"type": "function", "function": {"name": "web.search"}}]
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{runtime_state.current_llm.base_url}/api/chat",
         match_json={
             "model": runtime_state.current_llm.model,
             "messages": messages,
             "tools": tools,
             "stream": False,
             "keep_alive": "1h",
+            "options": {"num_ctx": runtime_state.current_llm.num_ctx},
         },
         json={
             "message": {
@@ -240,12 +143,13 @@ async def test_generate_text_returns_response(
 ) -> None:
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         match_json={
             "model": STANDARD_LLM.model,
             "messages": [{"role": "user", "content": "Hallo"}],
             "stream": False,
             "keep_alive": "1h",
+            "options": {"num_ctx": STANDARD_LLM.num_ctx},
         },
         json={"message": {"role": "assistant", "content": "Hallo Flo"}},
     )
@@ -269,12 +173,13 @@ async def test_generate_text_messages_passes_messages_unchanged(
     ]
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         match_json={
             "model": STANDARD_LLM.model,
             "messages": messages,
             "stream": False,
             "keep_alive": "1h",
+            "options": {"num_ctx": STANDARD_LLM.num_ctx},
         },
         json={"message": {"role": "assistant", "content": "Hallo Flo"}},
     )
@@ -291,7 +196,7 @@ async def test_generate_text_raises_runtime_error_when_ollama_is_unreachable(
     httpx_mock.add_exception(
         ConnectError("connection failed"),
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
     )
 
     runtime = OllamaRuntime()
@@ -306,7 +211,7 @@ async def test_generate_text_raises_runtime_error_for_invalid_response(
 ) -> None:
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         json={"message": {"role": "assistant", "content": ""}},
     )
 
@@ -327,12 +232,13 @@ async def test_generate_text_stream_includes_context_and_returns_chunks_in_order
     ]
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         match_json={
             "model": STANDARD_LLM.model,
             "messages": messages,
             "stream": True,
             "keep_alive": "1h",
+            "options": {"num_ctx": STANDARD_LLM.num_ctx},
         },
         content=(
             b'{"message":{"role":"assistant","content":"Du "},"done":false}\n'
@@ -358,7 +264,7 @@ async def test_generate_text_stream_skips_empty_chunks(
     messages = [{"role": "user", "content": "Hallo"}]
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         content=(
             b'{"message":{"role":"assistant","content":""},"done":false}\n'
             b'{"message":{"role":"assistant","content":"Hallo"},"done":false}\n'
@@ -383,12 +289,13 @@ async def test_generate_text_stream_sends_think_option_only_when_requested(
     messages = [{"role": "user", "content": "Komprimiere"}]
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         match_json={
             "model": STANDARD_LLM.model,
             "messages": messages,
             "stream": True,
             "keep_alive": "1h",
+            "options": {"num_ctx": STANDARD_LLM.num_ctx},
             "think": False,
         },
         content=b'{"message":{"role":"assistant","content":"{}"},"done":true}\n',
@@ -411,7 +318,7 @@ async def test_generate_text_stream_raises_runtime_error_for_empty_response(
     messages = [{"role": "user", "content": "Hallo"}]
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         content=b'{"message":{"role":"assistant","content":""},"done":true}\n',
     )
 
@@ -431,7 +338,7 @@ async def test_generate_text_stream_raises_runtime_error_for_invalid_chunk(
     messages = [{"role": "user", "content": "Hallo"}]
     httpx_mock.add_response(
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
         content=(
             b'{"message":{"role":"assistant","content":42},"done":false}\n'
         ),
@@ -454,7 +361,7 @@ async def test_generate_text_stream_raises_runtime_error_when_ollama_is_unreacha
     httpx_mock.add_exception(
         ConnectError("connection failed"),
         method="POST",
-        url=f"http://{settings.ollama_host}/api/chat",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
     )
 
     runtime = OllamaRuntime()

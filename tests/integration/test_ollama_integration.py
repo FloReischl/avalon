@@ -9,23 +9,20 @@ from app.runtime.ollama import OllamaRuntime
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_ollama_runtime_integration():
-    standard = next(
+    default = next(
         llm
         for llm in load_models_config(
             Path(__file__).resolve().parents[2] / "data/blueprints/user.flo/models.yaml"
         ).llm_models
-        if llm.key == "standard"
+        if llm.key == "default"
     )
     state = SimpleNamespace(
-        current_llm=standard,
+        current_llm=default,
         llm_switch_active=False,
         begin_llm_inference=lambda: None,
         end_llm_inference=lambda: None,
     )
     runtime = OllamaRuntime(lambda: state)
-
-    # Check health
-    assert await runtime.health(), "Ollama is not reachable or the model is not available."
 
     # Generate text
     prompt = "Was ist die Hauptstadt von Deutschland?"

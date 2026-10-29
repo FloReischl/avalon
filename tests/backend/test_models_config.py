@@ -14,13 +14,38 @@ def write_models(path: Path, content: str) -> Path:
 
 
 def valid_models() -> str:
-    return "models:\n- key: standard\n  model: test:standard\n  tool_support: true\n"
+    return (
+        "ollama_servers:\n"
+        "- key: notebook\n"
+        "  base_url: http://127.0.0.1:11434\n"
+        "  models:\n"
+        "  - key: default\n"
+        "    model: test:default\n"
+        "    num_ctx: 32768\n"
+        "    tool_support: true\n"
+        "    long_term_memory: true\n"
+        "- key: server\n"
+        "  base_url: http://server:11434\n"
+        "  models:\n"
+        "  - key: qwen\n"
+        "    model: test:qwen\n"
+        "    num_ctx: 16384\n"
+        "    tool_support: true\n"
+        "    long_term_memory: false\n"
+    )
 
 
 def test_loads_valid_models_and_tool_support(tmp_path: Path) -> None:
     config = load_models_config(write_models(tmp_path / "models.yaml", valid_models()))
-    assert config.llm_models[0].key == "standard"
+    assert config.llm_models[0].key == "default"
+    assert config.llm_models[0].base_url == "http://127.0.0.1:11434"
+    assert config.llm_models[0].model == "test:default"
+    assert config.llm_models[0].num_ctx == 32768
     assert config.llm_models[0].tool_support is True
+    assert config.ollama_servers[0].models[0].long_term_memory is True
+    assert config.llm_models[1].key == "qwen"
+    assert config.llm_models[1].base_url == "http://server:11434"
+    assert config.ollama_servers[1].models[0].long_term_memory is False
 
 
 def test_missing_file_is_fatal(tmp_path: Path) -> None:
@@ -28,21 +53,33 @@ def test_missing_file_is_fatal(tmp_path: Path) -> None:
         load_models_config(tmp_path / "missing.yaml")
 
 
-@pytest.mark.parametrize("content", ["models: [", "models: []", "models:\n- model: x\n  tool_support: true", "models:\n- key: standard\n  tool_support: true", "models:\n- key: standard\n  model: x", "models:\n- key: '   '\n  model: x\n  tool_support: true", "models:\n- key: standard\n  model: '   '\n  tool_support: true", "models:\n- key: standard\n  model: x\n  tool_support: true\n- key: standard\n  model: y\n  tool_support: false", "models:\n- key: other\n  model: x\n  tool_support: true", "models:\n- key: standard\n  model: x\n  tool_support: true\n  unknown: value"])
+@pytest.mark.parametrize("content", ["ollama_servers: [", "ollama_servers: []", "ollama_servers:\n- key: notebook\n  models: []", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: default\n    model: x\n    num_ctx: 1\n    tool_support: true", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: default\n    model: x\n    num_ctx: 1\n    tool_support: true\n    long_term_memory: true\n  - key: default\n    model: y\n    num_ctx: 1\n    tool_support: false\n    long_term_memory: false", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: other\n    model: x\n    num_ctx: 1\n    tool_support: true\n    long_term_memory: true", "models:\n- key: default\n  model: x\n  num_ctx: 1\n  tool_support: true\n  long_term_memory: true"])
 def test_rejects_invalid_models_config(tmp_path: Path, content: str) -> None:
     with pytest.raises((ValidationError, yaml.YAMLError)):
         load_models_config(write_models(tmp_path / "models.yaml", content))
 
 
-def test_tool_support_must_be_boolean() -> None:
+def test_model_flags_must_be_boolean() -> None:
     with pytest.raises(ValidationError):
-        ModelsConfig.model_validate({"models": [{"key": "standard", "model": "x", "tool_support": "true"}]})
+        ModelsConfig.model_validate({"ollama_servers": [{"key": "notebook", "base_url": "http://localhost", "models": [{"key": "default", "model": "x", "num_ctx": 1, "tool_support": "true", "long_term_memory": True}]}]})
+
+
+def test_rejects_duplicate_model_keys_across_servers() -> None:
+    with pytest.raises(ValidationError, match="Model keys must be unique"):
+        ModelsConfig.model_validate(
+            {
+                "ollama_servers": [
+                    {"key": "notebook", "base_url": "http://notebook", "models": [{"key": "default", "model": "a", "num_ctx": 1, "tool_support": True, "long_term_memory": False}]},
+                    {"key": "server", "base_url": "http://server", "models": [{"key": "default", "model": "b", "num_ctx": 1, "tool_support": True, "long_term_memory": False}]},
+                ]
+            }
+        )
 
 
 def test_initialize_once(tmp_path: Path) -> None:
     models_config_module._models_config = None
     first = write_models(tmp_path / "first.yaml", valid_models())
-    second = write_models(tmp_path / "second.yaml", valid_models().replace("test:standard", "test:second"))
+    second = write_models(tmp_path / "second.yaml", valid_models().replace("test:default", "test:second"))
     initialized = initialize_models_config(first)
     assert initialize_models_config(second) is initialized
     assert get_models_config() is initialized

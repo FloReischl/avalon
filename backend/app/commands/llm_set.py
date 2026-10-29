@@ -1,14 +1,7 @@
-import logging
-
 from app.runtime.ollama import OllamaRuntime
 from app.state import AvalonState
 
 from .base import CommandContext
-
-
-
-logger = logging.getLogger(__name__)
-
 
 class LlmSwitchConflictError(RuntimeError):
     """Raised when the runtime cannot accept a model switch right now."""
@@ -16,10 +9,6 @@ class LlmSwitchConflictError(RuntimeError):
 
 class UnknownLlmError(ValueError):
     """Raised when a configured LLM key cannot be found."""
-
-
-class UnavailableLlmError(ValueError):
-    """Raised when a configured LLM is not available in the runtime."""
 
 
 class LlmCommand:
@@ -63,32 +52,6 @@ class LlmCommand:
 
         self._state.begin_llm_switch()
         try:
-            if not await self._runtime.model_exists(target.model):
-                raise UnavailableLlmError(f"LLM '{key}' is unavailable.")
-
-            await self._runtime.unload_model(current.model)
-
-            try:
-                await self._runtime.warm_up_model(target.model)
-            except Exception as target_error:
-                logger.exception(
-                    "Failed to warm up target LLM '%s'",
-                    target.key,
-                )
-                try:
-                    await self._runtime.warm_up_model(current.model)
-                except Exception as recovery_error:
-                    logger.exception(
-                        "Failed to recover previous LLM '%s'",
-                        current.key,
-                    )
-                    raise SystemExit(
-                        f"Failed to recover previous LLM '{current.key}'."
-                    ) from recovery_error
-                raise RuntimeError(
-                    f"Failed to activate LLM '{target.key}'."
-                ) from target_error
-
             if not self._state.set_current_llm(target.key):
                 raise RuntimeError(
                     f"Failed to select configured LLM '{target.key}'."
@@ -109,6 +72,5 @@ class LlmCommand:
         except (
             LlmSwitchConflictError,
             UnknownLlmError,
-            UnavailableLlmError,
         ) as exc:
             return str(exc)

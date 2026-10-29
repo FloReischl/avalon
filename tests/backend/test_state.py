@@ -38,9 +38,11 @@ def config_with_second_avatar():
 
 def models_config() -> ModelsConfig:
     return ModelsConfig.model_validate(
-        {"models": [
-            {"key": "standard", "model": "test:standard", "tool_support": True},
-            {"key": "uncensored", "model": "test:optional", "tool_support": False},
+        {"ollama_servers": [
+            {"key": "notebook", "base_url": "http://notebook:11434", "models": [
+                {"key": "default", "model": "test:default", "num_ctx": 32768, "tool_support": True, "long_term_memory": True},
+                {"key": "uncensored", "model": "test:optional", "num_ctx": 16384, "tool_support": False, "long_term_memory": False},
+            ]}
         ]}
     )
 
@@ -63,13 +65,13 @@ def test_avalon_state_starts_with_standard_avatar() -> None:
     assert state.current_avatar is avatars_config.standard_avatar
 
 
-def test_avalon_state_starts_with_standard_llm() -> None:
+def test_avalon_state_starts_with_default_llm() -> None:
     catalog = models_config()
     state = AvalonState(load_user_config(BLUEPRINT_CONFIG), load_avatars_config(BLUEPRINT_AVATARS_CONFIG), catalog)
 
-    standard = next(llm for llm in catalog.llm_models if llm.key == "standard")
+    default = next(llm for llm in catalog.llm_models if llm.key == "default")
 
-    assert state.current_llm == standard
+    assert state.current_llm == default
     assert state.llm_inference_active is False
 
 
@@ -98,7 +100,7 @@ def test_llm_lookup_is_case_sensitive() -> None:
     changed = state.set_current_llm("UNCENSORED")
 
     assert changed is False
-    assert state.current_llm.key == "standard"
+    assert state.current_llm.key == "default"
 
 
 def test_avalon_state_guards_llm_switch_state() -> None:

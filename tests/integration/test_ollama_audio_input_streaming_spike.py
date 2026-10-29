@@ -8,21 +8,22 @@ import time
 import wave
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
 
-from app.config import settings
 from app.models_config import load_models_config
 from app.runtime.ollama import OllamaRuntime
 
 
-STANDARD_MODEL = next(
-    llm.model
+STANDARD_LLM = next(
+    llm
     for llm in load_models_config(
         Path(__file__).resolve().parents[2] / "data/blueprints/user.flo/models.yaml"
     ).llm_models
-    if llm.key == "standard"
+    if llm.key == "default"
 )
+STANDARD_MODEL = STANDARD_LLM.model
 
 
 def _chunk(data: bytes) -> bytes:
@@ -107,14 +108,16 @@ async def _measure_request(
     ).encode()
     prefix, suffix = prefix.split(b"AUDIO_DATA")
 
-    host, port_text = settings.ollama_host.rsplit(":", 1)
+    parsed_url = urlparse(STANDARD_LLM.base_url)
+    host = parsed_url.hostname
+    port_text = str(parsed_url.port or 80)
     clock = time.perf_counter
     started = clock()
     reader, writer = await asyncio.open_connection(host, int(port_text))
     writer.write(
         (
             "POST /v1/chat/completions HTTP/1.1\r\n"
-            f"Host: {settings.ollama_host}\r\n"
+            f"Host: {parsed_url.netloc}\r\n"
             "Content-Type: application/json\r\n"
             "Transfer-Encoding: chunked\r\n"
             "Connection: close\r\n\r\n"

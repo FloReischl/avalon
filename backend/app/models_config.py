@@ -26,33 +26,53 @@ class ModelConfig(StrictModelsConfigModel):
 
     key: NonEmptyStr
     model: NonEmptyStr
+    num_ctx: int = Field(strict=True, gt=0)
     tool_support: bool = Field(strict=True)
+    long_term_memory: bool = Field(strict=True)
 
-    def to_llm_config(self) -> LlmConfig:
+    def to_llm_config(self, base_url: str) -> LlmConfig:
         return LlmConfig(
             key=self.key,
+            base_url=base_url,
             model=self.model,
+            num_ctx=self.num_ctx,
             tool_support=self.tool_support,
         )
+
+
+class OllamaServerConfig(StrictModelsConfigModel):
+    """One configured Ollama server and its selectable models."""
+
+    key: NonEmptyStr
+    base_url: NonEmptyStr
+    models: list[ModelConfig] = Field(min_length=1)
 
 
 class ModelsConfig(StrictModelsConfigModel):
     """Validated administrative LLM catalog."""
 
-    models: list[ModelConfig] = Field(min_length=1)
+    ollama_servers: list[OllamaServerConfig] = Field(min_length=1)
 
     @model_validator(mode="after")
     def validate_models(self) -> Self:
-        keys = [model.key for model in self.models]
+        keys = [
+            model.key
+            for server in self.ollama_servers
+            for model in server.models
+        ]
         if len(keys) != len(set(keys)):
             raise ValueError("Model keys must be unique.")
-        if "standard" not in keys:
-            raise ValueError("Required model 'standard' is missing.")
+        if "default" not in keys:
+            raise ValueError("Required model 'default' is missing.")
         return self
 
     @property
     def llm_models(self) -> tuple[LlmConfig, ...]:
-        return tuple(model.to_llm_config() for model in self.models)
+        return tuple(
+            model.to_llm_config(server.base_url)
+            for server in self.ollama_servers
+            for model in server.models
+        )
 
 
 _models_config: ModelsConfig | None = None

@@ -93,7 +93,8 @@ def test_chat_service_creates_tool_runner_only_for_tool_capable_llm(
         (),
         {
             "current_llm": LlmConfig(
-                "test", "example:model", tool_support=tool_support
+                "test", "http://notebook:11434", "example:model", 32768,
+                tool_support=tool_support,
             ),
             "current_avatar": None,
             "agents": (),

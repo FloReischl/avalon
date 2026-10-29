@@ -7,9 +7,6 @@ from typing import Protocol
 class ModelRuntime(Protocol):
     """Contract implemented by a local text-generation runtime."""
 
-    async def health(self) -> bool:
-        ...
-
     async def warm_up(self) -> None:
         ...
 

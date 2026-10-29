@@ -74,8 +74,8 @@ class FakeLlmState:
         from app.config import LlmConfig
 
         self.llms = (
-            LlmConfig(key="standard", model="test:standard", tool_support=True),
-            LlmConfig(key="qwen", model="test:qwen", tool_support=True),
+            LlmConfig(key="default", base_url="http://notebook:11434", model="test:default", num_ctx=32768, tool_support=True),
+            LlmConfig(key="qwen", base_url="http://server:11434", model="test:qwen", num_ctx=16384, tool_support=True),
         )
         self.current_llm = self.llms[0]
         self.llm_inference_active = False
@@ -108,9 +108,9 @@ async def test_get_llm_returns_configured_models_and_active_key(
     response = await llm.get_llm()
 
     assert response.model_dump() == {
-        "active_model": "standard",
+        "active_model": "default",
         "models": [
-            {"key": "standard", "model": "test:standard"},
+            {"key": "default", "model": "test:default"},
             {"key": "qwen", "model": "test:qwen"},
         ],
     }
@@ -148,7 +148,7 @@ async def test_set_llm_maps_unknown_key_to_client_error(
         await llm.set_llm(llm.SetLlmRequest(key="missing"))
 
     assert exc_info.value.status_code == 400
-    assert state.current_llm.key == "standard"
+    assert state.current_llm.key == "default"
 
 
 @pytest.mark.asyncio
@@ -163,4 +163,4 @@ async def test_set_llm_rejects_switch_during_inference(
         await llm.set_llm(llm.SetLlmRequest(key="qwen"))
 
     assert exc_info.value.status_code == 409
-    assert state.current_llm.key == "standard"
+    assert state.current_llm.key == "default"
