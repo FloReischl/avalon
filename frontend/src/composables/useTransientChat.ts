@@ -267,7 +267,7 @@ export function useTransientChat(
     }
   }
 
-  async function refreshSelectedChat() {
+  async function refreshSelectedChat(): Promise<boolean> {
     const state = currentState.value;
     const chatId = state.chatId;
 
@@ -275,7 +275,7 @@ export function useTransientChat(
       chatId === undefined
       || state.activeTurn
     ) {
-      return;
+      return false;
     }
 
     let detail;
@@ -284,7 +284,8 @@ export function useTransientChat(
       detail = await chatManagement.getChat(chatId);
     } catch (error) {
       console.error("[chat] failed to refresh selected chat", error);
-      return;
+      state.errorMessage = "Chat konnte nicht geladen werden.";
+      return false;
     }
 
     if (
@@ -292,7 +293,7 @@ export function useTransientChat(
       || state.chatId !== chatId
       || state.activeTurn
     ) {
-      return;
+      return false;
     }
 
     state.messages.splice(
@@ -301,6 +302,7 @@ export function useTransientChat(
       ...detail.messages.map(toChatMessage),
     );
     applyCompressionStatus(state, detail.compression_error_code);
+    return true;
   }
 
   async function selectChat(chatId: number) {

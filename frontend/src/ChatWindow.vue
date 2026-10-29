@@ -30,6 +30,7 @@ import {
   getLlmStatus,
   setLlm,
   setChatAgent,
+  deleteMessagesFollowing,
   loadAgentBearerToken,
   setAgentBearerToken,
   type Attachment,
@@ -119,7 +120,67 @@ const isLlmSwitching = ref(false);
 const transientAgentKey = ref("default");
 const isAgentSwitching = ref(false);
 const agentTokenReady = ref(true);
+const deleteMessageId = ref<number>();
+const isDeletingMessages = ref(false);
 let agentTokenRequest = 0;
+
+const hasActiveWorkflow = computed(() => messages.value.some(
+  (message) => message.kind === "progress"
+    && (message.workflow_execution?.state === "running"
+      || message.workflow_execution?.state === "pending"),
+));
+
+const isMessageDeletionIdle = computed(() => !isGenerating.value
+  && !isDialogResponding.value
+  && !isDialogProcessing.value
+  && !backendPending.value
+  && !hasActiveWorkflow.value
+  && (selectedChatId.value === undefined
+    || !isChatRunning(selectedChatId.value)));
+
+function isFirstUserMessage(message: ChatMessage): boolean {
+  return messages.value.find((candidate) => candidate.role === "user") === message;
+}
+
+function canDeleteMessage(message: ChatMessage): boolean {
+  return message.role === "user"
+    && message.id !== undefined
+    && !isFirstUserMessage(message);
+}
+
+function openDeleteMessageDialog(messageId: number) {
+  if (!isMessageDeletionIdle.value || isDeletingMessages.value) {
+    return;
+  }
+  deleteMessageId.value = messageId;
+}
+
+function closeDeleteMessageDialog() {
+  if (!isDeletingMessages.value) {
+    deleteMessageId.value = undefined;
+  }
+}
+
+async function confirmDeleteMessage() {
+  const chatId = selectedChatId.value;
+  const messageId = deleteMessageId.value;
+  if (chatId === undefined || messageId === undefined || isDeletingMessages.value) {
+    return;
+  }
+
+  isDeletingMessages.value = true;
+  errorMessage.value = undefined;
+  try {
+    await deleteMessagesFollowing(chatId, messageId);
+    deleteMessageId.value = undefined;
+    await refreshSelectedChat();
+  } catch (error) {
+    console.error("[chat] failed to delete messages", error);
+    errorMessage.value = "Nachrichten konnten nicht gelöscht werden.";
+  } finally {
+    isDeletingMessages.value = false;
+  }
+}
 
 function newChat() {
   createNewChat();
@@ -1827,6 +1888,21 @@ function handleInputKeydown(event: KeyboardEvent) {
                 </svg>
               </button>
 
+              <button
+                v-if="canDeleteMessage(message)"
+                class="message-action-button icon-button"
+                type="button"
+                data-testid="delete-message"
+                aria-label="Diese und folgende Nachrichten löschen"
+                title="Diese und folgende Nachrichten löschen"
+                :disabled="!isMessageDeletionIdle || isDeletingMessages"
+                @click="openDeleteMessageDialog(message.id!)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5" />
+                </svg>
+              </button>
+
               <span
                 v-if="message.role === 'assistant'"
                 class="message-time"
@@ -1934,6 +2010,41 @@ function handleInputKeydown(event: KeyboardEvent) {
           >
             {{ errorMessage }}
           </div>
+
+    <div
+      v-if="deleteMessageId !== undefined"
+      class="modal-backdrop"
+      data-testid="delete-message-dialog"
+      @pointerdown.self="closeDeleteMessageDialog"
+    >
+      <section
+        class="chat-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-message-title"
+      >
+        <h2 id="delete-message-title">Nachrichten löschen</h2>
+        <p>Möchtest du diese und alle folgenden Messages löschen?</p>
+        <div class="chat-dialog-actions">
+          <button
+            type="button"
+            data-testid="delete-message-cancel"
+            :disabled="isDeletingMessages"
+            @click="closeDeleteMessageDialog"
+          >
+            Nein
+          </button>
+          <button
+            type="button"
+            data-testid="delete-message-confirm"
+            :disabled="isDeletingMessages"
+            @click="confirmDeleteMessage"
+          >
+            Ja
+          </button>
+        </div>
+      </section>
+    </div>
 
           <div
             v-if="isRecording"

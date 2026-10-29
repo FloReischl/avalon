@@ -330,6 +330,20 @@ export async function deleteChat(
   }
 }
 
+export async function deleteMessagesFollowing(
+  chatId: number,
+  messageId: number,
+): Promise<void> {
+  const response = await authenticatedFetch(
+    `${BACKEND_BASE_URL}/api/v1/chats/${chatId}/messages/${messageId}/following`,
+    { method: "DELETE" },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Message delete request failed with ${response.status}`);
+  }
+}
+
 export async function streamChatMessage(
 
   request: ChatStreamRequest,

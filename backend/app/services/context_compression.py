@@ -336,6 +336,62 @@ class ContextCompressionService:
             ):
                 logger.error("[compression] unfulfillable context budget for chat %s", chat_id)
 
+    async def rebuild_from_original_messages(
+        self,
+        chat,
+        messages: list[Message],
+    ) -> tuple[str, int]:
+        """Prepare a replacement context without using a prior summary.
+
+        The caller persists the returned state as part of its own transaction.
+        """
+        empty = CompressedContext((), ())
+        identity = self._context_identity(chat.agent_id)
+        active_context = build_active_context(messages, empty, 0, identity)
+        if estimate_tokens(serialize_messages(active_context)) <= settings.context_compression_trigger_tokens:
+            return empty.as_json(), 0
+
+        protected_roundtrips = _protected_messages(
+            messages,
+            settings.context_compression_protected_roundtrips,
+        )
+        protected = _retained_messages(messages, protected_roundtrips)
+        first_protected_seq = min(
+            (message.seq for message in protected), default=None
+        )
+        eligible = [
+            message for message in messages
+            if first_protected_seq is None or message.seq < first_protected_seq
+        ]
+        include_protected = False
+        last_budget_error: CompressionBudgetError | None = None
+        for _ in range(settings.context_compression_max_attempts):
+            source_messages = list(messages if include_protected else eligible)
+            source_messages.sort(key=lambda message: message.seq)
+            final_protected = [] if include_protected else protected
+            max_chars = _available_compression_chars(final_protected, identity)
+            try:
+                candidate = await self._generate_context(empty, source_messages, max_chars)
+                candidate = _fit_to_target_budget(
+                    candidate, final_protected, identity, max_chars
+                )
+            except CompressionValidationError:
+                logger.exception("[compression] invalid compressor result")
+                continue
+            except CompressionBudgetError as exc:
+                last_budget_error = exc
+                include_protected = True
+                continue
+            except RuntimeError:
+                logger.exception("[compression] compressor runtime failed")
+                raise
+            return candidate.as_json(), max(
+                (message.seq for message in source_messages), default=0
+            )
+        if last_budget_error is not None:
+            raise last_budget_error
+        raise RuntimeError("Context compression could not produce a valid result.")
+
     def _context_identity(self, agent_id: int | None) -> ContextIdentity:
         if agent_id is None:
             raise RuntimeError("Chat has no assigned agent.")

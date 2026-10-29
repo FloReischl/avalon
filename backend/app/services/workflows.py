@@ -19,6 +19,7 @@ from app.services.context_compression import (
     parse_compressed_context,
 )
 from app.services.workflow_events import WorkflowExecutionEvent, get_workflow_event_manager
+from app.services.chat_operations import ChatOperation, chat_operations
 from app.state import get_avalon_state
 from app.mcp.security import bearer_token_for_agent
 
@@ -82,14 +83,19 @@ class WorkflowService:
         except KeyError as exc:
             raise WorkflowExecutionError(f"Unknown workflow: {workflow_key}") from exc
 
+        operation = chat_operations.try_acquire_operation(chat_id)
+        if operation is None:
+            raise WorkflowExecutionError("Chat has an active operation.")
         repository, chat_repository, engine = self._repositories_for_call()
         if not repository.chat_matches_agent(chat_id, agent_id):
+            operation.release()
             if engine is not None:
                 engine.dispose()
             raise WorkflowExecutionError("Workflow execution context does not belong to agent.")
 
         chat = chat_repository.get_chat(chat_id)
         if chat is None:
+            operation.release()
             if engine is not None:
                 engine.dispose()
             raise WorkflowExecutionError(f"Chat {chat_id} does not exist.")
@@ -132,9 +138,12 @@ class WorkflowService:
             process.stdin.write(json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             await process.stdin.drain()
             process.stdin.close()
-            asyncio.create_task(self._monitor(process, execution.id, workflow_key, repository, engine))
+            asyncio.create_task(
+                self._monitor(process, execution.id, workflow_key, repository, engine, operation)
+            )
             return execution.id
         except Exception as exc:
+            operation.release()
             updated = repository.append_process_failure(
                 execution.id, f"Workflow failed to start: {exc}"
             )
@@ -174,7 +183,7 @@ class WorkflowService:
                 line.decode("utf-8", errors="replace").rstrip(),
             )
 
-    async def _monitor(self, process, execution_id: int, workflow_key: str, repository: WorkflowExecutionRepository, engine: object | None) -> None:
+    async def _monitor(self, process, execution_id: int, workflow_key: str, repository: WorkflowExecutionRepository, engine: object | None, operation: ChatOperation) -> None:
         try:
             await asyncio.gather(
                 self._pipe_log(process.stdout, logger.info, workflow_key),
@@ -202,6 +211,7 @@ class WorkflowService:
             if updated is not None:
                 self._publish(updated)
         finally:
+            operation.release()
             if engine is not None:
                 engine.dispose()
 

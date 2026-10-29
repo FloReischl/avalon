@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   abortAudioRecording,
+  deleteMessagesFollowing,
   getAgents,
   notifyTtsPlaybackEnded,
   startAudioRecording,
@@ -101,6 +102,34 @@ describe("tts", () => {
         new AbortController().signal,
       ),
     ).rejects.toThrow("TTS response has no playback ID");
+  });
+});
+
+describe("deleteMessagesFollowing", () => {
+  beforeEach(() => setAgentBearerToken("test-token"));
+  afterEach(() => vi.restoreAllMocks());
+
+  it("deletes the selected message and following messages", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status: 204 }),
+    );
+
+    await deleteMessagesFollowing(42, 7);
+
+    expect(fetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:8095/api/v1/chats/42/messages/7/following",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+  });
+
+  it("rejects unsuccessful delete responses", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status: 409 }),
+    );
+
+    await expect(deleteMessagesFollowing(42, 7)).rejects.toThrow(
+      "Message delete request failed with 409",
+    );
   });
 });
 

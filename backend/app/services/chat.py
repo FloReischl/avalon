@@ -8,7 +8,8 @@ from typing import Any, Callable
 
 from app.agents_config import AgentConfig
 from app.commands import CommandContext, CommandRegistry, CommandRequest, parse_command
-from app.persistence.chat_repository import ChatRepository
+from app.persistence.chat_repository import ChatHistoryChangedError, ChatRepository
+from app.persistence.models import TextMessage
 
 from app.user_config import get_user_config
 from app.runtime.base import ModelRuntime
@@ -17,6 +18,7 @@ from app.services.context_compression import (
     build_active_context,
     parse_compressed_context,
 )
+from app.services.chat_operations import chat_operations
 from app.services.tool_runner import ToolRunner
 
 
@@ -30,6 +32,18 @@ class ChatCompressionFailedError(Exception):
 
 class ChatAgentUnavailableError(Exception):
     """Raised when a new chat selects an unavailable agent."""
+
+
+class ChatMessageNotFoundError(Exception):
+    """Raised when a message is absent from the requested chat."""
+
+
+class ChatMessageDeletionError(ValueError):
+    """Raised when a message cannot form a valid deletion boundary."""
+
+
+class ChatBusyError(Exception):
+    """Raised when a workflow is still active for a chat."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,35 +217,87 @@ class ChatService:
         source_task_id: int, source_task_name: str,
     ) -> None:
         """Run an internal task prompt without creating a user message."""
+        operation = chat_operations.try_acquire_operation(chat_id)
+        if operation is None:
+            raise ChatBusyError("Chat has an active operation.")
+        try:
+            chat = self._repository.get_chat(chat_id)
+            if chat is None:
+                raise ChatNotFoundError(f"Chat {chat_id} does not exist.")
+            if use_context and chat.compression_error_code is not None:
+                raise ChatCompressionFailedError(chat.compression_error_code)
+            messages = build_active_context(
+                self._repository.get_llm_context_messages(chat_id) if use_context else [],
+                parse_compressed_context(chat.compressed_context) if use_context else [],
+                chat.compressed_through_seq if use_context else 0,
+                self._context_identity(chat.agent_id),
+            )
+            messages.append({"role": "user", "content": prompt})
+            agent_id = chat.agent_id
+            assert agent_id is not None
+            chunks = (
+                self._tool_runner.stream_response(
+                    agent_id, messages, self._authorization_source_label(chat.title), chat_id
+                )
+                if self._tool_runner is not None
+                else self._runtime.generate_text_stream(messages)
+            )
+            response = "".join([chunk async for chunk in chunks])
+            if response:
+                self._repository.add_message(
+                    chat_id, "assistant", response, agent_id=agent_id,
+                    source_task_id=source_task_id, source_task_name=source_task_name,
+                )
+            if use_context:
+                await self._compression_service.compress_if_needed(chat_id)
+        finally:
+            operation.release()
+
+    async def delete_messages_from(self, chat_id: int, message_id: int) -> None:
+        """Delete a user-message suffix and replace stale compressed context."""
         chat = self._repository.get_chat(chat_id)
         if chat is None:
             raise ChatNotFoundError(f"Chat {chat_id} does not exist.")
-        if use_context and chat.compression_error_code is not None:
-            raise ChatCompressionFailedError(chat.compression_error_code)
-        messages = build_active_context(
-            self._repository.get_llm_context_messages(chat_id) if use_context else [],
-            parse_compressed_context(chat.compressed_context) if use_context else [],
-            chat.compressed_through_seq if use_context else 0,
-            self._context_identity(chat.agent_id),
-        )
-        messages.append({"role": "user", "content": prompt})
-        agent_id = chat.agent_id
-        assert agent_id is not None
-        chunks = (
-            self._tool_runner.stream_response(
-                agent_id, messages, self._authorization_source_label(chat.title), chat_id
+        selected = self._repository.get_message(chat_id, message_id)
+        if selected is None:
+            raise ChatMessageNotFoundError(
+                f"Message {message_id} does not exist in chat {chat_id}."
             )
-            if self._tool_runner is not None
-            else self._runtime.generate_text_stream(messages)
+        if not isinstance(selected, TextMessage) or selected.role != "user":
+            raise ChatMessageDeletionError("Deletion must start at a user message.")
+        first_user = next(
+            (message for message in self._repository.get_text_messages(chat_id)
+             if message.role == "user"),
+            None,
         )
-        response = "".join([chunk async for chunk in chunks])
-        if response:
-            self._repository.add_message(
-                chat_id, "assistant", response, agent_id=agent_id,
-                source_task_id=source_task_id, source_task_name=source_task_name,
+        if first_user is not None and first_user.id == selected.id:
+            raise ChatMessageDeletionError("The first user message cannot be deleted.")
+        if self._repository.has_active_workflow_execution(chat_id):
+            raise ChatBusyError("Chat has an active operation.")
+
+        compressed_context = chat.compressed_context
+        compressed_through_seq = chat.compressed_through_seq
+        if chat.compressed_through_seq > 0:
+            remaining = [
+                message for message in self._repository.get_llm_context_messages(chat_id)
+                if message.seq < selected.seq
+            ]
+            compressed_context, compressed_through_seq = (
+                await self._compression_service.rebuild_from_original_messages(
+                    chat, remaining
+                )
             )
-        if use_context:
-            await self._compression_service.compress_if_needed(chat_id)
+        try:
+            self._repository.delete_messages_from(
+                chat_id,
+                selected.id,
+                chat.compression_version,
+                chat.next_message_seq,
+                compressed_context,
+                compressed_through_seq,
+            )
+        except ChatHistoryChangedError as exc:
+            raise ChatBusyError(str(exc)) from exc
 
     def persist_stream_error(self, turn: ChatTurn, error: Exception) -> None:
         """Persist one safe visible error without leaking technical diagnostics."""

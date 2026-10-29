@@ -27,6 +27,7 @@ const {
   getLlmStatusMock,
   setLlmMock,
   setChatAgentMock,
+  deleteMessagesFollowingMock,
   getChatMock,
   getChatsMock,
   notifyTtsPlaybackEndedMock,
@@ -55,6 +56,7 @@ const {
   getLlmStatusMock: vi.fn(),
   setLlmMock: vi.fn(),
   setChatAgentMock: vi.fn(),
+  deleteMessagesFollowingMock: vi.fn(),
   getChatMock: vi.fn(),
   getChatsMock: vi.fn(),
   notifyTtsPlaybackEndedMock: vi.fn(),
@@ -92,6 +94,7 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
     getLlmStatus: getLlmStatusMock,
     setLlm: setLlmMock,
     setChatAgent: setChatAgentMock,
+    deleteMessagesFollowing: deleteMessagesFollowingMock,
     getChat: getChatMock,
     getChats: getChatsMock,
     notifyTtsPlaybackEnded: notifyTtsPlaybackEndedMock,
@@ -228,6 +231,8 @@ describe("ChatWindow", () => {
     });
     setChatAgentMock.mockReset();
     setChatAgentMock.mockResolvedValue({ chat_id: 42, agent_key: "hedwig" });
+    deleteMessagesFollowingMock.mockReset();
+    deleteMessagesFollowingMock.mockResolvedValue(undefined);
 
     getChatMock.mockReset();
 
@@ -995,6 +1000,120 @@ describe("ChatWindow", () => {
     expect(
       userActions.get('[data-testid="edit-message"]').attributes("disabled"),
     ).toBeDefined();
+  });
+
+  it("offers message deletion only after the first user message and cancels without a request", async () => {
+    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
+    getChatMock.mockResolvedValue({
+      id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01",
+      messages: [
+        { id: 1, kind: "text", role: "user", content: "Erste", created_at: "2026-01-01" },
+        { id: 2, kind: "text", role: "assistant", content: "Antwort", created_at: "2026-01-01" },
+        { id: 3, kind: "text", role: "user", content: "Spätere", created_at: "2026-01-01" },
+      ],
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="delete-message"]')).toHaveLength(1);
+    await wrapper.get('[data-testid="delete-message"]').trigger("click");
+    expect(wrapper.get('[data-testid="delete-message-dialog"]').text()).toContain(
+      "Möchtest du diese und alle folgenden Messages löschen?",
+    );
+    await wrapper.get('[data-testid="delete-message-cancel"]').trigger("click");
+
+    expect(deleteMessagesFollowingMock).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="delete-message-dialog"]').exists()).toBe(false);
+  });
+
+  it("deletes a selected message once and reloads the selected chat", async () => {
+    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
+    getChatMock
+      .mockResolvedValueOnce({
+        id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01",
+        messages: [
+          { id: 1, kind: "text", role: "user", content: "Erste", created_at: "2026-01-01" },
+          { id: 3, kind: "text", role: "user", content: "Spätere", created_at: "2026-01-01" },
+        ],
+      })
+      .mockResolvedValueOnce({
+        id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01",
+        messages: [{ id: 1, kind: "text", role: "user", content: "Erste", created_at: "2026-01-01" }],
+      });
+    let resolveDelete: (() => void) | undefined;
+    deleteMessagesFollowingMock.mockImplementation(() => new Promise<void>((resolve) => {
+      resolveDelete = resolve;
+    }));
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="delete-message"]').trigger("click");
+    await wrapper.get('[data-testid="delete-message-confirm"]').trigger("click");
+    await wrapper.get('[data-testid="delete-message-confirm"]').trigger("click");
+
+    expect(deleteMessagesFollowingMock).toHaveBeenCalledTimes(1);
+    expect(deleteMessagesFollowingMock).toHaveBeenCalledWith(42, 3);
+    resolveDelete?.();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Erste");
+    expect(wrapper.text()).not.toContain("Spätere");
+    expect(wrapper.get('[data-testid="chat-42"]').exists()).toBe(true);
+  });
+
+  it("keeps messages visible and shows an error when deletion fails", async () => {
+    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
+    getChatMock.mockResolvedValue({
+      id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01",
+      messages: [
+        { id: 1, kind: "text", role: "user", content: "Erste", created_at: "2026-01-01" },
+        { id: 3, kind: "text", role: "user", content: "Spätere", created_at: "2026-01-01" },
+      ],
+    });
+    deleteMessagesFollowingMock.mockRejectedValue(new Error("request failed"));
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const wrapper = mount(ChatWindow);
+      await flushPromises();
+      await wrapper.get('[data-testid="chat-42"]').trigger("click");
+      await flushPromises();
+      await wrapper.get('[data-testid="delete-message"]').trigger("click");
+      await wrapper.get('[data-testid="delete-message-confirm"]').trigger("click");
+      await flushPromises();
+
+      expect(wrapper.get('[data-testid="chat-error"]').text()).toBe(
+        "Nachrichten konnten nicht gelöscht werden.",
+      );
+      expect(wrapper.text()).toContain("Spätere");
+      expect(getChatMock).toHaveBeenCalledTimes(1);
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
+  it("disables message deletion while a workflow is active", async () => {
+    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
+    getChatMock.mockResolvedValue({
+      id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01",
+      messages: [
+        { id: 1, kind: "text", role: "user", content: "Erste", created_at: "2026-01-01" },
+        { id: 2, kind: "progress", created_at: "2026-01-01", updated_at: "2026-01-01", messages: [], workflow_execution: { id: 1, workflow_key: "test", state: "running" } },
+        { id: 3, kind: "text", role: "user", content: "Spätere", created_at: "2026-01-01" },
+      ],
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="delete-message"]').attributes("disabled")).toBeDefined();
   });
 
   it("reads rendered assistant text aloud and reports playback end", async () => {

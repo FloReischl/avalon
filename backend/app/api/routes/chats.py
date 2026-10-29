@@ -24,6 +24,14 @@ from app.services.agent_assignment import (
     ChatAgentAssignmentService,
 )
 from app.services.chat_operations import chat_operations
+from app.services.chat import (
+    ChatBusyError,
+    ChatMessageDeletionError,
+    ChatMessageNotFoundError,
+    ChatNotFoundError,
+    ChatService,
+)
+from app.runtime.ollama import OllamaRuntime
 from app.state import get_avalon_state
 
 from app.persistence.chat_repository import ChatRepository
@@ -45,6 +53,15 @@ def get_chat_repository():
         yield repository
     finally:
         engine.dispose()
+
+
+def get_chat_deletion_service(
+    repository: ChatRepository = Depends(get_chat_repository),
+) -> ChatService:
+    """Build the existing chat service for the deletion operation."""
+    return ChatService(
+        OllamaRuntime(), repository, agents=get_avalon_state().agents
+    )
 
 
 async def get_authorization_repository():
@@ -329,4 +346,30 @@ def delete_chat(
             detail=f"Chat {chat_id} does not exist.",
         )
 
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/{chat_id}/messages/{message_id}/following",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_messages_following(
+    chat_id: int,
+    message_id: int,
+    service: ChatService = Depends(get_chat_deletion_service),
+) -> Response:
+    """Delete a user message and every later chat message."""
+    operation = chat_operations.try_acquire_operation(chat_id)
+    if operation is None:
+        raise HTTPException(status_code=409, detail="Chat has an active operation.")
+    try:
+        await service.delete_messages_from(chat_id, message_id)
+    except (ChatNotFoundError, ChatMessageNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ChatMessageDeletionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ChatBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        operation.release()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,10 +1,14 @@
 """Persistent chat and message operations."""
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload, selectin_polymorphic, sessionmaker
 
 from app.user_config import get_user_config
 from app.persistence.models import Agent, Attachment, Chat, Message, TechnicalMessage, TextMessage
+
+
+class ChatHistoryChangedError(RuntimeError):
+    """Raised when a deletion snapshot is no longer current."""
 
 
 
@@ -247,7 +251,7 @@ class ChatRepository:
             return list(session.scalars(
                 select(TextMessage)
                 .where(TextMessage.chat_id == chat_id)
-                .order_by(TextMessage.created_at, TextMessage.id)
+                .order_by(TextMessage.seq)
             ))
 
     def get_llm_context_messages(self, chat_id: int) -> list[Message]:
@@ -272,6 +276,101 @@ class ChatRepository:
                 .options(selectin_polymorphic(Message, [TextMessage, TechnicalMessage]))
             )
             return list(session.scalars(statement))
+
+    def get_message(self, chat_id: int, message_id: int) -> Message | None:
+        """Return one message only when it belongs to the requested chat."""
+        with self._session_factory() as session:
+            return session.scalar(
+                select(Message)
+                .where(Message.chat_id == chat_id, Message.id == message_id)
+                .options(selectin_polymorphic(Message, [TextMessage, TechnicalMessage]))
+            )
+
+    def has_active_workflow_execution(self, chat_id: int) -> bool:
+        """Return whether this chat still has a running workflow."""
+        from app.persistence.models import WorkflowExecution
+
+        with self._session_factory() as session:
+            return session.scalar(
+                select(exists().where(
+                    WorkflowExecution.state.in_(("running", "pending")),
+                    WorkflowExecution.progress_message_id == TechnicalMessage.message_id,
+                    TechnicalMessage.message_id == Message.id,
+                    Message.chat_id == chat_id,
+                ))
+            )
+
+    def delete_messages_from(
+        self,
+        chat_id: int,
+        selected_message_id: int,
+        expected_compression_version: int,
+        expected_next_message_seq: int,
+        compressed_context: str,
+        compressed_through_seq: int,
+    ) -> bool:
+        """Delete one suffix and atomically store its replacement context state."""
+        with self._session_factory.begin() as session:
+            # This no-op write is the short-lived SQLite write gate for the
+            # commit phase.  It prevents a workflow or task from appending a
+            # message between the snapshot checks below and the deletion.
+            snapshot = session.execute(
+                update(Chat)
+                .where(
+                    Chat.id == chat_id,
+                    Chat.compression_version == expected_compression_version,
+                    Chat.next_message_seq == expected_next_message_seq,
+                )
+                .values(next_message_seq=Chat.next_message_seq)
+            )
+            if snapshot.rowcount != 1:
+                raise ChatHistoryChangedError("Chat history changed during deletion.")
+
+            from app.persistence.models import WorkflowExecution
+
+            active_workflow = session.scalar(
+                select(exists().where(
+                    WorkflowExecution.state.in_(("running", "pending")),
+                    WorkflowExecution.progress_message_id == TechnicalMessage.message_id,
+                    TechnicalMessage.message_id == Message.id,
+                    Message.chat_id == chat_id,
+                ))
+            )
+            if active_workflow:
+                raise ChatHistoryChangedError("Chat has an active operation.")
+
+            selected = session.scalar(
+                select(TextMessage).where(
+                    TextMessage.chat_id == chat_id,
+                    TextMessage.id == selected_message_id,
+                )
+            )
+            if selected is None:
+                return False
+            session.execute(
+                delete(Message).where(
+                    Message.chat_id == chat_id,
+                    Message.seq >= selected.seq,
+                )
+            )
+            result = session.execute(
+                update(Chat)
+                .where(
+                    Chat.id == chat_id,
+                    Chat.compression_version == expected_compression_version,
+                )
+                .values(
+                    compressed_context=compressed_context,
+                    compressed_through_seq=compressed_through_seq,
+                    compression_version=expected_compression_version + 1,
+                    compression_error_code=None,
+                )
+            )
+            if result.rowcount != 1:
+                raise ChatHistoryChangedError(
+                    "Chat compression state changed during deletion."
+                )
+        return True
 
     def get_attachments_for_messages(
         self, message_ids: list[int]

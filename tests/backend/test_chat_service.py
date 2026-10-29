@@ -16,9 +16,12 @@ from app.persistence.database import (
     create_session_factory,
 )
 from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent
+from app.persistence.models import Agent, Chat
+from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
 from app.services.chat import (
+    ChatBusyError,
     ChatCompressionFailedError,
+    ChatMessageDeletionError,
     ChatNotFoundError,
     ChatService,
 )
@@ -107,6 +110,131 @@ async def test_new_turn_persists_user_and_complete_assistant(service) -> None:
     ]
     assert messages[0].agent_id is None
     assert messages[1].agent_id == 1
+
+
+@pytest.mark.asyncio
+async def test_delete_message_removes_the_selected_suffix(service) -> None:
+    chat_service, repository, _ = service
+    chat = repository.create_chat_with_message("Chat", "user", "Erste Frage")
+    repository.add_message(chat.id, "assistant", "Erste Antwort")
+    selected = repository.add_message(chat.id, "user", "Zweite Frage")
+    repository.add_message(chat.id, "assistant", "Zweite Antwort")
+
+    await chat_service.delete_messages_from(chat.id, selected.id)
+
+    assert [(message.role, message.content) for message in repository.get_messages(chat.id)] == [
+        ("user", "Erste Frage"),
+        ("assistant", "Erste Antwort"),
+    ]
+    next_message = repository.add_message(chat.id, "user", "Neue Frage")
+    assert next_message.seq == 5
+
+
+@pytest.mark.asyncio
+async def test_delete_message_rejects_first_user_message(service) -> None:
+    chat_service, repository, _ = service
+    chat = repository.create_chat_with_message("Chat", "user", "Erste Frage")
+    selected = repository.get_messages(chat.id)[0]
+
+    with pytest.raises(ChatMessageDeletionError):
+        await chat_service.delete_messages_from(chat.id, selected.id)
+
+    assert len(repository.get_messages(chat.id)) == 1
+
+
+@pytest.mark.asyncio
+async def test_delete_message_rejects_active_workflow(service) -> None:
+    chat_service, repository, _ = service
+    chat = repository.create_chat_with_message("Chat", "user", "Erste Frage")
+    repository.add_message(chat.id, "assistant", "Erste Antwort")
+    selected = repository.add_message(chat.id, "user", "Zweite Frage")
+    execution = WorkflowExecutionRepository(repository.session_factory).create(
+        chat.id, "workflow-1", "test"
+    )
+
+    with pytest.raises(ChatBusyError):
+        await chat_service.delete_messages_from(chat.id, selected.id)
+
+    assert len(repository.get_messages(chat.id)) == 4
+    assert WorkflowExecutionRepository(repository.session_factory).get(execution.id) is not None
+
+
+class PausedRebuild:
+    def __init__(self) -> None:
+        self.started = asyncio.Event()
+        self.resume = asyncio.Event()
+
+    async def rebuild_from_original_messages(self, chat, messages):
+        del chat, messages
+        self.started.set()
+        await self.resume.wait()
+        return '{"summaries":[],"stars":[]}', 0
+
+
+def enable_rebuild(chat_id: int, repository: ChatRepository) -> None:
+    with repository.session_factory() as session:
+        chat = session.get(Chat, chat_id)
+        assert chat is not None
+        chat.compressed_through_seq = 1
+        chat.compression_version = 1
+        session.commit()
+
+
+@pytest.mark.asyncio
+async def test_delete_message_preserves_workflow_started_during_rebuild(service) -> None:
+    chat_service, repository, _ = service
+    chat = repository.create_chat_with_message("Chat", "user", "Erste Frage")
+    repository.add_message(chat.id, "assistant", "Erste Antwort")
+    selected = repository.add_message(chat.id, "user", "Zweite Frage")
+    enable_rebuild(chat.id, repository)
+    paused = PausedRebuild()
+    chat_service._compression_service = paused
+    original_message_ids = [message.id for message in repository.get_messages(chat.id)]
+
+    deletion = asyncio.create_task(
+        chat_service.delete_messages_from(chat.id, selected.id)
+    )
+    await paused.started.wait()
+    execution = WorkflowExecutionRepository(repository.session_factory).create(
+        chat.id, "workflow-race", "test"
+    )
+    paused.resume.set()
+
+    with pytest.raises(ChatBusyError):
+        await deletion
+
+    assert [message.id for message in repository.get_messages(chat.id)] == [
+        *original_message_ids,
+        execution.progress_message_id,
+    ]
+    assert WorkflowExecutionRepository(repository.session_factory).get(execution.id) is not None
+
+
+@pytest.mark.asyncio
+async def test_delete_message_rejects_history_appended_during_rebuild(service) -> None:
+    chat_service, repository, _ = service
+    chat = repository.create_chat_with_message("Chat", "user", "Erste Frage")
+    repository.add_message(chat.id, "assistant", "Erste Antwort")
+    selected = repository.add_message(chat.id, "user", "Zweite Frage")
+    enable_rebuild(chat.id, repository)
+    paused = PausedRebuild()
+    chat_service._compression_service = paused
+    original_message_ids = [message.id for message in repository.get_messages(chat.id)]
+
+    deletion = asyncio.create_task(
+        chat_service.delete_messages_from(chat.id, selected.id)
+    )
+    await paused.started.wait()
+    appended = repository.add_message(chat.id, "assistant", "Parallele Nachricht")
+    paused.resume.set()
+
+    with pytest.raises(ChatBusyError):
+        await deletion
+
+    assert [message.id for message in repository.get_messages(chat.id)] == [
+        *original_message_ids,
+        appended.id,
+    ]
 
 
 @pytest.mark.asyncio
