@@ -24,7 +24,7 @@ Flo owns product decisions, architecture approval, and final acceptance.
 
 - Start with the supplied task context and relevant file paths.
 - Use `docs/repomap.md` selectively for orientation, not as source of truth.
-- Use Serena MCP as the default for code navigation and symbol inspection. Use shell searches only when Serena is unsuitable or insufficient.
+- Prefer Serena MCP for code navigation, symbol inspection, and code modifications (including symbol-level edits). Use shell-based alternatives only when Serena is unsuitable or insufficient.
 - Prefer `rg` and targeted, bounded searches over recursive `grep` or `find` when Serena is unsuitable.
 - Search the smallest relevant scope first; respect `.gitignore` and `.rgignore`.
 - Avoid broad scans, generated files, dependencies, and repeated reads unless necessary.
