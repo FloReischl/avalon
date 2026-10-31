@@ -189,10 +189,10 @@ describe("App", () => {
       name: "Frieda",
       avatar: {
         greetingAudioUrl:
-          "http://127.0.0.1:8095/api/v1/assets/avatar/greeting",
+          "http://192.168.178.60:8095/api/v1/assets/avatar/greeting",
         standard: {
           key: "standard",
-          url: "http://127.0.0.1:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
         },
         animations: [],
       },
@@ -332,7 +332,7 @@ describe("App", () => {
 
     expect(loadUiConfigMock).toHaveBeenCalledTimes(1);
     expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/avatar/images/standard",
+      "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
     );
     expect(wrapper.get('[data-testid="avatar"]').attributes("alt")).toBe(
       "Frieda",
@@ -1040,7 +1040,7 @@ describe("App", () => {
 
       expect(audioMock).toHaveBeenCalledTimes(1);
       expect(audioMock).toHaveBeenCalledWith(
-        "http://127.0.0.1:8095/api/v1/assets/avatar/greeting",
+        "http://192.168.178.60:8095/api/v1/assets/avatar/greeting",
       );
       expect(playMock).toHaveBeenCalledTimes(1);
     } finally {
@@ -1059,10 +1059,10 @@ describe("App", () => {
       avatarZoom: 1.25,
       avatar: {
         greetingAudioUrl:
-          "http://127.0.0.1:8095/api/v1/assets/avatar/greeting",
+          "http://192.168.178.60:8095/api/v1/assets/avatar/greeting",
         standard: {
           key: "standard",
-          url: "http://127.0.0.1:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
         },
         animations: [],
       },

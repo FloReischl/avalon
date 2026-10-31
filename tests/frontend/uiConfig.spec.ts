@@ -14,7 +14,7 @@ const {
 }));
 
 vi.mock("../../frontend/src/services/backend", () => ({
-  BACKEND_BASE_URL: "http://127.0.0.1:8095",
+  BACKEND_BASE_URL: "http://192.168.178.60:8095",
   setAgentBearerToken: setAgentBearerTokenMock,
 }));
 
@@ -23,10 +23,10 @@ const uiConfigResponse = {
   agentBearerToken: "test-token",
   avatar: {
     greetingAudioUrl:
-      "http://127.0.0.1:8095/api/v1/assets/avatar/greeting",
+      "http://192.168.178.60:8095/api/v1/assets/avatar/greeting",
     standard: {
       key: "standard" as const,
-      url: "http://127.0.0.1:8095/api/v1/assets/avatar/images/standard",
+      url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
     },
     animations: [],
   },
@@ -75,7 +75,7 @@ describe("uiConfig", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://127.0.0.1:8095/api/v1/ui/config",
+      "http://192.168.178.60:8095/api/v1/ui/config",
     );
     expect(setAgentBearerTokenMock).toHaveBeenCalledOnce();
     expect(setAgentBearerTokenMock).toHaveBeenCalledWith(

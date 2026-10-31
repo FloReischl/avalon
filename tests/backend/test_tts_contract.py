@@ -60,7 +60,7 @@ def test_tts_returns_wav_and_playback_id() -> None:
         "/api/v1/tts",
         service,
         json={"text": "Hallo Flo"},
-        headers={"Origin": "http://127.0.0.1:5173"},
+        headers={"Origin": "http://192.168.178.60:5173"},
     )
 
     assert response.status_code == 200

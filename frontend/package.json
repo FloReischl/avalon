@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "vite --host 192.168.178.60",
     "build": "vue-tsc --noEmit -p tsconfig.app.json && vite build",
     "test": "vitest run",
     "tauri:dev": "cd .. && frontend/node_modules/.bin/tauri dev",

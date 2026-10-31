@@ -75,7 +75,7 @@ describe("streamDialogResponse", () => {
     const [url, options] = fetchMock.mock.calls[0];
 
     expect(url).toBe(
-      "http://127.0.0.1:8095/api/v1/audio/dialog/turn",
+      "http://192.168.178.60:8095/api/v1/audio/dialog/turn",
     );
     expect(options).toMatchObject({ method: "POST", signal: controller.signal });
     expect(new Headers(options?.headers).get("Content-Type")).toBe("application/json");

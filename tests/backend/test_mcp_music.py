@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from httpx import ASGITransport, AsyncClient
 from mcp.server import MCPServer
 
+from app.config import settings
 import app.main as main_module
 from app.mcp.security import bearer_token_for_agent
 from app.mcp.music import register_music_tools
@@ -89,18 +90,13 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
         ),
     )
 
-    async def validate_llms(*_: object) -> None:
-        pass
-
-    monkeypatch.setattr(main_module, "validate_configured_llms", validate_llms)
-
     async def request_mcp():
         application = main_module.create_app()
         async with application.router.lifespan_context(application):
             transport = ASGITransport(app=application)
             async with AsyncClient(
                 transport=transport,
-                base_url="http://127.0.0.1:8095",
+                base_url=settings.api_base_url,
                 follow_redirects=True,
             ) as client:
                 return await client.post(
@@ -134,7 +130,7 @@ def test_mcp_rejects_missing_bearer_token(monkeypatch):
     async def request_mcp():
         application = main_module.create_app()
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://127.0.0.1:8095") as client:
+        async with AsyncClient(transport=transport, base_url=settings.api_base_url) as client:
             return await client.post("/mcp", json={})
 
     response = asyncio.run(request_mcp())

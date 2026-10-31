@@ -292,7 +292,7 @@ describe("ChatWindow", () => {
       avatar: {
         standard: {
           key: "standard",
-          url: "http://127.0.0.1:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
         },
         animations: [],
       },
@@ -376,7 +376,7 @@ describe("ChatWindow", () => {
       avatar: {
         standard: {
           key: "standard",
-          url: "http://127.0.0.1:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
         },
         animations: [],
       },
@@ -416,7 +416,7 @@ describe("ChatWindow", () => {
       avatar: {
         standard: {
           key: "standard",
-          url: "http://127.0.0.1:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
         },
         animations: [],
       },
@@ -2425,7 +2425,7 @@ describe("ChatWindow", () => {
     const userPortrait = userRow.get('[data-testid="message-portrait-user"]');
 
     expect(userPortrait.attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/user",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/user",
     );
     expect(userChildren.indexOf(userBalloon.element)).toBeLessThan(
       userChildren.indexOf(userPortrait.element),
@@ -2438,7 +2438,7 @@ describe("ChatWindow", () => {
     const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
 
     expect(agentPortrait.attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/hedwig",
     );
     expect(assistantChildren.indexOf(agentPortrait.element)).toBeLessThan(
       assistantChildren.indexOf(assistantBalloon.element),
@@ -2460,7 +2460,7 @@ describe("ChatWindow", () => {
     const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
 
     expect(agentPortrait.attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/default",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/default",
     );
   });
 
@@ -2508,7 +2508,7 @@ describe("ChatWindow", () => {
     const assistantRow = wrapper.get('[data-testid="message-row-assistant"]');
     const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
     expect(agentPortrait.attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/coder",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/coder",
     );
   });
 
@@ -2592,7 +2592,7 @@ describe("ChatWindow", () => {
     // Turn 1 by Frieda (agent_id: 1)
     const friedaPortrait = assistantRows[0].get('[data-testid="message-portrait-agent"]');
     expect(friedaPortrait.attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/default",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/default",
     );
     expect(
       assistantRows[0].get('[data-testid="message-assistant"] .message-role').text(),
@@ -2601,7 +2601,7 @@ describe("ChatWindow", () => {
     // Turn 2 by Hedwig (agent_id: 2)
     const hedwigPortrait = assistantRows[1].get('[data-testid="message-portrait-agent"]');
     expect(hedwigPortrait.attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/hedwig",
     );
     expect(
       assistantRows[1].get('[data-testid="message-assistant"] .message-role').text(),
@@ -2610,7 +2610,7 @@ describe("ChatWindow", () => {
     // Turn 3 by Coder (agent_id: 3, progress message)
     const coderPortrait = assistantRows[2].get('[data-testid="message-portrait-agent"]');
     expect(coderPortrait.attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/coder",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/coder",
     );
   });
 
@@ -2662,7 +2662,7 @@ describe("ChatWindow", () => {
     const assistantRow = wrapper.get('[data-testid="message-row-assistant"]');
     const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
     expect(agentPortrait.attributes("src")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+      "http://192.168.178.60192.168.178.60:8095/api/v1/assets/portraits/agents/hedwig",
     );
     expect(
       assistantRow.get('[data-testid="message-assistant"] .message-role').text(),

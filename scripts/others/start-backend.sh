@@ -13,7 +13,7 @@ fi
 
 exec "${project_root}/.venv/bin/python" -m uvicorn app.main:app \
   --app-dir "${project_root}/backend" \
-  --host 127.0.0.1 \
+  --host 192.168.178.60 \
   --port 8095 \
   "${reload_args[@]}"
 

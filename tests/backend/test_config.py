@@ -4,8 +4,9 @@ from pathlib import Path
 import pytest
 
 def test_local_api_address_is_fixed() -> None:
-    assert settings.api_host == "127.0.0.1"
+    assert settings.api_host == "192.168.178.60"
     assert settings.api_port == 8095
+    assert settings.api_base_url == "http://192.168.178.60:8095"
     assert settings.music_db_path == "/media/flo/2TB_SSD/music/mp3db.sqlite3"
 
 def test_chatterbox_tts_settings_are_recorded() -> None:

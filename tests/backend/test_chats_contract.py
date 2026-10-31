@@ -97,6 +97,8 @@ class FakeChatRepository:
         self.messages.pop(chat_id, None)
         return True
 
+    def clear_task_unread(self, chat_id: int) -> None:
+        pass
 
 def request(method: str, path: str, json=None):
     async def send():

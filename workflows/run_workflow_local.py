@@ -13,7 +13,7 @@ from avalon_workflows.execution_manager import WorkflowExecutionManager
 from pathlib import Path
 
 # Standalone Defaults
-BACKEND_URL = "http://127.0.0.1:8095"
+BACKEND_URL = "http://192.168.178.60:8095"
 DEFAULT_AGENT_ID = 1  # Standard Agent ID in Avalon
 
 

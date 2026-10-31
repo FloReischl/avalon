@@ -36,7 +36,7 @@ def test_migrations_create_initial_schema(tmp_path: Path) -> None:
         }
 
         message_foreign_keys = inspector.get_foreign_keys("messages")
-        assert len(message_foreign_keys) == 2
+        assert len(message_foreign_keys) == 3
         fks_by_table = {fk["referred_table"]: fk for fk in message_foreign_keys}
         assert "chats" in fks_by_table
         assert fks_by_table["chats"]["options"]["ondelete"] == "CASCADE"

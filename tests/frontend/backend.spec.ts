@@ -63,7 +63,7 @@ describe("tts", () => {
       response,
     });
     expect(fetch).toHaveBeenCalledWith(
-      "http://127.0.0.1:8095/api/v1/tts",
+      "http://192.168.178.60:8095/api/v1/tts",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({
@@ -81,7 +81,7 @@ describe("tts", () => {
     await notifyTtsPlaybackEnded("playback-123");
 
     expect(fetch).toHaveBeenCalledWith(
-      "http://127.0.0.1:8095/api/v1/tts/playback-ended",
+      "http://192.168.178.60:8095/api/v1/tts/playback-ended",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({
@@ -117,7 +117,7 @@ describe("deleteMessagesFollowing", () => {
     await deleteMessagesFollowing(42, 7);
 
     expect(fetch).toHaveBeenCalledWith(
-      "http://127.0.0.1:8095/api/v1/chats/42/messages/7/following",
+      "http://192.168.178.60:8095/api/v1/chats/42/messages/7/following",
       expect.objectContaining({ method: "DELETE" }),
     );
   });
@@ -160,7 +160,7 @@ describe("streamChatMessage", () => {
 
     expect(chunks).toEqual(["Hallo ", "Flo"]);
     expect(fetch).toHaveBeenCalledWith(
-      "http://127.0.0.1:8095/api/v1/chat",
+      "http://192.168.178.60:8095/api/v1/chat",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({
@@ -239,7 +239,7 @@ describe("streamChatMessage", () => {
     expect(onChat).toHaveBeenCalledWith(42);
     expect(fetch).toHaveBeenNthCalledWith(
       2,
-      "http://127.0.0.1:8095/api/v1/audio/recording/stop",
+      "http://192.168.178.60:8095/api/v1/audio/recording/stop",
       expect.objectContaining({
         body: JSON.stringify({
           chat_id: 42,
@@ -284,7 +284,7 @@ describe("getAgents", () => {
     const result = await getAgents();
     expect(result).toEqual(mockAgents);
     expect(fetch).toHaveBeenCalledWith(
-      "http://127.0.0.1:8095/api/v1/agents",
+      "http://192.168.178.60:8095/api/v1/agents",
       expect.objectContaining({
         headers: expect.any(Headers),
       }),
@@ -314,7 +314,7 @@ describe("admin log stream", () => {
     const handlers = { onOpen: vi.fn(), onLog: vi.fn(), onReset: vi.fn() };
     const signal = new AbortController().signal;
     await streamAdminLogs(1, signal, handlers);
-    expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:8095/api/v1/admin/logs/stream?after=1", expect.objectContaining({ signal, headers: expect.any(Headers) }));
+    expect(fetchMock).toHaveBeenCalledWith("http://192.168.178.60:8095/api/v1/admin/logs/stream?after=1", expect.objectContaining({ signal, headers: expect.any(Headers) }));
     expect((fetchMock.mock.calls[0][1]!.headers as Headers).get("Authorization")).toBe("Bearer test-token");
     expect(handlers.onOpen).toHaveBeenCalledOnce();
     expect(handlers.onLog).toHaveBeenCalledWith({ sequence: 2, line: "hello\nworld" });

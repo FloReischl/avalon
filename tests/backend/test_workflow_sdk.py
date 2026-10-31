@@ -31,7 +31,7 @@ def workflow_client() -> AvalonWorkflowClient:
     return AvalonWorkflowClient(
         {
             "avalon": {
-                "backend_url": "http://127.0.0.1:8095/",
+                "backend_url": "http://192.168.178.60:8095/",
                 "workflow_execution_id": 42,
                 "bearer_token": "parent-agent-token",
             }
@@ -83,7 +83,7 @@ def test_confirm_posts_unmodified_input_with_runtime_auth_and_returns_rows(monke
     assert calls == [
         {"client": {"headers": {"Authorization": "Bearer parent-agent-token"}, "timeout": 3600}},
         {
-            "url": "http://127.0.0.1:8095/api/v1/workflow-executions/42/confirmation",
+            "url": "http://192.168.178.60:8095/api/v1/workflow-executions/42/confirmation",
             "json": CONFIRMATION,
 
         },

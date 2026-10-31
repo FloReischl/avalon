@@ -5,7 +5,7 @@ const { getAgentsMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("../../frontend/src/services/backend", () => ({
-  BACKEND_BASE_URL: "http://127.0.0.1:8095",
+  BACKEND_BASE_URL: "http://192.168.178.60:8095",
   getAgents: getAgentsMock,
 }));
 
@@ -107,10 +107,10 @@ describe("agents service / store", () => {
     setCachedAgentsForTest(sampleAgents);
 
     expect(resolveAgentPortraitUrl(1)).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/default",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/default",
     );
     expect(resolveAgentPortraitUrl(2)).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/hedwig",
     );
     // Preserves external URL
     expect(resolveAgentPortraitUrl(3)).toBe(
@@ -123,19 +123,19 @@ describe("agents service / store", () => {
 
     // ID not found, matches Hedwig by key
     expect(resolveAgentPortraitUrl(99, "hedwig")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/hedwig",
     );
     // null ID, matches Hedwig by key
     expect(resolveAgentPortraitUrl(null, "hedwig")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/hedwig",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/hedwig",
     );
     // Unknown fallbackKey constructs default endpoint
     expect(resolveAgentPortraitUrl(undefined, "custom")).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/custom",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/custom",
     );
     // No fallbackKey defaults to 'default'
     expect(resolveAgentPortraitUrl(undefined)).toBe(
-      "http://127.0.0.1:8095/api/v1/assets/portraits/agents/default",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/default",
     );
   });
 

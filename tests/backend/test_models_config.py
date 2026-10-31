@@ -4,6 +4,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from app.config import settings
 import app.models_config as models_config_module
 from app.models_config import ModelsConfig, get_models_config, initialize_models_config, load_models_config
 
@@ -17,7 +18,7 @@ def valid_models() -> str:
     return (
         "ollama_servers:\n"
         "- key: notebook\n"
-        "  base_url: http://127.0.0.1:11434\n"
+        "  base_url: http://192.168.178.60:11434\n"
         "  models:\n"
         "  - key: default\n"
         "    model: test:default\n"
@@ -38,7 +39,7 @@ def valid_models() -> str:
 def test_loads_valid_models_and_tool_support(tmp_path: Path) -> None:
     config = load_models_config(write_models(tmp_path / "models.yaml", valid_models()))
     assert config.llm_models[0].key == "default"
-    assert config.llm_models[0].base_url == "http://127.0.0.1:11434"
+    assert config.llm_models[0].base_url == "http://192.168.178.60:11434"
     assert config.llm_models[0].model == "test:default"
     assert config.llm_models[0].num_ctx == 32768
     assert config.llm_models[0].tool_support is True

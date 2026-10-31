@@ -11,7 +11,7 @@ use std::{
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-const BACKEND_ADDRESS: &str = "127.0.0.1:8095";
+const BACKEND_ADDRESS: &str = "192.168.178.60:8095";
 const HEALTH_ATTEMPTS: usize = 50;
 const HEALTH_RETRY_DELAY: Duration = Duration::from_millis(200);
 const HEALTH_IO_TIMEOUT: Duration = Duration::from_millis(250);
@@ -225,7 +225,7 @@ fn backend_is_healthy(address: &str) -> bool {
     let _ = stream.set_write_timeout(Some(HEALTH_IO_TIMEOUT));
 
     if stream
-        .write_all(b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+        .write_all(b"GET /health HTTP/1.1\r\nHost: 192.168.178.60\r\nConnection: close\r\n\r\n")
         .is_err()
     {
         return false;
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn health_check_accepts_http_200() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = TcpListener::bind("192.168.178.60:0").unwrap();
         let address = listener.local_addr().unwrap();
 
         let server = thread::spawn(move || {
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn health_check_rejects_non_200_response() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = TcpListener::bind("192.168.178.60:0").unwrap();
         let address = listener.local_addr().unwrap();
 
         let server = thread::spawn(move || {

@@ -40,7 +40,7 @@ ollama_servers:
     tool_support: true
     long_term_memory: true
 - key: notebook
-  base_url: http://127.0.0.1:11434
+  base_url: http://192.168.178.60:11434
   models:
   - key: "notebook:gemma"
     model: gemma4:e4b-it-q4_K_M

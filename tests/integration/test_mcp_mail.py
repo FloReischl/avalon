@@ -13,7 +13,7 @@ from mcp.client.streamable_http import streamable_http_client
 from app.config import settings
 from app.mcp.security import bearer_token_for_agent
 
-MCP_URL = f"http://127.0.0.1:8095/mcp"
+MCP_URL = f"http://192.168.178.60:8095/mcp"
 MESSAGE_ID = "1878841908482608973"
 
 pytestmark = pytest.mark.integration

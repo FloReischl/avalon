@@ -9,7 +9,7 @@ Vue/Tauri und das Python-Backend laufen in getrennten Prozessen. Die Schnittstel
 
 ## Entscheidung
 
-- Das Backend bindet ausschließlich an `127.0.0.1:8095`.
+- Das Backend bindet ausschließlich an `192.168.178.60:8095`.
 - Port `8095` steht als fester zentraler Wert in der Python-Konfiguration.
 - Eine Portkollision führt zu einem verständlichen Startfehler; es gibt kein automatisches Ausweichen.
 - Der erste Textchat verwendet HTTP mit JSON und liefert vollständige Antworten.

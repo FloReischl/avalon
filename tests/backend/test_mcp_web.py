@@ -195,7 +195,7 @@ def test_mcp_call_uses_central_permission_guard(monkeypatch):
             "search",
             [{"query": "Avalon"}],
             "MCP",
-            {"permission_catalog_id": 11},
+            {"permission_catalog_id": 11, "interactive": True},
         )
     ]
     assert service.queries == ["Avalon"]

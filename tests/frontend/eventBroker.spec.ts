@@ -53,7 +53,7 @@ describe("eventBroker", () => {
     eventBroker.start();
 
     expect(eventSources).toHaveLength(1);
-    expect(eventSources[0].url).toBe("http://127.0.0.1:8095/api/v1/events");
+    expect(eventSources[0].url).toBe("http://192.168.178.60:8095/api/v1/events");
 
     eventBroker.stop();
     expect(eventSources[0].close).toHaveBeenCalledTimes(1);

@@ -27,7 +27,7 @@ Nicht enthalten:
 
 ## 3. Kommunikation
 
-- Backend: `127.0.0.1:8095`
+- Backend: `192.168.178.60:8095`
 - Port zentral und zunächst fest konfiguriert
 - HTTP/JSON für Textchat und Status
 - Antworten zunächst vollständig statt tokenweise
