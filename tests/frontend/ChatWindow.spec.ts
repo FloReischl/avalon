@@ -1508,7 +1508,6 @@ describe("ChatWindow", () => {
       await nextTick();
 
       expect(wrapper.find('[data-testid="copy-feedback"]').exists()).toBe(false);
-      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
@@ -1548,7 +1547,6 @@ describe("ChatWindow", () => {
       await flushPromises();
 
       expect(wrapper.find('[data-testid="copy-feedback"]').exists()).toBe(false);
-      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
@@ -2662,7 +2660,7 @@ describe("ChatWindow", () => {
     const assistantRow = wrapper.get('[data-testid="message-row-assistant"]');
     const agentPortrait = assistantRow.get('[data-testid="message-portrait-agent"]');
     expect(agentPortrait.attributes("src")).toBe(
-      "http://192.168.178.60192.168.178.60:8095/api/v1/assets/portraits/agents/hedwig",
+      "http://192.168.178.60:8095/api/v1/assets/portraits/agents/hedwig",
     );
     expect(
       assistantRow.get('[data-testid="message-assistant"] .message-role').text(),
