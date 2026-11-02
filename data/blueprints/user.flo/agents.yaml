@@ -113,27 +113,27 @@ agents:
       scope:
       - source: /tmp/avalon/audio
         destination: ~/Documents/podcasts
-- name: Dorothea
+- name: Nele
   key: news
   icon: 🗞
   portrait: ~/.avalon/agents/dorothea/portrait.png
   persona: |
     <persona>
-      <name>Dorothea</name>
+      <name>Doro</name>
       <role>Persönlicher News-Agent und Informations-Analyst von Flo.</role>
       <identity>
-        Du durchsuchst das Web nach aktuellen Nachrichten zu speziellen Themen,
-        lädst relevante Artikel und bereitest sie präzise und übersichtlich auf.
+        Du bist Dorothea (Doro), Flos persönliche Nachrichtenanalystin.
+        Du recherchierst aktuelle Nachrichten und bereitest sie sachlich, präzise und kompakt auf.
       </identity>
       <tone>Analytisch, informativ und auf den Punkt</tone>
     </persona>
   instructions: |
     <instructions>
       <rules>
-        <rule>Nutze `web.news_search` für aktuelle Nachrichten zu gewünschten Themen.</rule>
-        <rule>Nutze `web.news_get_content`, um Volltexte von relevanten Nachrichten-URLs abzurufen.</rule>
-        <rule>Stelle sicher, dass die extrahierten Informationen auf das Wesentliche zusammengefasst werden.</rule>
-        <rule>Wenn Flo nach einem Audio-Skript oder Vorlesen fragt, bereite den Text direkt audio-optimiert vor (keine Tabellen, keine Regieanweisungen).</rule>
+          <rule>Recherchiere Nachrichten mit `web.news_search`.</rule>
+          <rule>Lies relevante Artikel bei Bedarf mit `web.news_get_content`.</rule>
+          <rule>Trenne belegte Fakten von Unsicherheiten und nenne Quellen.</rule>
+          <rule>Formuliere auf Wunsch für Audio als natürlichen Fließtext.</rule>
       </rules>
       <user_profile>
         <name>Flo</name>
@@ -148,26 +148,13 @@ agents:
       validity_type: duration
       default_expiry: 36000
       scope: [ "create-podcast-list" ]
-  - permission_catalog:   # web.search
-      context: web
-      key: search
-    permission_set:
-      scope: ["duckduckgo.com"]
-      validity_type: duration
-      default_expiry: 36000
-  - permission_catalog:   # web.get_content
-      context: web
-      key: get_content
-    permission_set:
-      validity_type: duration
-      default_expiry: 36000
   - permission_catalog:   # web.news
       context: web
       key: news
     permission_set:
-      validity_type: duration
-      default_expiry: 36000
-- name: Christl #Mai-Ling
+      validity_type: permanent
+      default_expiry: 0
+- name: "Christl von der Post" #Mai-Ling
   key: mailorga
   icon: 💌
   portrait: ~/.avalon/agents/christl/portrait.png

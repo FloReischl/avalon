@@ -47,13 +47,15 @@ def register_web_tools(
     @mcp.tool(name="web.news_search")
     async def news_search(
         topic: str, days: int = 1, max_results: int = 10
-    ) -> list[dict[str, str]]:
+    ) -> list[dict[str, str|None]]:
         """Search current news through Tavily."""
         logger.info(
             "tool=web.news_search request=%s",
             json.dumps({"topic": topic, "days": days, "max_results": max_results}, ensure_ascii=False, separators=(",", ":")),
         )
-        return tavily_news_service.news_search(topic, days, max_results)
+        result = tavily_news_service.news_search(topic, days, max_results)
+        logger.debug(result)
+        return result
 
     @mcp.tool(name="web.news_get_content")
     async def news_get_content(urls: list[str], topic: str) -> list[dict[str, str]]:
@@ -62,4 +64,6 @@ def register_web_tools(
             "tool=web.news_get_content request=%s",
             json.dumps({"urls": urls, "topic": topic}, ensure_ascii=False, separators=(",", ":")),
         )
-        return tavily_news_service.news_get_content(urls, topic)
+        result = tavily_news_service.news_get_content(urls, topic)
+        logger.debug(result)
+        return result

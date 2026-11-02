@@ -19,7 +19,7 @@ class TavilyNewsService:
 
     def news_search(
         self, topic: str, days: int = 1, max_results: int = 10
-    ) -> list[dict[str, str]]:
+    ) -> list[dict[str, str|None]]:
         """Search current news and retain only relevant Tavily results."""
         response = self._tavily_client.search(
             query=topic,
