@@ -4,7 +4,7 @@ ollama_servers:
   models:
   - key: default
     model: hf.co/bartowski/gemma-4-12b-it-GGUF:Q4_K_M
-    num_ctx: 32768
+    num_ctx: 16384
     tool_support: true
     long_term_memory: true
   - key: gemma
@@ -25,7 +25,8 @@ ollama_servers:
     tool_support: true
     long_term_memory: true
   - key: qwen
-    model: hf.co/bartowski/Qwen2.5-Coder-14B-Instruct-GGUF:Q4_K_M
+    # model: hf.co/bartowski/Qwen2.5-Coder-14B-Instruct-GGUF:Q4_K_M
+    model: qwen3:14b-Q4_K_M
     num_ctx: 32768
     tool_support: true
     long_term_memory: true
