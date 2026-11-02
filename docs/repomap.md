@@ -139,6 +139,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── web_search.py
 │       │   ├── workflow_events.py
 │       │   └── workflows.py
+│       ├── secrets_config.py
 │       ├── state.py
 │       ├── stt
 │       │   ├── __init__.py
@@ -593,6 +594,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ### Backend: Komposition, API und Konfiguration
 
 - `backend/app/config.py`: eingefrorene `LlmConfig(key, model)`, `Settings`-Singleton. Relevante Felder: Netz/DB/CORS/Sprache, Audio-Silence, Kontextkompressions-Parameter, Ollama, `llm_models`, TTS-Engine/Device/Revision/Idle sowie Logging. `configure_logging()` konfiguriert Root-Logging auf INFO mit Logdatei und stderr-Stream. Für Start, Health, Runtime, Audio, TTS.
+- `backend/app/secrets_config.py`: lädt einmalig `~/.avalon/security/secrets.json`, validiert `tavily.api-key` und stellt Secrets ausschließlich prozesslokal bereit; Fehler stoppen den Backend-Start ohne Secret-Werte zu protokollieren.
 - `backend/app/state.py`: prozesslokaler Avatar, aktives LLM, Inferenzzähler, Switch-Guard; Standard-LLM beim Start, nicht persistent; Modellwechsel während Inferenz blockieren.
 - `backend/app/commands`: async Commands mit registrierten, whitespace-normalisierten Keys variabler Länge; Registry löst Invocations case-insensitiv per längstem passenden Key auf Token-Grenzen auf, Rest bleibt Payload. Aktuell `/avatar set <key>`, `/llm set <key>`, `/agent invite <key-or-name-prefix>`, `/help [command-prefix]`. Commands liefern über `get_help()` ihre eigene Usage/Beschreibung/Optionen und dynamischen verfügbaren Werte; `HelpCommand` aggregiert diese Registry-basiert, ohne Command-Wissen zu duplizieren, und filtert exakt bzw. nach vollständigem Key-Prefix. Agent-Invite löst zuerst exakte Keys, dann eindeutige Namenspräfixe auf und wechselt den aktiv zugeordneten Agenten direkt. Invite wechselt die persistierte Chat/Agent-Autorisierungsidentität; der bestehende Chatverlauf bleibt erhalten. LLM: unbekannt/nicht verfügbar ablehnen, gleiches Modell No-op, altes unloaden, Ziel aufwärmen, erst dann publizieren; bei Warm-up-Fehler altes wiederherstellen, bei Fehlschlag terminieren.
 - `backend/app/main.py`: `create_app() -> FastAPI`, `StderrExceptionMiddleware`, Agent-ASGI-Grenze, `app`; validiert Konfiguration, initialisiert State und AgentsConfig, verlangt Standard-LLM in Ollama, warnt bei anderen, Alembic + MCP-Session-Lifespan, mountet `/mcp`. Fachliche API-/MCP-Requests lösen den lokalen unsigned Bearer-Token zentral zur `agent_id` auf; API-Requests erhalten sie im ASGI-Scope, MCP über request-lokalen Agent-Kontext; alle Pfade unter `/api/v1/assets/` sind tokenfrei.

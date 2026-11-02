@@ -25,6 +25,7 @@ from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
 from app.state import get_avalon_state, initialize_avalon_state
 from app.user_config import initialize_user_config
+from app.secrets_config import initialize_secrets_config
 from app.user_settings import initialize_user_settings
 from app.agents_config import initialize_agents_config, load_agents_config
 from app.workflows_config import initialize_workflows_config
@@ -44,6 +45,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Prepare persistent state before serving requests."""
     async with application.state.mcp.session_manager.run():
         try:
+            initialize_secrets_config()
             user_config = initialize_user_config()
             user_settings = initialize_user_settings()
             avatars_config = initialize_avatars_config()

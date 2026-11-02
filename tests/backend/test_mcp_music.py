@@ -67,6 +67,7 @@ def test_music_tool_logs_request_and_delegates_to_service(caplog):
 
 
 def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
+    monkeypatch.setattr(main_module, "initialize_secrets_config", lambda: object())
     monkeypatch.setattr(
         main_module,
         "initialize_user_config",
