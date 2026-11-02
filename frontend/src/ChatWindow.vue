@@ -1103,6 +1103,11 @@ function startSidebarResize(event: PointerEvent) {
 watch(
   messages,
   async () => {
+    const element = messagesElement.value;
+    const wasAtBottom = element
+      ? element.scrollHeight - element.scrollTop - element.clientHeight <= 2
+      : false;
+
     const activeMessages = new Set(messages.value);
     copyFeedbackTimers.forEach((timer, message) => {
       if (!activeMessages.has(message)) {
@@ -1116,8 +1121,7 @@ watch(
 
     await nextTick();
 
-    const element = messagesElement.value;
-    if (element) {
+    if (wasAtBottom && element === messagesElement.value) {
       element.scrollTop = element.scrollHeight;
     }
   },

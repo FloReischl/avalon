@@ -113,7 +113,7 @@ agents:
       scope:
       - source: /tmp/avalon/audio
         destination: ~/Documents/podcasts
-- name: Nele
+- name: Dorothea
   key: news
   icon: 🗞
   portrait: ~/.avalon/agents/dorothea/portrait.png
