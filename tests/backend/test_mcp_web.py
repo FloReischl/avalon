@@ -64,7 +64,7 @@ def test_mcp_server_exposes_music_and_web_tools():
     assert [tool.name for tool in asyncio.run(mcp.list_tools())] == [
         "music.play_tracks",
         "web.search",
-        "web.get-content",
+        "web.get_content",
         "web.news_search",
         "web.news_get_content",
         "workflow.execute",
@@ -130,7 +130,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
             return {12}
 
         def get_permission_catalog_id(self, context, key):
-            return 12 if (context, key) == ("web", "get-content") else None
+            return 12 if (context, key) == ("web", "get_content") else None
 
     class FakeEngine:
         def dispose(self):
@@ -149,7 +149,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.get-content"]
+    assert [tool.name for tool in tools] == ["web.get_content"]
 
 
 @pytest.mark.parametrize(
@@ -383,11 +383,11 @@ def test_web_get_content_tool_logs_url_and_delegates(caplog):
     register_web_tools(mcp, FakeWebSearchService(), service)  # type: ignore[arg-type]
 
     with caplog.at_level(logging.INFO, logger="app.mcp.web"):
-        asyncio.run(mcp.call_tool("web.get-content", {"url": "https://example.test"}))
+        asyncio.run(mcp.call_tool("web.get_content", {"url": "https://example.test"}))
 
     assert service.urls == ["https://example.test"]
     record = next(
-        record for record in caplog.records if "tool=web.get-content" in record.message
+        record for record in caplog.records if "tool=web.get_content" in record.message
     )
     assert json.loads(record.message.split("request=", 1)[1]) == {
         "url": "https://example.test"

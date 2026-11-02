@@ -232,7 +232,7 @@ async def test_persists_each_distinct_web_search_in_order(repository) -> None:
 @pytest.mark.asyncio
 async def test_does_not_persist_other_tools_or_mcp_error_results(repository) -> None:
     chat = repository.create_chat("Search")
-    other_call = {"function": {"name": "web.get-content", "arguments": {"url": "https://example.test"}}}
+    other_call = {"function": {"name": "web.get_content", "arguments": {"url": "https://example.test"}}}
     runtime = FakeRuntime([
         [{"tool_calls": [other_call]}],
         [{"tool_calls": [TOOL_CALL]}],

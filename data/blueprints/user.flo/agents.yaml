@@ -36,9 +36,9 @@ agents:
       scope: ["duckduckgo.com"]
       validity_type: duration
       default_expiry: 36000
-  - permission_catalog:   # web.get-content
+  - permission_catalog:   # web.get_content
       context: web
-      key: get-content
+      key: get_content
     permission_set:
       validity_type: duration
       default_expiry: 36000
@@ -91,9 +91,9 @@ agents:
       scope: ["duckduckgo.com"]
       validity_type: duration
       default_expiry: 36000
-  - permission_catalog:   # web.get-content
+  - permission_catalog:   # web.get_content
       context: web
-      key: get-content
+      key: get_content
     permission_set:
       validity_type: duration
       default_expiry: 36000
@@ -155,9 +155,9 @@ agents:
       scope: ["duckduckgo.com"]
       validity_type: duration
       default_expiry: 36000
-  - permission_catalog:   # web.get-content
+  - permission_catalog:   # web.get_content
       context: web
-      key: get-content
+      key: get_content
     permission_set:
       validity_type: duration
       default_expiry: 36000
@@ -243,9 +243,9 @@ agents:
       scope: ["duckduckgo.com"]
       validity_type: duration
       default_expiry: 36000
-  - permission_catalog:   # web.get-content
+  - permission_catalog:   # web.get_content
       context: web
-      key: get-content
+      key: get_content
     permission_set:
       validity_type: duration
       default_expiry: 36000

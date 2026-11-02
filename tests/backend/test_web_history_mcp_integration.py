@@ -44,7 +44,7 @@ def test_web_history_round_trip_over_mcp(tmp_path, httpx_mock):
             assert props["timelimit"]["default"] is None
             assert {tuple(option.get("enum", [])) for option in props["timelimit"]["anyOf"]} == {("d", "w", "m"), ()}
             assert props["unseen"]["type"] == "boolean" and props["unseen"]["default"] is False
-            content_schema = tools["web.get-content"].input_schema
+            content_schema = tools["web.get_content"].input_schema
             assert content_schema["required"] == ["url"] and content_schema["properties"]["url"]["type"] == "string"
 
             async def search(unseen):
@@ -55,7 +55,7 @@ def test_web_history_round_trip_over_mcp(tmp_path, httpx_mock):
             assert await search(True) == urls
             with factory() as session:
                 assert session.scalars(select(WebReadHistory)).all() == []
-            result = await client.call_tool("web.get-content", {"url": tracked})
+            result = await client.call_tool("web.get_content", {"url": tracked})
             assert not result.is_error
             assert result.structured_content == {"url": tracked, "content": "Article", "truncated": False}
             with factory() as session:
@@ -64,7 +64,7 @@ def test_web_history_round_trip_over_mcp(tmp_path, httpx_mock):
                 read_at = row.read_at
             assert await search(True) == urls[1:]
             assert await search(False) == urls
-            assert not (await client.call_tool("web.get-content", {"url": tracked})).is_error
+            assert not (await client.call_tool("web.get_content", {"url": tracked})).is_error
             with factory() as session:
                 rows = session.scalars(select(WebReadHistory)).all()
                 assert len(rows) == 1 and rows[0].read_at == read_at
@@ -106,8 +106,8 @@ def test_web_history_and_provider_errors_cross_mcp_boundary(tmp_path, httpx_mock
             assert result.is_error and "Error executing tool web.search" in result.content[0].text
             with engine.begin() as connection:
                 connection.execute(text("DROP TABLE web_read_history"))
-            result = await client.call_tool("web.get-content", {"url": url})
-            assert result.is_error and "Error executing tool web.get-content" in result.content[0].text
+            result = await client.call_tool("web.get_content", {"url": url})
+            assert result.is_error and "Error executing tool web.get_content" in result.content[0].text
         async with Client(read_server, mode="legacy") as client:
             result = await client.call_tool("web.search", {"query": "q", "unseen": True})
             assert result.is_error and "Error executing tool web.search" in result.content[0].text

@@ -917,7 +917,7 @@ Play the supplied track IDs in their given order.
 }
 ```
 
-### `web.get-content`
+### `web.get_content`
 
 Fetch a URL and return its LLM-ready textual content.
 

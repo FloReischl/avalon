@@ -26,7 +26,7 @@ def history(tmp_path):
 def call_tool(history, url):
     mcp = MCPServer("Test")
     register_web_tools(mcp, WebSearchService(history=history), WebContentService(history))
-    return asyncio.run(mcp.call_tool("web.get-content", {"url": url}))
+    return asyncio.run(mcp.call_tool("web.get_content", {"url": url}))
 
 
 def test_direct_read_is_persistent_idempotent_and_preserves_response(history, httpx_mock):
@@ -58,7 +58,7 @@ def test_failed_fetch_does_not_mark_read(history, httpx_mock, failure, monkeypat
     else:
         httpx_mock.add_response(url=url, headers={"content-type": "text/html"}, text="<html></html>")
         monkeypatch.setattr("app.services.web_content.trafilatura.extract", lambda *args, **kwargs: None)
-    with pytest.raises(Exception, match="Error executing tool web.get-content"):
+    with pytest.raises(Exception, match="Error executing tool web.get_content"):
         call_tool(repo, url)
     assert not repo.is_read(url)
 
@@ -70,7 +70,7 @@ def test_history_write_failure_fails_tool(history, httpx_mock, monkeypatch):
     def fail(url):
         raise RuntimeError("write failed")
     monkeypatch.setattr(repo, "mark_read", fail)
-    with pytest.raises(Exception, match="Error executing tool web.get-content"):
+    with pytest.raises(Exception, match="Error executing tool web.get_content"):
         call_tool(repo, url)
     assert not repo.is_read(url)
 

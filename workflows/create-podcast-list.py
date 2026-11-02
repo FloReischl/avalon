@@ -82,15 +82,15 @@ async def main() -> None:
 
             # get web content from url
             article = await workflow.call_tool(
-                "web.get-content",
+                "web.get_content",
                 {"url": url},
             )
             if not isinstance(article, dict):
-                raise RuntimeError("web.get-content returned no structured result.")
+                raise RuntimeError("web.get_content returned no structured result.")
 
             content = article.get("content")
             if not isinstance(content, str) or not content:
-                raise RuntimeError("web.get-content returned no article content.")
+                raise RuntimeError("web.get_content returned no article content.")
 
             # create podcast text
             workflow.log(f"[{index}/{len(urls)}] generating podcast text")

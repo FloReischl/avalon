@@ -128,13 +128,13 @@ class WebGetContentPermission:
 
     def format(self, item: object) -> str:
         if not isinstance(item, dict) or not isinstance(item.get("url"), str):
-            raise ValueError("web.get-content items require a string URL.")
+            raise ValueError("web.get_content items require a string URL.")
         return f"Webinhalt abrufen: {item['url']}"
 
     def items(self, arguments: dict[str, object]) -> list[object]:
         url = arguments.get("url")
         if not isinstance(url, str):
-            raise ValueError("web.get-content requires a string URL.")
+            raise ValueError("web.get_content requires a string URL.")
         return [{"url": url}]
 
     def approved_arguments(
@@ -426,7 +426,7 @@ def build_permission_registry() -> PermissionRegistry:
     """Build the registry available in the first authorization slice."""
     registry = PermissionRegistry()
     registry.register("web", "search", WebSearchPermission())
-    registry.register("web", "get-content", WebGetContentPermission())
+    registry.register("web", "get_content", WebGetContentPermission())
     registry.register("web", "news", WebNewsPermission())
     registry.register("workflow", "execute", WorkflowExecutePermission())
     registry.register("content", "create-audio", ContentCreateAudioPermission())

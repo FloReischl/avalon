@@ -120,7 +120,7 @@ async def test_workflow_scope_denies_empty_items() -> None:
 
 
 def test_web_content_has_no_static_scope_restriction():
-    permission = build_permission_registry().get("web", "get-content")
+    permission = build_permission_registry().get("web", "get_content")
 
     assert permission.allows(SimpleNamespace(scope="[]"), [{"url": "https://example.test"}])
 

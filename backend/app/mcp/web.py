@@ -35,11 +35,11 @@ def register_web_tools(
         )
         return await search_service.search(query, mode, timelimit, unseen)
 
-    @mcp.tool(name="web.get-content")
+    @mcp.tool(name="web.get_content")
     async def get_content(url: str) -> dict[str, str | bool]:
         """Fetch a URL and return its LLM-ready textual content."""
         logger.info(
-            "tool=web.get-content request=%s",
+            "tool=web.get_content request=%s",
             json.dumps({"url": url}, ensure_ascii=False, separators=(",", ":")),
         )
         return await content_service.get_content(url)
