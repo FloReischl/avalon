@@ -148,6 +148,40 @@ class WebGetContentPermission:
         return {"url": item["url"]}
 
 
+class WebNewsPermission:
+    """Authorize Tavily news operations as one capability-level operation."""
+
+    def allows(self, permission_set: PermissionSet, items: list[object]) -> bool:
+        del items
+        scope = json.loads(permission_set.scope)
+        return isinstance(scope, list) and (not scope or "news" in scope)
+
+    def check(
+        self, permission_set: PermissionSet, grant: PermissionGrant, items: list[object], now: datetime
+    ) -> bool:
+        if not self.allows(permission_set, items):
+            return False
+        if grant.valid_from > now or grant.valid_to <= now:
+            return False
+        if permission_set.validity_type == "range":
+            return grant.range is not None and all(item in json.loads(grant.range) for item in items)
+        return True
+
+    def format(self, item: object) -> str:
+        if item != "news":
+            raise ValueError("web.news items require the news operation.")
+        return "Aktuelle Nachrichten suchen und abrufen"
+
+    def items(self, arguments: dict[str, object]) -> list[object]:
+        del arguments
+        return ["news"]
+
+    def approved_arguments(
+        self, approved_items: list[object], original_arguments: dict[str, object]
+    ) -> dict[str, object] | None:
+        return original_arguments if approved_items else None
+
+
 class WorkflowExecutePermission:
     """Authorize workflow execution by the configured workflow-key allowlist."""
 
@@ -393,6 +427,7 @@ def build_permission_registry() -> PermissionRegistry:
     registry = PermissionRegistry()
     registry.register("web", "search", WebSearchPermission())
     registry.register("web", "get-content", WebGetContentPermission())
+    registry.register("web", "news", WebNewsPermission())
     registry.register("workflow", "execute", WorkflowExecutePermission())
     registry.register("content", "create-audio", ContentCreateAudioPermission())
     registry.register("file", "copy", FileCopyPermission())

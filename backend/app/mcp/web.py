@@ -8,15 +8,18 @@ from mcp.server import MCPServer
 
 from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
+from app.services.tavily_news import TavilyNewsService
 
 
 logger = logging.getLogger(__name__)
 
 
 def register_web_tools(
-    mcp: MCPServer, search_service: WebSearchService, content_service: WebContentService
+    mcp: MCPServer, search_service: WebSearchService, content_service: WebContentService,
+    tavily_news_service: TavilyNewsService | None = None,
 ) -> None:
     """Register web tools that delegate to application services."""
+    tavily_news_service = tavily_news_service or TavilyNewsService()
 
     @mcp.tool(name="web.search")
     async def search(
@@ -40,3 +43,23 @@ def register_web_tools(
             json.dumps({"url": url}, ensure_ascii=False, separators=(",", ":")),
         )
         return await content_service.get_content(url)
+
+    @mcp.tool(name="web.news_search")
+    async def news_search(
+        topic: str, days: int = 1, max_results: int = 10
+    ) -> list[dict[str, str]]:
+        """Search current news through Tavily."""
+        logger.info(
+            "tool=web.news_search request=%s",
+            json.dumps({"topic": topic, "days": days, "max_results": max_results}, ensure_ascii=False, separators=(",", ":")),
+        )
+        return tavily_news_service.news_search(topic, days, max_results)
+
+    @mcp.tool(name="web.news_get_content")
+    async def news_get_content(urls: list[str], topic: str) -> list[dict[str, str]]:
+        """Extract the full content of current-news articles through Tavily."""
+        logger.info(
+            "tool=web.news_get_content request=%s",
+            json.dumps({"urls": urls, "topic": topic}, ensure_ascii=False, separators=(",", ":")),
+        )
+        return tavily_news_service.news_get_content(urls, topic)

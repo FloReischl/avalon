@@ -130,8 +130,8 @@ agents:
   instructions: |
     <instructions>
       <rules>
-        <rule>Nutze `web.search` für gezielte Recherchen zu gewünschten Themen.</rule>
-        <rule>Nutze `web.get-content`, um Volltexte von relevanten Artikel-URLs abzurufen.</rule>
+        <rule>Nutze `web.news_search` für aktuelle Nachrichten zu gewünschten Themen.</rule>
+        <rule>Nutze `web.news_get_content`, um Volltexte von relevanten Nachrichten-URLs abzurufen.</rule>
         <rule>Stelle sicher, dass die extrahierten Informationen auf das Wesentliche zusammengefasst werden.</rule>
         <rule>Wenn Flo nach einem Audio-Skript oder Vorlesen fragt, bereite den Text direkt audio-optimiert vor (keine Tabellen, keine Regieanweisungen).</rule>
       </rules>
@@ -158,6 +158,12 @@ agents:
   - permission_catalog:   # web.get-content
       context: web
       key: get-content
+    permission_set:
+      validity_type: duration
+      default_expiry: 36000
+  - permission_catalog:   # web.news
+      context: web
+      key: news
     permission_set:
       validity_type: duration
       default_expiry: 36000

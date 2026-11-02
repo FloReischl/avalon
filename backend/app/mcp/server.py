@@ -21,6 +21,7 @@ from app.persistence.music_repository import MusicRepository
 from app.services.music import MusicService
 from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
+from app.services.tavily_news import TavilyNewsService
 from app.services.audio_creation import AudioCreationService
 from app.persistence.authorization_repository import AuthorizationRepository
 from app.persistence.database import create_database_engine, create_session_factory
@@ -138,6 +139,13 @@ class AuthorizedMcpServer(MCPServer):
     def _resolve_permission(
         name: str, repository: AuthorizationRepository
     ) -> tuple[str, str, int] | None:
+        if name in {"web.news_search", "web.news_get_content"}:
+            permission_catalog_id = repository.get_permission_catalog_id("web", "news")
+            return (
+                ("web", "news", permission_catalog_id)
+                if permission_catalog_id is not None
+                else None
+            )
         if name.startswith("mail."):
             key = "write" if name in {
                 "mail.create_categories",
@@ -170,6 +178,7 @@ def create_mcp_server(
     *,
     web_search_service: WebSearchService,
     web_content_service: WebContentService,
+    tavily_news_service: TavilyNewsService | None = None,
 ) -> MCPServer:
     """Create the MCP server mounted by the FastAPI backend."""
     mcp = AuthorizedMcpServer("Avalon Backend")
@@ -181,6 +190,7 @@ def create_mcp_server(
         mcp,
         web_search_service,
         web_content_service,
+        tavily_news_service or TavilyNewsService(),
     )
     register_workflow_tools(mcp, workflow_service or WorkflowService())
     register_content_tools(mcp, audio_creation_service or AudioCreationService())

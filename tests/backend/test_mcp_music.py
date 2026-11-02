@@ -31,6 +31,8 @@ def test_mcp_server_exposes_music_and_web_tools():
         "music.play_tracks",
         "web.search",
         "web.get-content",
+        "web.news_search",
+        "web.news_get_content",
         "workflow.execute",
         "content.create-audio",
         "file.copy",

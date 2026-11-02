@@ -1,0 +1,69 @@
+import pytest
+
+from app.services.tavily_news import TavilyNewsService
+
+
+class FakeTavilyClient:
+    def __init__(self, *, search_response=None, extract_response=None, error=None):
+        self.search_response = search_response
+        self.extract_response = extract_response
+        self.error = error
+        self.calls = []
+
+    def search(self, **kwargs):
+        self.calls.append(("search", kwargs))
+        if self.error:
+            raise self.error
+        return self.search_response
+
+    def extract(self, **kwargs):
+        self.calls.append(("extract", kwargs))
+        if self.error:
+            raise self.error
+        return self.extract_response
+
+
+def test_news_search_forwards_defaults_filters_and_maps_results():
+    client = FakeTavilyClient(search_response={"results": [
+        {"title": "Keep", "url": "https://keep", "content": "Teaser", "published_date": "2026-11-01", "score": 0.6},
+        {"title": "Threshold", "url": "https://threshold", "content": "No", "published_date": "2026-11-01", "score": 0.5},
+        {"title": "Low", "url": "https://low", "content": "No", "published_date": "2026-11-01", "score": 0.4},
+    ]})
+
+    assert TavilyNewsService(client).news_search("Avalon") == [{
+        "title": "Keep", "url": "https://keep", "teaser": "Teaser", "published_date": "2026-11-01"
+    }]
+    assert client.calls == [("search", {"query": "Avalon", "topic": "news", "days": 1, "max_results": 10})]
+
+
+def test_news_search_allows_empty_results_and_propagates_tavily_errors():
+    assert TavilyNewsService(FakeTavilyClient(search_response={"results": []})).news_search("Avalon") == []
+    with pytest.raises(ConnectionError, match="unavailable"):
+        TavilyNewsService(FakeTavilyClient(error=ConnectionError("unavailable"))).news_search("Avalon")
+
+
+def test_news_get_content_forwards_parameters_and_maps_results():
+    client = FakeTavilyClient(extract_response={"results": [
+        {"url": "https://one", "content": "One"}, {"url": "https://two", "content": "Two"}
+    ], "failed_results": []})
+
+    assert TavilyNewsService(client).news_get_content(["https://one", "https://two"], "climate") == [
+        {"url": "https://one", "content": "One"}, {"url": "https://two", "content": "Two"}
+    ]
+    assert client.calls == [("extract", {"urls": ["https://one", "https://two"], "query": "climate", "chunks_per_source": 3})]
+
+
+@pytest.mark.parametrize("response", [
+    {"results": [{"url": "https://one", "content": "One"}], "failed_results": [{"url": "https://two"}]},
+    {"results": [{"url": "https://one", "content": "One"}], "failed_results": []},
+])
+def test_news_get_content_rejects_partial_extractions(response):
+    with pytest.raises(ValueError, match="all requested URLs"):
+        TavilyNewsService(FakeTavilyClient(extract_response=response)).news_get_content(
+            ["https://one", "https://two"], "topic"
+        )
+
+
+def test_news_get_content_propagates_tavily_errors():
+    with pytest.raises(ConnectionError, match="unavailable"):
+        TavilyNewsService(FakeTavilyClient(error=ConnectionError("unavailable"))).news_get_content(["https://one"], "topic")
