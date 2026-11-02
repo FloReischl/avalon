@@ -13,7 +13,7 @@ from app.state import AvalonState, get_avalon_state
 
 logger = logging.getLogger(__name__)
 
-OLLAMA_KEEP_ALIVE = "1h"
+OLLAMA_KEEP_ALIVE = "12h"
 
 
 def _normalize_qwen_text_tool_call(
