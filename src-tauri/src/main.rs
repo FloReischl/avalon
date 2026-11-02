@@ -151,6 +151,39 @@ fn main() {
             exit_app
         ])
         .setup(move |app| {
+            // Clear WebKit's HTTP caches on startup, preserving persistent website data.
+            #[cfg(target_os = "linux")]
+            {
+                use webkit2gtk::{
+                    WebContextExt,
+                    WebViewExt,
+                    WebsiteDataManagerExtManual,
+                    WebsiteDataTypes,
+                };
+
+                let main = app
+                    .get_webview_window("main")
+                    .ok_or_else(|| std::io::Error::other("window 'main' not found"))?;
+
+                main.with_webview(|webview| {
+                    if let Some(context) = webview.inner().web_context() {
+                        if let Some(manager) = context.website_data_manager() {
+                            manager.clear(
+                                WebsiteDataTypes::MEMORY_CACHE | WebsiteDataTypes::DISK_CACHE,
+                                webkit2gtk::glib::TimeSpan(0),
+                                None::<&webkit2gtk::gio::Cancellable>,
+                                |result| {
+                                    if let Err(error) = result {
+                                        eprintln!("WebKit cache clear failed: {error}");
+                                    }
+                                },
+                            );
+                        }
+                    }
+                })
+                .map_err(std::io::Error::other)?;
+            }
+
             let icon = tauri::include_image!("./icons/icon.png");
 
             for label in ["main", "chat", "management"] {
