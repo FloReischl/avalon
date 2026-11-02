@@ -30,6 +30,7 @@ const {
   deleteMessagesFollowingMock,
   getChatMock,
   getChatsMock,
+  searchChatsMock,
   notifyTtsPlaybackEndedMock,
   startAudioRecordingMock,
   streamAudioResponseMock,
@@ -59,6 +60,7 @@ const {
   deleteMessagesFollowingMock: vi.fn(),
   getChatMock: vi.fn(),
   getChatsMock: vi.fn(),
+  searchChatsMock: vi.fn(),
   notifyTtsPlaybackEndedMock: vi.fn(),
   startAudioRecordingMock: vi.fn(),
   streamAudioResponseMock: vi.fn(),
@@ -97,6 +99,7 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
     deleteMessagesFollowing: deleteMessagesFollowingMock,
     getChat: getChatMock,
     getChats: getChatsMock,
+    searchChats: searchChatsMock,
     notifyTtsPlaybackEnded: notifyTtsPlaybackEndedMock,
     startAudioRecording: startAudioRecordingMock,
     streamAudioResponse: streamAudioResponseMock,
@@ -238,6 +241,8 @@ describe("ChatWindow", () => {
 
     getChatsMock.mockReset();
     getChatsMock.mockResolvedValue([]);
+    searchChatsMock.mockReset();
+    searchChatsMock.mockResolvedValue({ total: 0, results: [] });
 
     notifyTtsPlaybackEndedMock.mockReset();
     notifyTtsPlaybackEndedMock.mockResolvedValue(undefined);
@@ -2760,6 +2765,175 @@ describe("ChatWindow", () => {
       expect.any(Object),
       expect.any(AbortSignal),
     );
+  });
+
+  it("searches chats after debouncing, highlights matches, and opens a result", async () => {
+    vi.useFakeTimers();
+    searchChatsMock.mockResolvedValue({
+      total: 1,
+      results: [{
+        chat_id: 42,
+        title: "Urlaub planen",
+        snippet: "Wir planen die Route.",
+        last_message_at: "2026-09-07T10:00:00",
+      }],
+    });
+    getChatMock.mockResolvedValue({
+      id: 42,
+      agent_id: 1,
+      title: "Urlaub planen",
+      pinned: false,
+      created_at: "2026-09-07T10:00:00",
+      messages: [],
+    });
+    getChatsMock.mockResolvedValue([{
+      id: 42,
+      agent_id: 1,
+      title: "Urlaub planen",
+      pinned: false,
+      created_at: "2026-09-07T10:00:00",
+    }]);
+    const wrapper = mount(ChatWindow, { attachTo: document.body });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="open-chat-search"]').trigger("click");
+    const input = wrapper.get<HTMLInputElement>('[data-testid="chat-search-input"]');
+    expect(document.activeElement).toBe(input.element);
+    await input.setValue("plan");
+    await vi.advanceTimersByTimeAsync(299);
+    expect(searchChatsMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await flushPromises();
+
+    expect(searchChatsMock).toHaveBeenCalledWith("plan", "relevance");
+    expect(wrapper.get('[data-testid="chat-search-total"]').text()).toContain("1");
+    expect(wrapper.find("mark").text()).toBe("plan");
+    await wrapper.get('[data-testid="chat-search-sort-newest"]').trigger("click");
+    await flushPromises();
+    expect(searchChatsMock).toHaveBeenLastCalledWith("plan", "newest");
+    await wrapper.get('[data-testid="chat-search-result-42"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[data-testid="chat-search-dialog"]').exists()).toBe(false);
+    expect(getChatMock).toHaveBeenCalledWith(42);
+    vi.useRealTimers();
+  });
+
+  it("closes and resets the search without changing the active chat", async () => {
+    const wrapper = mount(ChatWindow, { attachTo: document.body });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="open-chat-search"]').trigger("click");
+    await wrapper.get('[data-testid="chat-search-input"]').setValue("urlaub");
+    await wrapper.get('[data-testid="clear-chat-search"]').trigger("click");
+    expect((wrapper.get<HTMLInputElement>('[data-testid="chat-search-input"]').element).value).toBe("");
+    expect(wrapper.find('[data-testid="chat-search-results"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="chat-search-input"]').setValue("urlaub");
+    await wrapper.get('[data-testid="close-chat-search"]').trigger("click");
+    expect(wrapper.find('[data-testid="chat-search-dialog"]').exists()).toBe(false);
+
+    await wrapper.get('[data-testid="open-chat-search"]').trigger("click");
+    await wrapper.get('[data-testid="chat-search-input"]').trigger("keydown", { key: "Escape" });
+    expect(wrapper.find('[data-testid="chat-search-dialog"]').exists()).toBe(false);
+    expect(getChatMock).not.toHaveBeenCalled();
+  });
+
+  it("shows matching prefixes safely, including punctuation-separated and accent-insensitive terms", async () => {
+    vi.useFakeTimers();
+    searchChatsMock.mockResolvedValue({
+      total: 2,
+      results: [
+        {
+          chat_id: 1,
+          title: "Café-Urlaubsplanung",
+          snippet: "<b>Route</b> planen",
+          last_message_at: "2026-09-07T10:00:00",
+        },
+        {
+          chat_id: 2,
+          title: "Nur Titel",
+          snippet: null,
+          last_message_at: "2026-09-08T10:00:00",
+        },
+      ],
+    });
+    const wrapper = mount(ChatWindow, { attachTo: document.body });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="open-chat-search"]').trigger("click");
+    await wrapper.get('[data-testid="chat-search-input"]').setValue("cafe,rou");
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    expect(searchChatsMock).toHaveBeenCalledWith("cafe,rou", "relevance");
+    expect(wrapper.findAll("mark").map((mark) => mark.text())).toEqual(["Café", "Rou"]);
+    expect(wrapper.html()).toContain("&lt;b&gt;");
+    expect(wrapper.find('[data-testid="chat-search-result-2"]').find(".chat-search-snippet").exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-search-result-1"] time').text()).not.toBe("");
+    vi.useRealTimers();
+  });
+
+  it("shows neither a result count nor an empty state when search fails", async () => {
+    vi.useFakeTimers();
+    searchChatsMock.mockRejectedValue(new Error("offline"));
+    const wrapper = mount(ChatWindow, { attachTo: document.body });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="open-chat-search"]').trigger("click");
+    await wrapper.get('[data-testid="chat-search-input"]').setValue("urlaub");
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Chats konnten nicht durchsucht werden.");
+    expect(wrapper.find('[data-testid="chat-search-total"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="chat-search-empty"]').exists()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("shows the empty state for a successful search without results", async () => {
+    vi.useFakeTimers();
+    const wrapper = mount(ChatWindow, { attachTo: document.body });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="open-chat-search"]').trigger("click");
+    await wrapper.get('[data-testid="chat-search-input"]').setValue("unbekannt");
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="chat-search-total"]').text()).toContain("0");
+    expect(wrapper.get('[data-testid="chat-search-empty"]').text()).toContain("Keine Chats gefunden");
+    vi.useRealTimers();
+  });
+
+  it("keeps newer search and sorting results when an older response arrives late", async () => {
+    vi.useFakeTimers();
+    type SearchResponse = {
+      total: number;
+      results: Array<{ chat_id: number; title: string; snippet: null; last_message_at: string }>;
+    };
+    let resolveFirst!: (value: SearchResponse) => void;
+    const firstResponse = new Promise<SearchResponse>((resolve) => {
+      resolveFirst = resolve;
+    });
+    searchChatsMock.mockImplementationOnce(() => firstResponse).mockResolvedValueOnce({
+      total: 1,
+      results: [{ chat_id: 2, title: "Neu", snippet: null, last_message_at: "2026-09-08T10:00:00" }],
+    });
+    const wrapper = mount(ChatWindow, { attachTo: document.body });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="open-chat-search"]').trigger("click");
+    const input = wrapper.get('[data-testid="chat-search-input"]');
+    await input.setValue("alt");
+    await vi.advanceTimersByTimeAsync(300);
+    await input.setValue("neu");
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    resolveFirst({ total: 1, results: [{ chat_id: 1, title: "Alt", snippet: null, last_message_at: "2026-09-07T10:00:00" }] });
+    await flushPromises();
+
+    expect(wrapper.find('[data-testid="chat-search-result-2"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-search-result-1"]').exists()).toBe(false);
+    vi.useRealTimers();
   });
 
 });

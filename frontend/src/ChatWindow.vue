@@ -33,7 +33,9 @@ import {
   deleteMessagesFollowing,
   loadAgentBearerToken,
   setAgentBearerToken,
+  searchChats,
   type Attachment,
+  type ChatSearchResult,
   type LlmModel,
 } from "./services/backend";
 import {
@@ -122,7 +124,145 @@ const isAgentSwitching = ref(false);
 const agentTokenReady = ref(true);
 const deleteMessageId = ref<number>();
 const isDeletingMessages = ref(false);
+const isSearchOpen = ref(false);
+const searchQuery = ref("");
+const searchSort = ref<"relevance" | "newest">("relevance");
+const searchResults = ref<ChatSearchResult[]>([]);
+const searchTotal = ref(0);
+const isSearching = ref(false);
+const searchError = ref<string>();
+const searchInput = ref<HTMLInputElement>();
 let agentTokenRequest = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let searchRequestSequence = 0;
+
+function clearSearchTimer() {
+  if (searchTimer !== undefined) {
+    clearTimeout(searchTimer);
+    searchTimer = undefined;
+  }
+}
+
+function resetSearch() {
+  searchRequestSequence += 1;
+  clearSearchTimer();
+  searchQuery.value = "";
+  searchResults.value = [];
+  searchTotal.value = 0;
+  searchError.value = undefined;
+  isSearching.value = false;
+}
+
+function openSearch() {
+  isSearchOpen.value = true;
+  resetSearch();
+  void nextTick(() => searchInput.value?.focus());
+}
+
+function closeSearch() {
+  isSearchOpen.value = false;
+  resetSearch();
+}
+
+async function runSearch() {
+  const query = searchQuery.value.trim();
+  if (!query || !isSearchOpen.value) return;
+
+  const requestSequence = ++searchRequestSequence;
+  isSearching.value = true;
+  searchError.value = undefined;
+  try {
+    const response = await searchChats(query, searchSort.value);
+    if (requestSequence !== searchRequestSequence || !isSearchOpen.value) return;
+    searchResults.value = response.results;
+    searchTotal.value = response.total;
+  } catch (error) {
+    if (requestSequence !== searchRequestSequence || !isSearchOpen.value) return;
+    console.error("[chat-search] failed to search chats", error);
+    searchError.value = "Chats konnten nicht durchsucht werden.";
+    searchResults.value = [];
+    searchTotal.value = 0;
+  } finally {
+    if (requestSequence === searchRequestSequence) isSearching.value = false;
+  }
+}
+
+function scheduleSearch() {
+  searchRequestSequence += 1;
+  clearSearchTimer();
+  if (!searchQuery.value.trim()) {
+    searchResults.value = [];
+    searchTotal.value = 0;
+    searchError.value = undefined;
+    isSearching.value = false;
+    return;
+  }
+  searchTimer = setTimeout(() => {
+    searchTimer = undefined;
+    void runSearch();
+  }, 300);
+}
+
+function setSearchSort(sort: "relevance" | "newest") {
+  if (searchSort.value === sort) return;
+  searchSort.value = sort;
+  clearSearchTimer();
+  if (searchQuery.value.trim()) void runSearch();
+}
+
+function selectSearchResult(chatId: number) {
+  closeSearch();
+  void selectChat(chatId);
+}
+
+function highlightSearchText(value: string): Array<{ text: string; match: boolean }> {
+  const terms = searchQuery.value.match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (!terms.length) return [{ text: value, match: false }];
+  const normalizedTerms = terms.map(normalizeSearchText);
+  const segments: Array<{ text: string; match: boolean }> = [];
+  let index = 0;
+  const wordExpression = /[\p{L}\p{N}]+/gu;
+  for (const match of value.matchAll(wordExpression)) {
+    const wordStart = match.index ?? 0;
+    const word = match[0];
+    const normalizedWord = normalizeSearchText(word);
+    const matchingTerm = normalizedTerms.find((term) => normalizedWord.startsWith(term));
+    if (!matchingTerm) continue;
+
+    const matchingLength = sourceLengthForNormalizedPrefix(word, matchingTerm);
+    if (wordStart > index) segments.push({ text: value.slice(index, wordStart), match: false });
+    segments.push({ text: word.slice(0, matchingLength), match: true });
+    if (matchingLength < word.length) {
+      segments.push({ text: word.slice(matchingLength), match: false });
+    }
+    index = wordStart + word.length;
+  }
+  if (index < value.length) segments.push({ text: value.slice(index), match: false });
+  return segments.length ? segments : [{ text: value, match: false }];
+}
+
+function normalizeSearchText(value: string): string {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+}
+
+function sourceLengthForNormalizedPrefix(value: string, prefix: string): number {
+  let normalizedLength = 0;
+  let sourceLength = 0;
+  for (const character of value) {
+    sourceLength += character.length;
+    normalizedLength += normalizeSearchText(character).length;
+    if (normalizedLength >= prefix.length) return sourceLength;
+  }
+  return value.length;
+}
+
+function formatSearchTime(value: string | null): string {
+  return value ? formatMessageTime({ role: "assistant", content: "", created_at: value }) : "";
+}
+
+watch(searchQuery, () => {
+  if (isSearchOpen.value) scheduleSearch();
+});
 
 const hasActiveWorkflow = computed(() => messages.value.some(
   (message) => message.kind === "progress"
@@ -728,6 +868,11 @@ function handleWindowKeydown(event: KeyboardEvent) {
     return;
   }
 
+  if (isSearchOpen.value) {
+    closeSearch();
+    return;
+  }
+
   if (deleteChatId.value !== undefined) {
     closeDeleteDialog();
     return;
@@ -802,6 +947,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", closeChatMenu);
   window.removeEventListener("keydown", handleWindowKeydown);
   window.removeEventListener("focus", handleWindowFocus);
+  clearSearchTimer();
   if (chatRefreshPoll !== undefined) {
     window.clearInterval(chatRefreshPoll);
   }
@@ -1121,7 +1267,7 @@ watch(
 
     await nextTick();
 
-    if (wasAtBottom && element === messagesElement.value) {
+    if (wasAtBottom && element && element === messagesElement.value) {
       element.scrollTop = element.scrollHeight;
     }
   },
@@ -1270,23 +1416,39 @@ function handleInputKeydown(event: KeyboardEvent) {
         <h1>Avalon</h1>
       </header>
 
-      <button
-        class="new-chat-button icon-button"
-        type="button"
-        data-testid="new-chat"
-        aria-label="Neuer Chat"
-        title="Neuer Chat"
-        @click="newChat"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
+      <div class="sidebar-chat-actions">
+        <button
+          class="new-chat-button icon-button"
+          type="button"
+          data-testid="new-chat"
+          aria-label="Neuer Chat"
+          title="Neuer Chat"
+          @click="newChat"
         >
-          <path
-            d="M12 5v14M5 12h14"
-          />
-        </svg>
-      </button>
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path
+              d="M12 5v14M5 12h14"
+            />
+          </svg>
+        </button>
+
+        <button
+          class="search-chats-button icon-button"
+          type="button"
+          data-testid="open-chat-search"
+          aria-label="Chats durchsuchen"
+          title="Chats durchsuchen"
+          @click="openSearch"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6" />
+            <path d="m16 16 4 4" />
+          </svg>
+        </button>
+      </div>
 
       <section
         class="chat-list-section chat-list-section--pinned"
@@ -1592,6 +1754,78 @@ function handleInputKeydown(event: KeyboardEvent) {
       aria-orientation="vertical"
       @pointerdown="startSidebarResize"
     />
+
+    <div
+      v-if="isSearchOpen"
+      class="modal-backdrop"
+      data-testid="chat-search-dialog"
+      @pointerdown.self="closeSearch"
+    >
+      <section
+        class="chat-dialog chat-search-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chat-search-title"
+      >
+        <header class="chat-search-header">
+          <h2 id="chat-search-title">Chats durchsuchen</h2>
+          <button type="button" class="icon-button" data-testid="close-chat-search" aria-label="Suche schließen" @click="closeSearch">×</button>
+        </header>
+        <div class="chat-search-input-row">
+          <input
+            ref="searchInput"
+            v-model="searchQuery"
+            class="chat-dialog-input"
+            data-testid="chat-search-input"
+            aria-label="Chats durchsuchen"
+            placeholder="Chats durchsuchen"
+          >
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="icon-button"
+            data-testid="clear-chat-search"
+            aria-label="Suche löschen"
+            @click="resetSearch"
+          >×</button>
+        </div>
+
+        <div v-if="searchQuery && !searchError" class="chat-search-toolbar">
+          <span data-testid="chat-search-total">{{ searchTotal }} Chats gefunden</span>
+          <div class="chat-search-sort" aria-label="Sortierung">
+            <button
+              type="button"
+              :class="{ 'chat-search-sort--active': searchSort === 'relevance' }"
+              data-testid="chat-search-sort-relevance"
+              @click="setSearchSort('relevance')"
+            >Relevanz</button>
+            <button
+              type="button"
+              :class="{ 'chat-search-sort--active': searchSort === 'newest' }"
+              data-testid="chat-search-sort-newest"
+              @click="setSearchSort('newest')"
+            >Neueste</button>
+          </div>
+        </div>
+
+        <p v-if="isSearching" class="chat-search-status" data-testid="chat-search-loading">Suche läuft …</p>
+        <p v-else-if="searchError" class="chat-dialog-validation" role="alert">{{ searchError }}</p>
+        <p v-else-if="searchQuery && searchResults.length === 0" class="chat-search-status" data-testid="chat-search-empty">Keine Chats gefunden.</p>
+        <ul v-else-if="searchResults.length" class="chat-search-results" data-testid="chat-search-results">
+          <li v-for="result in searchResults" :key="result.chat_id">
+            <button type="button" :data-testid="`chat-search-result-${result.chat_id}`" @click="selectSearchResult(result.chat_id)">
+              <strong>
+                <template v-for="(segment, index) in highlightSearchText(result.title)" :key="index"><mark v-if="segment.match">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
+              </strong>
+              <span v-if="result.snippet" class="chat-search-snippet">
+                <template v-for="(segment, index) in highlightSearchText(result.snippet)" :key="index"><mark v-if="segment.match">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
+              </span>
+              <time v-if="result.last_message_at" :datetime="result.last_message_at">{{ formatSearchTime(result.last_message_at) }}</time>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </div>
 
     <div
       v-if="renameChatId !== undefined"
@@ -2190,7 +2424,10 @@ function handleInputKeydown(event: KeyboardEvent) {
   font-size: 1.25rem;
 }
 
-.new-chat-button {
+.sidebar-chat-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin: 0 1rem 1rem;
 }
 
@@ -2490,6 +2727,110 @@ function handleInputKeydown(event: KeyboardEvent) {
 
 .chat-dialog-actions button:hover {
   background: #eeeeee;
+}
+
+.chat-search-dialog {
+  width: min(42rem, calc(100vw - 3rem));
+  max-height: min(40rem, calc(100vh - 3rem));
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-search-header,
+.chat-search-input-row,
+.chat-search-toolbar,
+.chat-search-results button {
+  display: flex;
+  align-items: center;
+}
+
+.chat-search-header {
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.chat-search-header h2 {
+  margin: 0;
+}
+
+.chat-search-input-row {
+  gap: 0.5rem;
+}
+
+.chat-search-toolbar {
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.85rem;
+  color: #666666;
+  font-size: 0.85rem;
+}
+
+.chat-search-sort {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.chat-search-sort button {
+  padding: 0.3rem 0.55rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.chat-search-sort--active {
+  background: #dddddd !important;
+  color: #1f1f1f !important;
+  font-weight: 600;
+}
+
+.chat-search-status {
+  margin: 1rem 0 0;
+  color: #666666;
+}
+
+.chat-search-results {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chat-search-results button {
+  width: 100%;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.7rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: #f3f3f3;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.chat-search-results button:hover {
+  background: #e7e7e7;
+}
+
+.chat-search-snippet {
+  color: #555555;
+}
+
+.chat-search-results time {
+  color: #666666;
+  font-size: 0.8rem;
+}
+
+.chat-search-results mark {
+  padding: 0;
+  background: #ffe58a;
+  color: inherit;
 }
 
 

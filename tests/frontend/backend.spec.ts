@@ -5,6 +5,7 @@ import {
   deleteMessagesFollowing,
   getAgents,
   notifyTtsPlaybackEnded,
+  searchChats,
   startAudioRecording,
   streamAudioResponse,
   streamChatMessage,
@@ -12,6 +13,24 @@ import {
   synthesizeSpeech,
   setAgentBearerToken,
 } from "../../frontend/src/services/backend";
+
+describe("searchChats", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("sends query and sort with the current agent authentication", async () => {
+    setAgentBearerToken("test-token");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ total: 0, results: [] }), { status: 200 }),
+    );
+
+    await expect(searchChats("urlaub route", "newest")).resolves.toEqual({ total: 0, results: [] });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://192.168.178.60:8095/api/v1/chats/search?q=urlaub+route&sort=newest",
+      expect.objectContaining({ headers: expect.any(Headers) }),
+    );
+    expect((fetchMock.mock.calls[0][1]!.headers as Headers).get("Authorization")).toBe("Bearer test-token");
+  });
+});
 
 
 function createStreamingResponse(parts: string[]): Response {

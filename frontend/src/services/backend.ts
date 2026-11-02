@@ -124,6 +124,18 @@ export interface ChatDetail extends ChatSummary {
   compression_error_code?: string | null;
 }
 
+export interface ChatSearchResult {
+  chat_id: number;
+  title: string;
+  snippet: string | null;
+  last_message_at: string | null;
+}
+
+export interface ChatSearchResponse {
+  total: number;
+  results: ChatSearchResult[];
+}
+
 export interface ScheduledTask {
   id: number; name: string; task_type: "prompt" | "workflow"; agent_id: number;
   prompt: string | null; workflow_key: string | null; workflow_payload: string | null;
@@ -239,6 +251,20 @@ export async function getChats(): Promise<ChatSummary[]> {
   }
 
   return response.json() as Promise<ChatSummary[]>;
+}
+
+export async function searchChats(
+  query: string,
+  sort: "relevance" | "newest",
+): Promise<ChatSearchResponse> {
+  const parameters = new URLSearchParams({ q: query, sort });
+  const response = await authenticatedFetch(
+    `${BACKEND_BASE_URL}/api/v1/chats/search?${parameters}`,
+  );
+  if (!response.ok) {
+    throw new Error(`Chat search request failed with ${response.status}`);
+  }
+  return response.json() as Promise<ChatSearchResponse>;
 }
 
 export async function getChat(chatId: number): Promise<ChatDetail> {
