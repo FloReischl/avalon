@@ -1,10 +1,46 @@
 """Persistent chat and message operations."""
 
-from sqlalchemy import delete, exists, func, or_, select, update
+import re
+import unicodedata
+from html.parser import HTMLParser
+
+from sqlalchemy import delete, exists, func, or_, select, text, update
 from sqlalchemy.orm import Session, selectinload, selectin_polymorphic, sessionmaker
 
 from app.user_config import get_user_config
 from app.persistence.models import Agent, Attachment, Chat, Message, TechnicalMessage, TextMessage
+
+
+class _PlainTextParser(HTMLParser):
+    """Extract text from persisted message HTML for a safe search snippet."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def _plain_text(content: str) -> str:
+    parser = _PlainTextParser()
+    parser.feed(content)
+    parser.close()
+    return "".join(parser.parts)
+
+
+def _normalize_for_search(value: str) -> tuple[str, list[int]]:
+    """Mirror unicode61 diacritic removal while retaining source positions."""
+    normalized: list[str] = []
+    positions: list[int] = []
+    for index, character in enumerate(value):
+        for decomposed in unicodedata.normalize("NFD", character):
+            if unicodedata.category(decomposed) == "Mn":
+                continue
+            folded = decomposed.casefold()
+            normalized.extend(folded)
+            positions.extend([index] * len(folded))
+    return "".join(normalized), positions
 
 
 class ChatHistoryChangedError(RuntimeError):
@@ -453,6 +489,99 @@ class ChatRepository:
             )
             session.commit()
             return result.rowcount == 1
+
+    def search_chats(self, query: str, sort: str = "relevance") -> list[dict]:
+        """Return one ranked full-text search result for each matching chat."""
+        terms = re.findall(r"[^\W_]+", query, flags=re.UNICODE)
+        if not terms:
+            return []
+
+        matched_terms: dict[int, set[int]] = {}
+        documents: dict[tuple[int, int | None], dict] = {}
+        with self._session_factory() as session:
+            for index, term in enumerate(terms):
+                expression = f'"{term.replace(chr(34), chr(34) * 2)}"*'
+                rows = session.execute(text("""
+                    SELECT chat_id, message_id, document_type, content,
+                           bm25(chat_search, 1.0, 1.0, 1.0, 10.0, 1.0) AS score
+                    FROM chat_search WHERE chat_search MATCH :expression
+                """), {"expression": expression}).mappings()
+                for row in rows:
+                    chat_id = row["chat_id"]
+                    matched_terms.setdefault(chat_id, set()).add(index)
+                    key = (chat_id, row["message_id"])
+                    document = documents.setdefault(key, {
+                        "type": row["document_type"], "content": row["content"],
+                        "terms": set(), "scores": [],
+                    })
+                    document["terms"].add(index)
+                    document["scores"].append(row["score"])
+
+            chat_ids = [chat_id for chat_id, found in matched_terms.items() if len(found) == len(terms)]
+            if not chat_ids:
+                return []
+            last_message_at = func.max(Message.created_at).label("last_message_at")
+            chat_rows = session.execute(
+                select(Chat.id, Chat.title, last_message_at)
+                .outerjoin(Message, Message.chat_id == Chat.id)
+                .where(Chat.id.in_(chat_ids))
+                .group_by(Chat.id)
+            ).all()
+
+        results = []
+        for chat_id, title, last_at in chat_rows:
+            chat_documents = [
+                document for (document_chat_id, _), document in documents.items()
+                if document_chat_id == chat_id
+            ]
+            relevance = min(score for document in chat_documents for score in document["scores"])
+            message_documents = [document for document in chat_documents if document["type"] == "message"]
+            best_message = min(
+                message_documents,
+                key=lambda document: (-len(document["terms"]), min(document["scores"])),
+                default=None,
+            )
+            results.append({
+                "chat_id": chat_id,
+                "title": title,
+                "snippet": self._search_snippet(best_message["content"], terms) if best_message else None,
+                "last_message_at": last_at,
+                "relevance": relevance,
+            })
+        if sort == "newest":
+            results.sort(key=lambda result: (result["last_message_at"] is not None, result["last_message_at"], -result["chat_id"]), reverse=True)
+        else:
+            results.sort(key=lambda result: (
+                result["relevance"],
+                -(result["last_message_at"].timestamp() if result["last_message_at"] is not None else float("-inf")),
+                result["chat_id"],
+            ))
+        for result in results:
+            del result["relevance"]
+        return results
+
+    @staticmethod
+    def _search_snippet(content: str | None, terms: list[str]) -> str | None:
+        if content is None:
+            return None
+
+        plain_content = _plain_text(content)
+        normalized_content, positions = _normalize_for_search(plain_content)
+        normalized_terms = [_normalize_for_search(term)[0] for term in terms]
+        match = re.search(
+            "|".join(re.escape(term) for term in normalized_terms if term),
+            normalized_content,
+        )
+        match_start = positions[match.start()] if match else 0
+        start = max(0, match_start - 50)
+        end = min(len(plain_content), start + 160)
+        snippet = plain_content[start:end]
+        if start:
+            snippet = "…" + snippet
+        if end < len(plain_content):
+            snippet += "…"
+        return snippet
+
 
     def list_chats(self) -> list[Chat]:
         """Return all chats ordered by most recent message activity."""

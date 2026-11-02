@@ -389,3 +389,35 @@ def test_get_chat_includes_agent_metadata() -> None:
             assert data["agent_icon"] == "🦉"
 
     asyncio.run(run_test())
+
+
+def test_search_route_requires_authentication_and_preserves_route_precedence() -> None:
+    class SearchRepository(FakeChatRepository):
+        def search_chats(self, query: str, sort: str = "relevance"):
+            return [{
+                "chat_id": 1,
+                "title": "Erster Chat",
+                "snippet": "Treffer",
+                "last_message_at": datetime(2026, 9, 7, 20, 1, 1),
+            }] if query else []
+
+    async def send(headers=None, params=None):
+        application = create_app()
+        application.dependency_overrides[get_chat_repository] = SearchRepository
+        async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+            return await client.get("/api/v1/chats/search", headers=headers, params=params)
+
+    token = {"Authorization": f"Bearer {bearer_token_for_agent(1)}"}
+    assert asyncio.run(send()).status_code == 401
+    response = asyncio.run(send(token, {"q": "Treffer"}))
+    assert response.status_code == 200
+    assert response.json() == {
+        "total": 1,
+        "results": [{
+            "chat_id": 1,
+            "title": "Erster Chat",
+            "snippet": "Treffer",
+            "last_message_at": "2026-09-07T20:01:01",
+        }],
+    }
+    assert asyncio.run(send(token, {"q": "Treffer", "sort": "invalid"})).status_code == 422

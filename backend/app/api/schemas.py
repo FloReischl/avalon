@@ -275,6 +275,22 @@ class ChatDetailResponse(ChatSummaryResponse):
     compression_error_code: str | None = None
 
 
+class ChatSearchResultResponse(BaseModel):
+    """One chat found by the local full-text search."""
+
+    chat_id: int
+    title: str
+    snippet: str | None = None
+    last_message_at: datetime | None = None
+
+
+class ChatSearchResponse(BaseModel):
+    """The complete result set for one chat search query."""
+
+    total: int
+    results: list[ChatSearchResultResponse]
+
+
 class RenameChatRequest(BaseModel):
     """Requested manual title for one persistent chat."""
 

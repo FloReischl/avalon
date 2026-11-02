@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from app.api.schemas import (
     ChatDetailResponse,
+    ChatSearchResponse,
     ChatSummaryResponse,
     ProgressMessageResponse,
     TextMessageResponse,
@@ -106,6 +107,19 @@ def list_chats(
         _summary_response(chat)
         for chat in repository.list_chats()
     ]
+
+
+@router.get("/search", response_model=ChatSearchResponse)
+def search_chats(
+    q: str = "",
+    sort: str = "relevance",
+    repository: ChatRepository = Depends(get_chat_repository),
+) -> ChatSearchResponse:
+    """Search persisted chat titles and normal message contents."""
+    if sort not in {"relevance", "newest"}:
+        raise HTTPException(status_code=422, detail="sort must be 'relevance' or 'newest'.")
+    results = repository.search_chats(q, sort)
+    return ChatSearchResponse(total=len(results), results=results)
 
 
 @router.get("/{chat_id}", response_model=ChatDetailResponse)
