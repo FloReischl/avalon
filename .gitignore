@@ -41,6 +41,7 @@ data/codex-instructions.md
 data/codex-findings.md
 data/agent-communication
 data/blueprints/user.ingrid
+data/tts/audio8
 data/tts/models
 data/tts/outputs
 data/images
