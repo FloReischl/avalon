@@ -422,6 +422,24 @@ class MailWritePermission(MailReadPermission):
         return ["write"]
 
 
+class MemoriesManagePermission(MailReadPermission):
+    """Authorize memory management as one capability-level operation."""
+
+    def allows(self, permission_set: PermissionSet, items: list[object]) -> bool:
+        del items
+        scope = json.loads(permission_set.scope)
+        return isinstance(scope, list) and (not scope or "manage" in scope)
+
+    def format(self, item: object) -> str:
+        if item != "manage":
+            raise ValueError("memories.manage items require the manage operation.")
+        return "Langzeitgedächtnis verwalten"
+
+    def items(self, arguments: dict[str, object]) -> list[object]:
+        del arguments
+        return ["manage"]
+
+
 def build_permission_registry() -> PermissionRegistry:
     """Build the registry available in the first authorization slice."""
     registry = PermissionRegistry()
@@ -433,4 +451,5 @@ def build_permission_registry() -> PermissionRegistry:
     registry.register("file", "copy", FileCopyPermission())
     registry.register("mail", "read", MailReadPermission())
     registry.register("mail", "write", MailWritePermission())
+    registry.register("memories", "manage", MemoriesManagePermission())
     return registry

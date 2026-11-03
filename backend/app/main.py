@@ -35,6 +35,9 @@ from app.services.scheduled_task_executor import ScheduledTaskExecutor
 from app.services.chat import ChatService
 from app.services.tool_runner import ToolRunner
 from app.mcp.client import HttpMcpToolClient
+from app.persistence.memory_repository import MemoryRepository
+from app.services.memories import MemoryService
+from app.services.embeddings import EmbeddingService
 
 
 logger = logging.getLogger(__name__)
@@ -214,7 +217,11 @@ def create_app() -> FastAPI:
         workflow_service=WorkflowService(
             repository=WorkflowExecutionRepository(workflow_session_factory),
             chat_repository=ChatRepository(workflow_session_factory),
-        )
+        ),
+        memory_service=MemoryService(
+            MemoryRepository(workflow_session_factory),
+            EmbeddingService.from_models_config(models_config),
+        ),
     )
     application.state.workflow_engine = workflow_engine
     async def execute_scheduled_task(task, chat_id):

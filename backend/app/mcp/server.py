@@ -17,6 +17,7 @@ from app.mcp.workflow import register_workflow_tools
 from app.mcp.content import register_content_tools
 from app.mcp.file import register_file_tools
 from app.mcp.mail import register_mail_tools
+from app.mcp.memories import register_memory_tools
 from app.persistence.music_repository import MusicRepository
 from app.services.music import MusicService
 from app.services.web_search import WebSearchService
@@ -32,6 +33,7 @@ from app.authorization.permissions import FileCopyPermission
 from app.mail.gmail import GmailMailProvider
 from app.mail.manager import MailProviderManager
 from app.state import get_avalon_state
+from app.services.memories import MemoryService
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +141,13 @@ class AuthorizedMcpServer(MCPServer):
     def _resolve_permission(
         name: str, repository: AuthorizationRepository
     ) -> tuple[str, str, int] | None:
+        if name.startswith("memories."):
+            permission_catalog_id = repository.get_permission_catalog_id("memories", "manage")
+            return (
+                ("memories", "manage", permission_catalog_id)
+                if permission_catalog_id is not None
+                else None
+            )
         if name in {"web.news_search", "web.news_get_content"}:
             permission_catalog_id = repository.get_permission_catalog_id("web", "news")
             return (
@@ -175,6 +184,7 @@ def create_mcp_server(
     audio_creation_service: AudioCreationService | None = None,
     file_copy_service: FileCopyService | None = None,
     mail_manager: MailProviderManager | None = None,
+    memory_service: MemoryService | None = None,
     *,
     web_search_service: WebSearchService,
     web_content_service: WebContentService,
@@ -202,4 +212,6 @@ def create_mcp_server(
 
         mail_manager = MailProviderManager(get_avalon_state, {"gmail": gmail_provider})
     register_mail_tools(mcp, mail_manager)
+    if memory_service is not None:
+        register_memory_tools(mcp, memory_service)
     return mcp

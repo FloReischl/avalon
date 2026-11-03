@@ -100,6 +100,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── file.py
 │       │   ├── __init__.py
 │       │   ├── mail.py
+│       │   ├── memories.py
 │       │   ├── music.py
 │       │   ├── security.py
 │       │   ├── server.py
