@@ -137,5 +137,5 @@ class HITLTestClient:
                 return result
 
     async def call_tool_json(self, name: str, arguments: dict | None = None) -> dict | list:
-        raw = self.call_tool(name, arguments, True)
+        raw = await self.call_tool(name, arguments, True)
         return _tool_result_json(raw)

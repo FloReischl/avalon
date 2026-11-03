@@ -73,3 +73,18 @@ async def test_client_closes_http_client_when_context_entry_fails(monkeypatch) -
             pass
 
     assert closed
+
+
+@pytest.mark.asyncio
+async def test_call_tool_json_awaits_the_mcp_call(monkeypatch) -> None:
+    client = HITLTestClient(agent_key="default")
+
+    class Result:
+        content = [type("Content", (), {"type": "text", "text": '{"value": 1}'})()]
+
+    async def call_tool(*args, **kwargs) -> Result:
+        return Result()
+
+    monkeypatch.setattr(client, "call_tool", call_tool)
+
+    assert await client.call_tool_json("test.tool") == {"value": 1}

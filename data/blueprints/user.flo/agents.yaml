@@ -255,6 +255,12 @@ agents:
       scope: ["test-workflow", "confirmation-test" ]
       validity_type: permanent
       default_expiry: 0
+  - permission_catalog:
+      context: memories
+      key: manage
+    permission_set:
+      validity_type: permanent
+      default_expiry: 0
 
 
 # - name: orange
