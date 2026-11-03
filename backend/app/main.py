@@ -211,6 +211,7 @@ def create_app() -> FastAPI:
     workflow_engine = create_database_engine()
     workflow_session_factory = create_session_factory(workflow_engine)
     web_history = WebReadHistoryRepository(workflow_session_factory)
+    models_config = initialize_models_config()
     mcp = create_mcp_server(
         web_content_service=WebContentService(web_history),
         web_search_service=WebSearchService(history=web_history),

@@ -806,6 +806,68 @@ Operation ID: `list_chats_api_v1_chats_get`
 }
 ```
 
+### `GET /api/v1/chats/search`
+
+Search Chats
+
+Search persisted chat titles and normal message contents.
+
+Operation ID: `search_chats_api_v1_chats_search_get`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "query",
+    "name": "q",
+    "required": false,
+    "schema": {
+      "default": "",
+      "title": "Q",
+      "type": "string"
+    }
+  },
+  {
+    "in": "query",
+    "name": "sort",
+    "required": false,
+    "schema": {
+      "default": "relevance",
+      "title": "Sort",
+      "type": "string"
+    }
+  }
+]
+```
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/ChatSearchResponse"
+        }
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
 ### `GET /api/v1/chats/{chat_id}`
 
 Get Chat
@@ -941,6 +1003,125 @@ Operation ID: `delete_chat_api_v1_chats__chat_id__delete`
     "required": true,
     "schema": {
       "title": "Chat Id",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Responses**
+
+```json
+{
+  "204": {
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
+### `PUT /api/v1/chats/{chat_id}/agent`
+
+Set Chat Agent
+
+Assign a configured agent using the same operation as /agent invite.
+
+Operation ID: `set_chat_agent_api_v1_chats__chat_id__agent_put`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "chat_id",
+    "required": true,
+    "schema": {
+      "title": "Chat Id",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Request body**
+
+```json
+{
+  "content": {
+    "application/json": {
+      "schema": {
+        "$ref": "#/components/schemas/SetChatAgentRequest"
+      }
+    }
+  },
+  "required": true
+}
+```
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/SetChatAgentResponse"
+        }
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
+### `DELETE /api/v1/chats/{chat_id}/messages/{message_id}/following`
+
+Delete Messages Following
+
+Delete a user message and every later chat message.
+
+Operation ID: `delete_messages_following_api_v1_chats__chat_id__messages__message_id__following_delete`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "chat_id",
+    "required": true,
+    "schema": {
+      "title": "Chat Id",
+      "type": "integer"
+    }
+  },
+  {
+    "in": "path",
+    "name": "message_id",
+    "required": true,
+    "schema": {
+      "title": "Message Id",
       "type": "integer"
     }
   }
@@ -1186,6 +1367,81 @@ Operation ID: `events_api_v1_events_get`
 }
 ```
 
+### `GET /api/v1/llm`
+
+Get Llm
+
+Return selectable configured models and the active model.
+
+Operation ID: `get_llm_api_v1_llm_get`
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/LlmStatusResponse"
+        }
+      }
+    },
+    "description": "Successful Response"
+  }
+}
+```
+
+### `PUT /api/v1/llm`
+
+Set Llm
+
+Switch the process-local model through the command's shared operation.
+
+Operation ID: `set_llm_api_v1_llm_put`
+
+**Request body**
+
+```json
+{
+  "content": {
+    "application/json": {
+      "schema": {
+        "$ref": "#/components/schemas/SetLlmRequest"
+      }
+    }
+  },
+  "required": true
+}
+```
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/LlmStatusResponse"
+        }
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
 ### `POST /api/v1/llm/text`
 
 Generate Text
@@ -1316,6 +1572,283 @@ Operation ID: `warm_up_runtime_api_v1_runtime_warm_up_post`
 {
   "204": {
     "description": "Successful Response"
+  }
+}
+```
+
+### `GET /api/v1/tasks`
+
+List Tasks
+
+Operation ID: `list_tasks_api_v1_tasks_get`
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "items": {
+            "$ref": "#/components/schemas/ScheduledTaskResponse"
+          },
+          "title": "Response List Tasks Api V1 Tasks Get",
+          "type": "array"
+        }
+      }
+    },
+    "description": "Successful Response"
+  }
+}
+```
+
+### `POST /api/v1/tasks`
+
+Create Task
+
+Operation ID: `create_task_api_v1_tasks_post`
+
+**Request body**
+
+```json
+{
+  "content": {
+    "application/json": {
+      "schema": {
+        "$ref": "#/components/schemas/ScheduledTaskRequest"
+      }
+    }
+  },
+  "required": true
+}
+```
+
+**Responses**
+
+```json
+{
+  "201": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/ScheduledTaskResponse"
+        }
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
+### `GET /api/v1/tasks/{task_id}`
+
+Get Task
+
+Operation ID: `get_task_api_v1_tasks__task_id__get`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "task_id",
+    "required": true,
+    "schema": {
+      "title": "Task Id",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/ScheduledTaskResponse"
+        }
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
+### `PUT /api/v1/tasks/{task_id}`
+
+Update Task
+
+Operation ID: `update_task_api_v1_tasks__task_id__put`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "task_id",
+    "required": true,
+    "schema": {
+      "title": "Task Id",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Request body**
+
+```json
+{
+  "content": {
+    "application/json": {
+      "schema": {
+        "$ref": "#/components/schemas/ScheduledTaskRequest"
+      }
+    }
+  },
+  "required": true
+}
+```
+
+**Responses**
+
+```json
+{
+  "200": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/ScheduledTaskResponse"
+        }
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
+### `DELETE /api/v1/tasks/{task_id}`
+
+Delete Task
+
+Operation ID: `delete_task_api_v1_tasks__task_id__delete`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "task_id",
+    "required": true,
+    "schema": {
+      "title": "Task Id",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Responses**
+
+```json
+{
+  "204": {
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
+### `POST /api/v1/tasks/{task_id}/execute`
+
+Execute Task
+
+Operation ID: `execute_task_api_v1_tasks__task_id__execute_post`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "task_id",
+    "required": true,
+    "schema": {
+      "title": "Task Id",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Responses**
+
+```json
+{
+  "202": {
+    "content": {
+      "application/json": {
+        "schema": {}
+      }
+    },
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
   }
 }
 ```
@@ -2180,6 +2713,21 @@ One persistent chat including its complete message history.
       "title": "Pinned",
       "type": "boolean"
     },
+    "task_unread_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "unread",
+            "error"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Task Unread Status"
+    },
     "title": {
       "title": "Title",
       "type": "string"
@@ -2206,6 +2754,17 @@ One new text-chat turn.
 {
   "description": "One new text-chat turn.",
   "properties": {
+    "agent_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Key"
+    },
     "chat_id": {
       "anyOf": [
         {
@@ -2228,6 +2787,84 @@ One new text-chat turn.
     "message"
   ],
   "title": "ChatRequest",
+  "type": "object"
+}
+```
+
+### `ChatSearchResponse`
+
+The complete result set for one chat search query.
+
+```json
+{
+  "description": "The complete result set for one chat search query.",
+  "properties": {
+    "results": {
+      "items": {
+        "$ref": "#/components/schemas/ChatSearchResultResponse"
+      },
+      "title": "Results",
+      "type": "array"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "total",
+    "results"
+  ],
+  "title": "ChatSearchResponse",
+  "type": "object"
+}
+```
+
+### `ChatSearchResultResponse`
+
+One chat found by the local full-text search.
+
+```json
+{
+  "description": "One chat found by the local full-text search.",
+  "properties": {
+    "chat_id": {
+      "title": "Chat Id",
+      "type": "integer"
+    },
+    "last_message_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Message At"
+    },
+    "snippet": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Snippet"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "chat_id",
+    "title"
+  ],
+  "title": "ChatSearchResultResponse",
   "type": "object"
 }
 ```
@@ -2289,6 +2926,21 @@ One persistent chat for sidebar-style listings.
     "pinned": {
       "title": "Pinned",
       "type": "boolean"
+    },
+    "task_unread_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "unread",
+            "error"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Task Unread Status"
     },
     "title": {
       "title": "Title",
@@ -2379,6 +3031,61 @@ Backend readiness information.
     "service"
   ],
   "title": "HealthResponse",
+  "type": "object"
+}
+```
+
+### `LlmModelResponse`
+
+One selectable configured LLM and its Ollama runtime model.
+
+```json
+{
+  "description": "One selectable configured LLM and its Ollama runtime model.",
+  "properties": {
+    "key": {
+      "title": "Key",
+      "type": "string"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    }
+  },
+  "required": [
+    "key",
+    "model"
+  ],
+  "title": "LlmModelResponse",
+  "type": "object"
+}
+```
+
+### `LlmStatusResponse`
+
+The active process-local LLM and the configured catalog.
+
+```json
+{
+  "description": "The active process-local LLM and the configured catalog.",
+  "properties": {
+    "active_model": {
+      "title": "Active Model",
+      "type": "string"
+    },
+    "models": {
+      "items": {
+        "$ref": "#/components/schemas/LlmModelResponse"
+      },
+      "title": "Models",
+      "type": "array"
+    }
+  },
+  "required": [
+    "active_model",
+    "models"
+  ],
+  "title": "LlmStatusResponse",
   "type": "object"
 }
 ```
@@ -2714,6 +3421,28 @@ Stateless text inference result.
       "title": "Messages",
       "type": "array"
     },
+    "source_task_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Task Id"
+    },
+    "source_task_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Task Name"
+    },
     "updated_at": {
       "format": "date-time",
       "title": "Updated At",
@@ -2758,6 +3487,373 @@ Requested manual title for one persistent chat.
 }
 ```
 
+### `ScheduledTaskRequest`
+
+```json
+{
+  "properties": {
+    "agent_id": {
+      "title": "Agent Id",
+      "type": "integer"
+    },
+    "chat_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Chat Id"
+    },
+    "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "month_day": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Month Day"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "prompt": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Prompt"
+    },
+    "schedule_time": {
+      "title": "Schedule Time",
+      "type": "string"
+    },
+    "schedule_type": {
+      "enum": [
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "title": "Schedule Type",
+      "type": "string"
+    },
+    "task_type": {
+      "enum": [
+        "prompt",
+        "workflow"
+      ],
+      "title": "Task Type",
+      "type": "string"
+    },
+    "use_context": {
+      "default": false,
+      "title": "Use Context",
+      "type": "boolean"
+    },
+    "weekdays": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Weekdays"
+    },
+    "workflow_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Workflow Key"
+    },
+    "workflow_payload": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "items": {},
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Workflow Payload"
+    }
+  },
+  "required": [
+    "name",
+    "task_type",
+    "agent_id",
+    "schedule_type",
+    "schedule_time"
+  ],
+  "title": "ScheduledTaskRequest",
+  "type": "object"
+}
+```
+
+### `ScheduledTaskResponse`
+
+```json
+{
+  "properties": {
+    "agent_id": {
+      "title": "Agent Id",
+      "type": "integer"
+    },
+    "chat_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Chat Id"
+    },
+    "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "last_execution_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Execution At"
+    },
+    "last_execution_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "completed",
+            "failed",
+            "interrupted"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Execution Status"
+    },
+    "month_day": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Month Day"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "next_execution_at": {
+      "format": "date-time",
+      "title": "Next Execution At",
+      "type": "string"
+    },
+    "prompt": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Prompt"
+    },
+    "runtime_status": {
+      "anyOf": [
+        {
+          "enum": [
+            "queued",
+            "running"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Runtime Status"
+    },
+    "schedule_time": {
+      "title": "Schedule Time",
+      "type": "string"
+    },
+    "schedule_type": {
+      "enum": [
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "title": "Schedule Type",
+      "type": "string"
+    },
+    "task_type": {
+      "enum": [
+        "prompt",
+        "workflow"
+      ],
+      "title": "Task Type",
+      "type": "string"
+    },
+    "use_context": {
+      "default": false,
+      "title": "Use Context",
+      "type": "boolean"
+    },
+    "weekdays": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Weekdays"
+    },
+    "workflow_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Workflow Key"
+    },
+    "workflow_payload": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "items": {},
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Workflow Payload"
+    }
+  },
+  "required": [
+    "name",
+    "task_type",
+    "agent_id",
+    "schedule_type",
+    "schedule_time",
+    "id",
+    "next_execution_at"
+  ],
+  "title": "ScheduledTaskResponse",
+  "type": "object"
+}
+```
+
+### `SetChatAgentRequest`
+
+Assign a configured agent to an existing chat.
+
+```json
+{
+  "description": "Assign a configured agent to an existing chat.",
+  "properties": {
+    "agent_key": {
+      "minLength": 1,
+      "title": "Agent Key",
+      "type": "string"
+    }
+  },
+  "required": [
+    "agent_key"
+  ],
+  "title": "SetChatAgentRequest",
+  "type": "object"
+}
+```
+
+### `SetChatAgentResponse`
+
+```json
+{
+  "properties": {
+    "agent_key": {
+      "title": "Agent Key",
+      "type": "string"
+    },
+    "chat_id": {
+      "title": "Chat Id",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "chat_id",
+    "agent_key"
+  ],
+  "title": "SetChatAgentResponse",
+  "type": "object"
+}
+```
+
 ### `SetChatPinnedRequest`
 
 Requested pinned state for one persistent chat.
@@ -2775,6 +3871,28 @@ Requested pinned state for one persistent chat.
     "pinned"
   ],
   "title": "SetChatPinnedRequest",
+  "type": "object"
+}
+```
+
+### `SetLlmRequest`
+
+Requested configured LLM key.
+
+```json
+{
+  "description": "Requested configured LLM key.",
+  "properties": {
+    "key": {
+      "minLength": 1,
+      "title": "Key",
+      "type": "string"
+    }
+  },
+  "required": [
+    "key"
+  ],
+  "title": "SetLlmRequest",
   "type": "object"
 }
 ```
@@ -2828,6 +3946,28 @@ Requested pinned state for one persistent chat.
       ],
       "title": "Role",
       "type": "string"
+    },
+    "source_task_id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Task Id"
+    },
+    "source_task_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Task Name"
     }
   },
   "required": [
@@ -2976,6 +4116,10 @@ Configuration intentionally exposed to the frontend.
       "title": "Avatarzoom",
       "type": "number"
     },
+    "defaultAgentKey": {
+      "title": "Defaultagentkey",
+      "type": "string"
+    },
     "name": {
       "title": "Name",
       "type": "string"
@@ -2984,6 +4128,7 @@ Configuration intentionally exposed to the frontend.
   "required": [
     "name",
     "agentBearerToken",
+    "defaultAgentKey",
     "avatarZoom",
     "avatar"
   ],

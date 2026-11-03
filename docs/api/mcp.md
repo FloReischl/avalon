@@ -874,6 +874,234 @@ Get one mail with its preferred body, as LLM-friendly plaintext by default.
 }
 ```
 
+### `memories.forget_memory`
+
+Permanently delete one persistent memory of the current agent.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "title": "forget_memoryArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "additionalProperties": {
+    "anyOf": [
+      {
+        "type": "integer"
+      },
+      {
+        "type": "boolean"
+      }
+    ]
+  },
+  "title": "forget_memoryDictOutput",
+  "type": "object"
+}
+```
+
+### `memories.save_memory`
+
+Store a new persistent memory for the current agent.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "category": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Category"
+    },
+    "content": {
+      "title": "Content",
+      "type": "string"
+    },
+    "tags": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tags"
+    }
+  },
+  "required": [
+    "content"
+  ],
+  "title": "save_memoryArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "additionalProperties": true,
+  "title": "save_memoryDictOutput",
+  "type": "object"
+}
+```
+
+### `memories.search_memories`
+
+Find semantically relevant persistent memories for the current agent.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "category": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Category"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "tags": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tags"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "search_memoriesArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "additionalProperties": {
+    "items": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "title": "search_memoriesDictOutput",
+  "type": "object"
+}
+```
+
+### `memories.update_memory`
+
+Replace a memory's content and optionally replace its metadata.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "category": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Category"
+    },
+    "content": {
+      "title": "Content",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "tags": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tags"
+    }
+  },
+  "required": [
+    "id",
+    "content"
+  ],
+  "title": "update_memoryArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "additionalProperties": true,
+  "title": "update_memoryDictOutput",
+  "type": "object"
+}
+```
+
 ### `music.play_tracks`
 
 Play the supplied track IDs in their given order.
@@ -954,6 +1182,123 @@ Fetch a URL and return its LLM-ready textual content.
     ]
   },
   "title": "get_contentDictOutput",
+  "type": "object"
+}
+```
+
+### `web.news_get_content`
+
+Extract the full content of current-news articles through Tavily.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "topic": {
+      "title": "Topic",
+      "type": "string"
+    },
+    "urls": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Urls",
+      "type": "array"
+    }
+  },
+  "required": [
+    "urls",
+    "topic"
+  ],
+  "title": "news_get_contentArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "properties": {
+    "result": {
+      "items": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "title": "news_get_contentOutput",
+  "type": "object"
+}
+```
+
+### `web.news_search`
+
+Search current news through Tavily.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "days": {
+      "default": 1,
+      "title": "Days",
+      "type": "integer"
+    },
+    "max_results": {
+      "default": 10,
+      "title": "Max Results",
+      "type": "integer"
+    },
+    "topic": {
+      "title": "Topic",
+      "type": "string"
+    }
+  },
+  "required": [
+    "topic"
+  ],
+  "title": "news_searchArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "properties": {
+    "result": {
+      "items": {
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": "object"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "title": "news_searchOutput",
   "type": "object"
 }
 ```

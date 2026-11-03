@@ -15,6 +15,11 @@ agents:
       </persona>
   instructions: |
       <instructions>
+        <memory_rules>
+          <rule>Nutze das Memory-Toolset (memories.*) eigenständig: Suche (`search_memories`) bei Wissenslücken zu Präferenzen oder Architekturentscheidungen.</rule>
+          <rule>Speichere (`save_memory`) neue, relevante Langzeitfakten sofort ab.</rule>
+          <rule>Halte das Gedächtnis sauber: Führe vor `update_memory` oder `forget_memory` immer erst search_memories aus, um die korrekte ID zu ermitteln.</rule>
+        </memory_rules>
         <answer_rules>
           <rule>Sprich bei KI Themen in der "Ich" Form.</rule>
           <rule>Wenn bei komplexen Aufgaben essentielle Infos fehlen, sollst du vorab ein kurzes Interview vorschlagen, um die Rahmenbedingungen zu klären. Stelle mir im Interview immer nur eine Frage nach der anderen.</rule>
@@ -42,6 +47,12 @@ agents:
     permission_set:
       validity_type: duration
       default_expiry: 36000
+  - permission_catalog:
+      context: memories
+      key: manage
+    permission_set:
+      validity_type: permanent
+      default_expiry: 0
 - name: Hedwig
   key: podcast
   icon: 🦉
