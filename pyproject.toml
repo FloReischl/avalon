@@ -24,6 +24,7 @@ dependencies = [
 
     "httpx>=0.28,<1",
     "sqlalchemy>=2.0,<3",
+    "sqlite-vec>=0.1,<1",
     "alembic>=1.16,<2",
     "setuptools>=75,<81",
     "torchaudio==2.6.0",

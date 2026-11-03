@@ -1,8 +1,9 @@
 """Alembic migration environment for Avalon."""
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, event, pool
 
+from app.persistence.database import configure_sqlite_connection
 from app.persistence.models import Base
 
 config = context.config
@@ -28,6 +29,7 @@ def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
+    event.listen(connectable, "connect", lambda connection, _: configure_sqlite_connection(connection))
 
     with connectable.connect() as connection:
         context.configure(

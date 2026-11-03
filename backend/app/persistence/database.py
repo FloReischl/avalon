@@ -5,6 +5,12 @@ from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
+import sqlite_vec
+
+
+def configure_sqlite_connection(dbapi_connection) -> None:
+    """Enable Avalon-required SQLite extensions on one DB-API connection."""
+    sqlite_vec.load(dbapi_connection)
 
 
 def database_path() -> Path:
@@ -28,6 +34,7 @@ def create_database_engine(path: Path | None = None) -> Engine:
     @event.listens_for(engine, "connect")
     def enable_sqlite_foreign_keys(dbapi_connection, connection_record) -> None:
         del connection_record
+        configure_sqlite_connection(dbapi_connection)
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()

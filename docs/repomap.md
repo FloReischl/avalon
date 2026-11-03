@@ -32,7 +32,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── 0017_add_scheduled_tasks.py
 │       ├── 0018_add_task_message_sources.py
 │       ├── 0019_add_chat_task_unread_status.py
-│       └── 0020_add_chat_search.py
+│       ├── 0020_add_chat_search.py
+│       └── 0021_add_agent_memories.py
 ├── backend
 │   └── app
 │       ├── agents_config.py
@@ -116,6 +117,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── database.py
 │       │   ├── migrations.py
 │       │   ├── models.py
+│       │   ├── memory_repository.py
 │       │   ├── music_repository.py
 │       │   ├── scheduled_task_repository.py
 │       │   └── workflow_execution_repository.py
@@ -132,6 +134,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── chat.py
 │       │   ├── context_compression.py
 │       │   ├── file_copy.py
+│       │   ├── embeddings.py
+│       │   ├── memories.py
 │       │   ├── music.py
 │       │   ├── notification_hub.py
 │       │   ├── tool_runner.py
@@ -749,5 +753,5 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Kleine lokale Patches erst nach genauer Quellprüfung, dann Finaldiff/Testreview — `docs/adrs/09-prompt2code-source-patching.md`.
 - MCP ist die einheitliche Capability-Grenze; Capability-Verträge, agent-spezifische Discovery und Authorization gelten transportunabhängig. Inter-Process-MCP bleibt erforderlich, ein späterer In-Process-Pfad darf nur eine semantisch und sicherheitsseitig äquivalente Optimierung sein — `docs/adrs/10-mcp-as-unified-capability-interface.md`.
 - Implementiert: FastAPI/Health/Streaming-Chat, persistierte Chats/Kompression, abstrakte Conversation-Messages mit Text-/Workflow-Progress-Darstellung, WorkflowExecution-Lifecycle mit Runtime-API/SSE-Invalidierung, text-only Ollama-Runtime, Tauri-Shell/Backend-Lifecycle/Avatar-Interaktion/X11-Input-Shape, Chat-UI/Markdown, PTT/Dialog/Call mit CPU-faster-whisper-STT, MCP-Musik/Websuche/Web-Content/Workflow-Ausführung/Audio-Content-Erzeugung/File-Copy, lokales TTS inkl. Avatar Call read-aloud.
-- Verträge/Stubs: llama.cpp-Runtime. Nicht vorhanden: Memory, Production Packaging.
+- Verträge/Stubs: llama.cpp-Runtime. Nicht vorhanden: Production Packaging.
 - Offen: finale lokale LLM-Runtime und Chatterbox Ressourcen/Qualität.

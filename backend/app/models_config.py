@@ -74,6 +74,11 @@ class ModelsConfig(StrictModelsConfigModel):
             for model in server.models
         )
 
+    @property
+    def embedding_base_url(self) -> str:
+        """Return the centrally configured Ollama endpoint for embeddings."""
+        return self.ollama_servers[0].base_url
+
 
 _models_config: ModelsConfig | None = None
 

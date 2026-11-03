@@ -44,6 +44,10 @@ class Settings:
 
     tts_idle_unload_seconds: float = 300.0
     log_file_path: str = "/tmp/avalon/avalon.log"
+    embedding_model: str = "nomic-embed-text:latest"
+    embedding_dimension: int = 768
+    memory_min_similarity: float = 0.5
+    memory_search_limit: int = 5
 
 
 settings = Settings()
