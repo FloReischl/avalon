@@ -281,6 +281,10 @@ describe("App", () => {
       "workflow_confirmations_changed",
       expect.any(Function),
     );
+    expect(listenToBrokerEventMock).toHaveBeenCalledWith(
+      "avatar_changed",
+      expect.any(Function),
+    );
     expect(startEventBrokerMock).toHaveBeenCalledTimes(1);
     const startsAfterFirstReadiness = startEventBrokerMock.mock.calls.length;
 
@@ -326,6 +330,32 @@ describe("App", () => {
     );
     expect(setAvatarWindowTitleMock).toHaveBeenCalledWith("Frieda");
 
+  });
+
+  it("reloads the avatar configuration after an avatar broker notification", async () => {
+    let onAvatarChanged: (() => void) | undefined;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "avatar_changed") onAvatarChanged = handler;
+      return () => {};
+    });
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: ["Backend ready"] });
+    loadUiConfigMock
+      .mockResolvedValueOnce({
+        name: "Frieda",
+        avatar: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "first.png" }, animations: [] },
+      })
+      .mockResolvedValueOnce({
+        name: "Josie",
+        avatar: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "second.png" }, animations: [] },
+      });
+
+    const wrapper = mount(App);
+    await flushPromises();
+    onAvatarChanged?.();
+    await flushPromises();
+
+    expect(loadUiConfigMock).toHaveBeenLastCalledWith(true);
+    expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("second.png");
   });
 
   it("waits for UI config before making authenticated startup requests", async () => {

@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -31,24 +32,28 @@ class FakeState:
 @pytest.mark.asyncio
 async def test_avatar_command_switches_current_avatar() -> None:
     state = FakeState()
-    command = AvatarCommand(state)  # type: ignore[arg-type]
+    events = Mock()
+    command = AvatarCommand(state, events=events)  # type: ignore[arg-type]
 
     response = await command.execute("second")
 
     assert response == "ok"
     assert state.current_avatar.key == "second"
+    events.publish.assert_called_once_with()
 
 
 @pytest.mark.asyncio
 async def test_avatar_command_rejects_invalid_avatar_without_state_change() -> None:
     state = FakeState()
-    command = AvatarCommand(state)  # type: ignore[arg-type]
+    events = Mock()
+    command = AvatarCommand(state, events=events)  # type: ignore[arg-type]
     selected = state.current_avatar
 
     response = await command.execute("missing")
 
     assert response == "invalid avatar key"
     assert state.current_avatar is selected
+    events.publish.assert_not_called()
 
 
 @pytest.mark.asyncio

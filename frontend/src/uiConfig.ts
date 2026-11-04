@@ -79,10 +79,15 @@ async function requestUiConfig(): Promise<UiConfig> {
   }
 }
 
-export async function loadUiConfig(): Promise<UiConfig> {
-  if (uiConfig) {
+export async function loadUiConfig(forceRefresh = false): Promise<UiConfig> {
+  if (uiConfig && !forceRefresh) {
     setAgentBearerToken(uiConfig.agentBearerToken);
     return uiConfig;
+  }
+
+  if (forceRefresh) {
+    uiConfig = undefined;
+    uiConfigPromise = undefined;
   }
 
   uiConfigPromise ??= requestUiConfig();

@@ -2111,6 +2111,45 @@ describe("ChatWindow", () => {
     ).toBe(false);
   });
 
+  it("copies persisted chat Markdown with the DOM clipboard fallback", async () => {
+    getChatsMock.mockResolvedValue([
+      {
+        id: 42,
+        agent_id: 1,
+        title: "Chat",
+        pinned: false,
+        created_at: "2026-09-07T10:00:00",
+      },
+    ]);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    });
+    const execCommand = vi.fn(() => {
+      expect((document.querySelector("textarea") as HTMLTextAreaElement).value).toBe(
+        "# User\n\nFrage\n---\n# Frieda\n\nAntwort\n",
+      );
+      return true;
+    });
+    Object.defineProperty(document, "execCommand", {
+      configurable: true,
+      value: execCommand,
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    await wrapper.get('[data-testid="chat-menu-42"]').trigger("click");
+    await wrapper.get('[data-testid="chat-export-42"]').trigger("click");
+    await wrapper
+      .get('[data-testid="chat-export-clipboard-42"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(execCommand).toHaveBeenCalledWith("copy");
+    expect(wrapper.find('[data-testid="chat-error"]').exists()).toBe(false);
+  });
+
   it("shows the existing chat error area when export fails", async () => {
     const consoleErrorSpy = vi
       .spyOn(console, "error")

@@ -837,15 +837,35 @@ async function copyChatMarkdownToClipboard(chatId: number) {
       throw new Error("UI configuration has not been loaded.");
     }
 
-    if (!navigator.clipboard?.writeText) {
-      throw new Error("Clipboard API is not available.");
-    }
-
     const markdown = await getChatMarkdown(
       chatId,
       uiConfig.value.name,
     );
-    await navigator.clipboard.writeText(markdown);
+    const clipboard = navigator.clipboard;
+    if (clipboard?.writeText) {
+      await clipboard.writeText(markdown);
+      return;
+    }
+
+    if (typeof document.execCommand !== "function") {
+      throw new Error("Clipboard API is not available.");
+    }
+
+    const textarea = document.createElement("textarea");
+    textarea.value = markdown;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.append(textarea);
+
+    try {
+      textarea.select();
+      if (!document.execCommand("copy")) {
+        throw new Error("Could not copy chat Markdown to clipboard.");
+      }
+    } finally {
+      textarea.remove();
+    }
   } catch (error) {
     console.error(
       "[chat-export] failed to copy chat to clipboard",

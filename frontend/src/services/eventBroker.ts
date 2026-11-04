@@ -8,6 +8,7 @@ export const BROKER_EVENT_TYPES = [
   "workflow_execution",
   "chats_changed",
   "audio_call_status_changed",
+  "avatar_changed",
 ] as const;
 
 export type BrokerEventType = typeof BROKER_EVENT_TYPES[number];

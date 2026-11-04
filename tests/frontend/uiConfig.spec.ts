@@ -83,6 +83,20 @@ describe("uiConfig", () => {
     );
   });
 
+  it("reloads UI config when explicitly requested", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce(successfulResponse())
+      .mockResolvedValueOnce(successfulResponse());
+
+    const { loadUiConfig } = await loadFreshUiConfigModule();
+
+    await loadUiConfig();
+    await loadUiConfig(true);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("retries HTTP 5xx after 500 ms and succeeds", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock

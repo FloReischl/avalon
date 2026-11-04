@@ -79,6 +79,7 @@ let uiConfigLoading = false;
 let unlisten: UnlistenFn | undefined;
 let unlistenAvatarState: UnlistenFn | undefined;
 let unlistenAudioCallStatus: UnlistenFn | undefined;
+let unlistenAvatarChanged: UnlistenFn | undefined;
 let animationTimer: number | undefined;
 let isUnmounted = false;
 let audioStatusSyncPromise: Promise<void> | undefined;
@@ -315,6 +316,21 @@ async function initializeUiConfig() {
         ? `Failed to load UI config: ${error.message}`
         : "Failed to load UI config",
     );
+  } finally {
+    uiConfigLoading = false;
+  }
+}
+
+async function reloadAvatarConfig() {
+  if (uiConfigLoading) {
+    return;
+  }
+
+  uiConfigLoading = true;
+  try {
+    uiConfig.value = await loadUiConfig(true);
+  } catch (error) {
+    console.error("[ui-config] failed to reload avatar", error);
   } finally {
     uiConfigLoading = false;
   }
@@ -853,6 +869,19 @@ onMounted(async () => {
   }
 
   try {
+    const unlisten = await listenToBrokerEvent("avatar_changed", () => {
+      void reloadAvatarConfig();
+    });
+    if (isUnmounted) {
+      unlisten();
+      return;
+    }
+    unlistenAvatarChanged = unlisten;
+  } catch (error) {
+    console.error("[avatar] failed to subscribe to avatar changes", error);
+  }
+
+  try {
     const unlistenLifecycle = await listenToBackendLifecycle({
       onStatus: (status) => {
         backendStatus.value = status;
@@ -935,6 +964,7 @@ onBeforeUnmount(() => {
   unlisten?.();
   unlistenAvatarState?.();
   unlistenAudioCallStatus?.();
+  unlistenAvatarChanged?.();
   unlistenAuthorizationRequests?.();
   unlistenWorkflowConfirmations?.();
   eventBroker.stop();

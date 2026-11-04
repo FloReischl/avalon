@@ -1,4 +1,5 @@
 from app.state import AvalonState
+from app.services.avatar_events import AvatarEventManager, get_avatar_event_manager
 
 
 class AvatarCommand:
@@ -6,8 +7,13 @@ class AvatarCommand:
 
     key = "avatar set"
 
-    def __init__(self, state: AvalonState) -> None:
+    def __init__(
+        self,
+        state: AvalonState,
+        events: AvatarEventManager | None = None,
+    ) -> None:
         self._state = state
+        self._events = events or get_avatar_event_manager()
 
     def get_help(self) -> str:
         avatars = "\n".join(f"  {avatar.key}" for avatar in self._state.avatars)
@@ -29,4 +35,5 @@ class AvatarCommand:
         if not self._state.set_current_avatar(payload):
             return "invalid avatar key"
 
+        self._events.publish()
         return "ok"
