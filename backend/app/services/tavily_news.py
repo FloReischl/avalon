@@ -26,6 +26,7 @@ class TavilyNewsService:
             topic="news",
             days=days,
             max_results=max_results,
+            search_depth="basic"
         )
         results = response["results"]
         return [
@@ -45,6 +46,7 @@ class TavilyNewsService:
             urls=urls,
             query=topic,
             chunks_per_source=3,
+            extract_depth="basic"
         )
         if response.get("failed_results"):
             raise ValueError("Tavily could not extract all requested URLs.")

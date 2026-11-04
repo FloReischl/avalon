@@ -85,6 +85,19 @@ def test_chat_changes_publish_only_after_successful_persistence(
     assert events.publish.call_count == 1
 
 
+def test_add_message_publishes_chat_invalidation_after_persistence(
+    repository, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo, _ = repository
+    events = MagicMock()
+    monkeypatch.setattr(chat_repository_mod, "get_chat_event_manager", lambda: events)
+    chat = repo.create_chat("New Chat")
+
+    repo.add_message(chat.id, "assistant", "Workflow answer")
+
+    assert events.publish.call_count == 2
+
+
 @pytest.mark.parametrize("title", ["", " ", "\n\t"])
 def test_create_chat_rejects_empty_title(repository, title: str) -> None:
     repo, _ = repository

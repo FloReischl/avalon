@@ -119,6 +119,12 @@ class ChatRequest(BaseModel):
     agent_key: str | None = None
 
 
+class AgentTextMessageRequest(BaseModel):
+    """One text message submitted by an authenticated agent."""
+
+    message: str = Field(min_length=1)
+
+
 class AuthorizationDecisionRequest(BaseModel):
     """One browser decision for a pending authorization request."""
 

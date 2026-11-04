@@ -3,10 +3,11 @@
 from datetime import datetime
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from app.api.schemas import (
     ChatDetailResponse,
+    AgentTextMessageRequest,
     ChatSearchResponse,
     ChatSummaryResponse,
     ProgressMessageResponse,
@@ -194,6 +195,26 @@ def get_chat(
             if isinstance(message, TextMessage) or (isinstance(message, TechnicalMessage) and message.display)
         ],
     )
+
+
+@router.post("/{chat_id}/messages", status_code=status.HTTP_204_NO_CONTENT)
+def add_agent_text_message(
+    chat_id: int,
+    request: AgentTextMessageRequest,
+    http_request: Request,
+    repository: ChatRepository = Depends(get_chat_repository),
+) -> Response:
+    """Persist one regular assistant message for the authenticated agent."""
+    chat = repository.get_chat(chat_id)
+    if chat is None:
+        raise HTTPException(status_code=404, detail=f"Chat {chat_id} does not exist.")
+
+    agent_id = http_request.scope["avalon.agent_id"]
+    if _agent_id(chat) != agent_id:
+        raise HTTPException(status_code=403, detail="Agent is not assigned to this chat.")
+
+    repository.add_message(chat_id, "assistant", request.message, agent_id=agent_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/{chat_id}/agent", response_model=SetChatAgentResponse)

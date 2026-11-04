@@ -1095,6 +1095,65 @@ Operation ID: `set_chat_agent_api_v1_chats__chat_id__agent_put`
 }
 ```
 
+### `POST /api/v1/chats/{chat_id}/messages`
+
+Add Agent Text Message
+
+Persist one regular assistant message for the authenticated agent.
+
+Operation ID: `add_agent_text_message_api_v1_chats__chat_id__messages_post`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "chat_id",
+    "required": true,
+    "schema": {
+      "title": "Chat Id",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Request body**
+
+```json
+{
+  "content": {
+    "application/json": {
+      "schema": {
+        "$ref": "#/components/schemas/AgentTextMessageRequest"
+      }
+    }
+  },
+  "required": true
+}
+```
+
+**Responses**
+
+```json
+{
+  "204": {
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
 ### `DELETE /api/v1/chats/{chat_id}/messages/{message_id}/following`
 
 Delete Messages Following
@@ -2402,6 +2461,28 @@ Public representation of one configured and persisted agent.
     "portrait_url"
   ],
   "title": "AgentResponse",
+  "type": "object"
+}
+```
+
+### `AgentTextMessageRequest`
+
+One text message submitted by an authenticated agent.
+
+```json
+{
+  "description": "One text message submitted by an authenticated agent.",
+  "properties": {
+    "message": {
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "message"
+  ],
+  "title": "AgentTextMessageRequest",
   "type": "object"
 }
 ```

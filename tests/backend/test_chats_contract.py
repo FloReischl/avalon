@@ -100,6 +100,18 @@ class FakeChatRepository:
     def clear_task_unread(self, chat_id: int) -> None:
         pass
 
+    def add_message(self, chat_id: int, role: str, content: str, agent_id: int | None = None):
+        message = TextMessage(
+            id=max((message.id for message in self.messages[chat_id]), default=0) + 1,
+            chat_id=chat_id,
+            role=role,
+            content=content,
+            agent_id=agent_id,
+            created_at=datetime(2026, 9, 7, 20, 2, len(self.messages[chat_id])),
+        )
+        self.messages[chat_id].append(message)
+        return message
+
 def request(method: str, path: str, json=None):
     async def send():
         application = create_app()
@@ -227,6 +239,64 @@ def test_get_unknown_chat_returns_404() -> None:
     response = request("GET", "/api/v1/chats/999")
 
     assert response.status_code == 404
+
+
+def test_agent_can_append_regular_assistant_messages_in_order() -> None:
+    repository = FakeChatRepository()
+
+    async def send():
+        application = create_app()
+        application.dependency_overrides[get_chat_repository] = lambda: repository
+        headers = {"Authorization": f"Bearer {bearer_token_for_agent(1)}"}
+        async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+            first = await client.post("/api/v1/chats/1/messages", json={"message": "Erste Workflow-Antwort"}, headers=headers)
+            second = await client.post("/api/v1/chats/1/messages", json={"message": "Zweite Workflow-Antwort"}, headers=headers)
+        return first, second
+
+    first, second = asyncio.run(send())
+
+    assert first.status_code == second.status_code == 204
+    assert first.content == second.content == b""
+    messages = repository.messages[1]
+    assert [(message.role, message.content, message.agent_id) for message in messages[-2:]] == [
+        ("assistant", "Erste Workflow-Antwort", 1),
+        ("assistant", "Zweite Workflow-Antwort", 1),
+    ]
+
+
+def test_agent_message_rejects_foreign_or_unknown_chat_without_persisting() -> None:
+    repository = FakeChatRepository()
+
+    async def send(path: str):
+        application = create_app()
+        application.dependency_overrides[get_chat_repository] = lambda: repository
+        async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+            return await client.post(
+                path,
+                json={"message": "Nicht speichern"},
+                headers={"Authorization": f"Bearer {bearer_token_for_agent(1)}"},
+            )
+
+    foreign = asyncio.run(send("/api/v1/chats/2/messages"))
+    unknown = asyncio.run(send("/api/v1/chats/999/messages"))
+
+    assert foreign.status_code == 403
+    assert unknown.status_code == 404
+    assert repository.messages[2] == []
+
+
+def test_agent_message_requires_valid_authentication_and_a_valid_body() -> None:
+    async def send(headers=None, json=None):
+        application = create_app()
+        application.dependency_overrides[get_chat_repository] = FakeChatRepository
+        async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+            return await client.post("/api/v1/chats/1/messages", headers=headers, json=json)
+
+    assert asyncio.run(send(json={"message": "Hallo"})).status_code == 401
+    assert asyncio.run(send({"Authorization": "Bearer invalid"}, {"message": "Hallo"})).status_code == 401
+    headers = {"Authorization": f"Bearer {bearer_token_for_agent(1)}"}
+    assert asyncio.run(send(headers, {})).status_code == 422
+    assert asyncio.run(send(headers, {"message": ""})).status_code == 422
 
 
 def test_rename_chat_trims_title() -> None:

@@ -35,6 +35,21 @@
         "title": "AgentResponse",
         "type": "object"
       },
+      "AgentTextMessageRequest": {
+        "description": "One text message submitted by an authenticated agent.",
+        "properties": {
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "AgentTextMessageRequest",
+        "type": "object"
+      },
       "AgentTokenResponse": {
         "description": "Bearer token for one persisted agent.",
         "properties": {
@@ -2678,6 +2693,52 @@
           }
         },
         "summary": "Set Chat Agent",
+        "tags": [
+          "chats"
+        ]
+      }
+    },
+    "/api/v1/chats/{chat_id}/messages": {
+      "post": {
+        "description": "Persist one regular assistant message for the authenticated agent.",
+        "operationId": "add_agent_text_message_api_v1_chats__chat_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentTextMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Agent Text Message",
         "tags": [
           "chats"
         ]
