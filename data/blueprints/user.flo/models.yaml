@@ -3,12 +3,14 @@ ollama_servers:
   base_url: http://192.168.178.67:11434
   models:
   - key: default
-    model: hf.co/bartowski/gemma-4-12b-it-GGUF:Q4_K_M
+    # model: hf.co/bartowski/gemma-4-12b-it-GGUF:Q4_K_M
+    model: gemma4-12b-uncensored:latest
     num_ctx: 16384
     tool_support: true
     long_term_memory: true
   - key: gemma
-    model: hf.co/bartowski/gemma-4-12b-it-GGUF:Q4_K_M
+    # model: hf.co/bartowski/gemma-4-12b-it-GGUF:Q4_K_M
+    model: gemma4-12b-uncensored:latest
     num_ctx: 32768
     tool_support: true
     long_term_memory: true

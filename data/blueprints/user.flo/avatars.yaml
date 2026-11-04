@@ -45,8 +45,8 @@ avatars:
             - [1114, 4, 219, 516]
             - [77, 529, 201, 520]
             - [441, 530, 207, 519]
-  - key: nsfw
-    base_path: ~/.avalon/avatars/nsfw
+  - key: josie
+    base_path: ~/.avalon/avatars/josie
     greeting_audio: greeting.wav
     images:
       standard: standard.png
@@ -55,26 +55,26 @@ avatars:
           category: state
           sprite-set: listening.png
           sprites: # x, y, width, height
-            - [35, 10, 251, 868]
-            - [417, 10, 246, 868]
-            - [759, 10, 287, 868]
-            - [1112, 10, 254, 868]
-            - [1483, 10, 289, 868]
+            - [35, 10, 310, 980]
+            - [395, 10, 310, 980]
+            - [755, 10, 310, 980]
+            - [1115, 10, 310, 980]
+            - [1475, 10, 335, 980]
         - key: speaking
           category: state
           sprite-set: speaking.png
           sprites: # x, y, width, height
-            - [31, 12, 222, 589]
-            - [275, 12, 215, 589]
-            - [533, 12, 219, 589]
-            - [773, 12, 233, 589]
-            - [1026, 12, 167, 589]
+            - [35, 10, 310, 980]
+            - [395, 10, 350, 980]
+            - [755, 10, 310, 980]
+            - [1115, 10, 310, 980]
+            - [1475, 10, 310, 980]
         - key: thinking
           category: state
           sprite-set: thinking.png
           sprites: # x, y, width, height
-            - [53, 13, 165, 587]
-            - [288, 13, 167, 587]
-            - [533, 13, 167, 587]
-            - [768, 13, 172, 587]
-            - [1020, 13, 165, 587]
+            - [35, 10, 310, 980]
+            - [395, 10, 310, 980]
+            - [755, 10, 310, 980]
+            - [1115, 10, 310, 980]
+            # - [1475, 10, 335, 980]
