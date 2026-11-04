@@ -32,19 +32,16 @@ artifacts/tts-spike/
 :memory:.ses
 
 # data
+data/agent-files.md
 data/code2prompt-adrs.md
-data/diff.patch
 data/diff.txt
 data/patch.p2c
-data/frieda-files.md
-data/codex-instructions.md
-data/codex-findings.md
-data/agent-communication
-data/blueprints/user.ingrid
-data/tts/audio8
-data/tts/models
-data/tts/outputs
-data/images
+data/agent-communication/
+data/blueprints/user.ingrid/
+data/tts/audio8/
+data/tts/models/
+data/tts/outputs/
+data/images/
 
 # scripting
 
