@@ -1346,11 +1346,11 @@ async function copyMessage(
   index: number,
 ) {
   const { content } = message;
-  const renderedHtml = messageRenderers.get(index)?.getRenderedHtml() ?? "";
   const clipboard = navigator.clipboard;
 
   if (
     clipboard?.write
+    && clipboard.writeText
     && typeof ClipboardItem !== "undefined"
   ) {
     const item = new ClipboardItem({
@@ -1359,26 +1359,44 @@ async function copyMessage(
         { type: "text/plain" },
       ),
       "text/html": new Blob(
-        [renderedHtml],
+        [messageRenderers.get(index)?.getRenderedHtml() ?? ""],
         { type: "text/html" },
       ),
     });
 
-    await clipboard.write([item]);
-    if (isUnmounted || !messages.value.includes(message)) {
+    try {
+      await clipboard.write([item]);
+    } catch {
+      await clipboard.writeText(content);
+    }
+  } else if (clipboard?.writeText) {
+    await clipboard.writeText(content);
+  } else if (typeof document.execCommand === "function") {
+    const textarea = document.createElement("textarea");
+    textarea.value = content;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.append(textarea);
+
+    let copied = false;
+    try {
+      textarea.select();
+      copied = document.execCommand("copy");
+    } finally {
+      textarea.remove();
+    }
+    if (!copied) {
       return;
     }
-    showCopyFeedback(message);
+  } else {
     return;
   }
 
-  if (clipboard?.writeText) {
-    await clipboard.writeText(content);
-    if (isUnmounted || !messages.value.includes(message)) {
-      return;
-    }
-    showCopyFeedback(message);
+  if (isUnmounted || !messages.value.includes(message)) {
+    return;
   }
+  showCopyFeedback(message);
 }
 
 function toggleComposerExpanded() {
