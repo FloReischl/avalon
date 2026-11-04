@@ -135,6 +135,7 @@ const searchInput = ref<HTMLInputElement>();
 let agentTokenRequest = 0;
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchRequestSequence = 0;
+let chatRefreshScheduled = false;
 
 function clearSearchTimer() {
   if (searchTimer !== undefined) {
@@ -886,6 +887,18 @@ async function handleWindowFocus() {
   await refreshCallStatus();
 }
 
+function scheduleChatRefresh() {
+  if (chatRefreshScheduled) return;
+
+  chatRefreshScheduled = true;
+  queueMicrotask(() => {
+    chatRefreshScheduled = false;
+    if (isUnmounted) return;
+    void refreshChats();
+    void refreshSelectedChat();
+  });
+}
+
 onMounted(async () => {
   document.addEventListener("pointerdown", closeChatMenu);
   window.addEventListener("keydown", handleWindowKeydown);
@@ -922,10 +935,7 @@ onMounted(async () => {
   try {
     const unlisten = await listenToBrokerEvent(
       "chats_changed",
-      () => {
-        void refreshChats();
-        void refreshSelectedChat();
-      },
+      scheduleChatRefresh,
     );
     if (isUnmounted) {
       unlisten();

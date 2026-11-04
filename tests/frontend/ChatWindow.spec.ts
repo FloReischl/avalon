@@ -603,7 +603,7 @@ describe("ChatWindow", () => {
     expect(unlistenWorkflow).toHaveBeenCalledTimes(2);
   });
 
-  it("refreshes chats and the selected chat for a chats_changed notification", async () => {
+  it("refreshes chats and the selected chat once for immediate chats_changed notifications", async () => {
     let onChatsChanged: (() => void) | undefined;
     listenToBrokerEventMock.mockImplementation(async (event, handler) => {
       if (event === "chats_changed") onChatsChanged = handler;
@@ -619,6 +619,7 @@ describe("ChatWindow", () => {
     const chatsBeforeNotification = getChatsMock.mock.calls.length;
     const detailBeforeNotification = getChatMock.mock.calls.length;
 
+    onChatsChanged?.();
     onChatsChanged?.();
     await flushPromises();
 

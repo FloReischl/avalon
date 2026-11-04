@@ -21,6 +21,27 @@ function createChatManagement(
 
 
 describe("useTransientChat", () => {
+  it("keeps a newer chat-list refresh when an older request finishes later", async () => {
+    let resolveFirst: ((value: Array<{ id: number; title: string; pinned: boolean; agent_id: number; created_at: string }>) => void) | undefined;
+    const first = new Promise<Array<{ id: number; title: string; pinned: boolean; agent_id: number; created_at: string }>>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const newer = [{ id: 2, title: "Neu", pinned: false, agent_id: 1, created_at: "2026-01-01" }];
+    const management = createChatManagement({
+      getChats: vi.fn()
+        .mockReturnValueOnce(first)
+        .mockResolvedValueOnce(newer),
+    });
+    const chat = useTransientChat(undefined, undefined, management);
+
+    const olderRefresh = chat.refreshChats();
+    await chat.refreshChats();
+    resolveFirst?.([{ id: 1, title: "Alt", pinned: false, agent_id: 1, created_at: "2026-01-01" }]);
+    await olderRefresh;
+
+    expect(chat.chatSummaries.value).toEqual(newer);
+  });
+
   it("loads a fresh token for the effective agent before each chat switch", async () => {
     const management = createChatManagement({
       getChats: vi.fn().mockResolvedValue([

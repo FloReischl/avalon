@@ -135,6 +135,7 @@ export function useTransientChat(
   const chatStates = new Map<number, ChatState>();
   const runningChatIds = reactive(new Set<number>());
   let chatSelectionRequest = 0;
+  let chatRefreshRequest = 0;
   const isSelectingChat = ref(false);
 
   const messages = computed({
@@ -244,9 +245,13 @@ export function useTransientChat(
     showError = false,
     attempts = 1,
   ) {
+    const request = ++chatRefreshRequest;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
-        chatSummaries.value = await chatManagement.getChats();
+        const summaries = await chatManagement.getChats();
+        if (request === chatRefreshRequest) {
+          chatSummaries.value = summaries;
+        }
 
         return;
       } catch (error) {

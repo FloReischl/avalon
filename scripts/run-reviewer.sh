@@ -36,7 +36,7 @@ For the approved requirements, read: $spec."
 fi
 
 # start codex
-codex exec --no-daemon --profile avalon-reviewer \
+codex exec --profile avalon-reviewer \
     "Review the implementation of a completed change.
 
 $message
