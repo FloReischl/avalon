@@ -32,10 +32,6 @@ import {
   listenToAvatarRuntimeState,
   type AvatarRuntimeState,
 } from "./services/avatarState";
-import {
-  listenToAudioCallChanged,
-  publishAudioCallChanged,
-} from "./services/audioCallEvents";
 import { useTransientChat } from "./composables/useTransientChat";
 import {
   completeAudioCallTurn,
@@ -82,7 +78,7 @@ let avatarSyncPending = false;
 let uiConfigLoading = false;
 let unlisten: UnlistenFn | undefined;
 let unlistenAvatarState: UnlistenFn | undefined;
-let unlistenAudioCall: UnlistenFn | undefined;
+let unlistenAudioCallStatus: UnlistenFn | undefined;
 let animationTimer: number | undefined;
 let isUnmounted = false;
 let audioStatusSyncPromise: Promise<void> | undefined;
@@ -447,7 +443,6 @@ async function runAvatarDialogLoop() {
     await speakDialogResponse(result.assistantIndex);
     try {
       await completeAudioCallTurn();
-      await publishAudioCallChanged();
     } catch (error) {
       console.error("[avatar-call] failed to complete call turn", error);
     }
@@ -468,10 +463,6 @@ async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
 
     isDialogActive.value = true;
     dialogError.value = undefined;
-
-    if (!alreadyStarted) {
-      await publishAudioCallChanged();
-    }
 
     if (await runtimeReady) {
       if (!isDialogActive.value) return;
@@ -526,7 +517,6 @@ async function syncExternalAvatarCall(signal: AbortSignal) {
         dialogMessages.value.push({ role: "assistant", content: text });
         await speakDialogResponse(dialogMessages.value.length - 1);
         await completeAudioCallTurn();
-        await publishAudioCallChanged();
       }
     }
   } catch (error) {
@@ -586,7 +576,6 @@ async function endAvatarDialog() {
   stopDialogTts();
   try {
     await endAudioCall();
-    await publishAudioCallChanged();
   } catch (error) {
     console.error("[avatar-call] failed to end", error);
   }
@@ -851,14 +840,14 @@ onMounted(async () => {
   }
 
   try {
-    const unlisten = await listenToAudioCallChanged(() => {
+    const unlisten = await listenToBrokerEvent("audio_call_status_changed", () => {
       void requestExternalAvatarCallSync();
     });
     if (isUnmounted) {
       unlisten();
       return;
     }
-    unlistenAudioCall = unlisten;
+    unlistenAudioCallStatus = unlisten;
   } catch (error) {
     console.error("[avatar-call] failed to subscribe to call changes", error);
   }
@@ -945,7 +934,7 @@ onBeforeUnmount(() => {
   if (isDialogActive.value) void endAvatarDialog();
   unlisten?.();
   unlistenAvatarState?.();
-  unlistenAudioCall?.();
+  unlistenAudioCallStatus?.();
   unlistenAuthorizationRequests?.();
   unlistenWorkflowConfirmations?.();
   eventBroker.stop();

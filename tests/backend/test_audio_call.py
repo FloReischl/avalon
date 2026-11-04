@@ -77,6 +77,30 @@ def test_second_audio_call_is_rejected() -> None:
         state.start()
 
 
+def test_audio_call_publishes_only_relevant_status_changes() -> None:
+    async def scenario() -> None:
+        state = AudioCallState()
+        queue = state.subscribe()
+        try:
+            state.start(42)
+            await queue.get()
+
+            state.set_turn_active(True)
+            await queue.get()
+            state.set_turn_active(True)
+            with pytest.raises(asyncio.TimeoutError):
+                await asyncio.wait_for(queue.get(), timeout=0.01)
+
+            state.queue_speech("Antwort")
+            await queue.get()
+            assert state.consume_speech() == "Antwort"
+            await queue.get()
+        finally:
+            state.unsubscribe(queue)
+
+    asyncio.run(scenario())
+
+
 def test_call_routes_expose_and_clear_the_singleton_status(monkeypatch) -> None:
     state = AudioCallState()
     service = FakeAudioCallService()

@@ -18,8 +18,6 @@ const {
   getPendingAuthorizationRequestsMock,
   getPendingWorkflowConfirmationMock,
   requestRuntimeWarmUpMock,
-  listenToAudioCallChangedMock,
-  publishAudioCallChangedMock,
   startEventBrokerMock,
   stopEventBrokerMock,
   listenToBrokerEventMock,
@@ -43,8 +41,6 @@ const {
   getPendingAuthorizationRequestsMock: vi.fn(),
   getPendingWorkflowConfirmationMock: vi.fn(),
   requestRuntimeWarmUpMock: vi.fn(),
-  listenToAudioCallChangedMock: vi.fn(),
-  publishAudioCallChangedMock: vi.fn(),
   startEventBrokerMock: vi.fn(),
   stopEventBrokerMock: vi.fn(),
   listenToBrokerEventMock: vi.fn(),
@@ -64,11 +60,6 @@ vi.mock("../../frontend/src/services/windowTitle", () => ({
 
 vi.mock("../../frontend/src/services/avatarState", () => ({
   listenToAvatarRuntimeState: listenToAvatarRuntimeStateMock,
-}));
-
-vi.mock("../../frontend/src/services/audioCallEvents", () => ({
-  listenToAudioCallChanged: listenToAudioCallChangedMock,
-  publishAudioCallChanged: publishAudioCallChangedMock,
 }));
 
 vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
@@ -148,8 +139,6 @@ describe("App", () => {
     getPendingWorkflowConfirmationMock.mockReset();
     getPendingWorkflowConfirmationMock.mockResolvedValue(null);
     requestRuntimeWarmUpMock.mockReset();
-    listenToAudioCallChangedMock.mockReset();
-    publishAudioCallChangedMock.mockReset();
     startEventBrokerMock.mockReset();
     stopEventBrokerMock.mockReset();
     listenToBrokerEventMock.mockReset();
@@ -176,8 +165,6 @@ describe("App", () => {
       pending_speech: null,
     });
     requestRuntimeWarmUpMock.mockResolvedValue(true);
-    listenToAudioCallChangedMock.mockResolvedValue(() => {});
-    publishAudioCallChangedMock.mockResolvedValue(undefined);
 
     listenToBackendLifecycleMock.mockResolvedValue(() => {});
 
@@ -438,9 +425,9 @@ describe("App", () => {
   it("syncs audio call state on events without idle polling", async () => {
     vi.useFakeTimers();
 
-    let onAudioCallChanged: (() => void) | undefined;
-    listenToAudioCallChangedMock.mockImplementation(async (handler) => {
-      onAudioCallChanged = handler;
+    let onAudioCallStatusChanged: (() => void) | undefined;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "audio_call_status_changed") onAudioCallStatusChanged = handler;
       return () => {};
     });
     getBackendSnapshotMock.mockResolvedValue({
@@ -458,14 +445,14 @@ describe("App", () => {
 
     expect(getAudioCallStatusMock).toHaveBeenCalledTimes(1);
 
-    onAudioCallChanged?.();
+    onAudioCallStatusChanged?.();
     await flushPromises();
 
     expect(getAudioCallStatusMock).toHaveBeenCalledTimes(2);
   });
 
   it("serializes concurrent audio-status triggers and performs a trailing sync", async () => {
-    let onAudioCallChanged: (() => void) | undefined;
+    let onAudioCallStatusChanged: (() => void) | undefined;
     let resolveFirst: (() => void) | undefined;
     let resolveSecond: (() => void) | undefined;
     const inactiveStatus = {
@@ -475,8 +462,8 @@ describe("App", () => {
       pending_speech: null,
     };
 
-    listenToAudioCallChangedMock.mockImplementation(async (handler) => {
-      onAudioCallChanged = handler;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "audio_call_status_changed") onAudioCallStatusChanged = handler;
       return () => {};
     });
     getAudioCallStatusMock
@@ -492,8 +479,8 @@ describe("App", () => {
     await flushPromises();
     expect(getAudioCallStatusMock).toHaveBeenCalledTimes(1);
 
-    onAudioCallChanged?.();
-    onAudioCallChanged?.();
+    onAudioCallStatusChanged?.();
+    onAudioCallStatusChanged?.();
     expect(getAudioCallStatusMock).toHaveBeenCalledTimes(1);
 
     resolveFirst?.();

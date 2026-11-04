@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
 from app.authorization.requests import AuthorizationRequestManager
+from app.services.audio_call import AudioCallState
 from app.services.chat_events import ChatEventManager, get_chat_event_manager
 from app.services.workflow_events import WorkflowEventManager, WorkflowExecutionEvent
 from app.workflow_confirmations import WorkflowConfirmationManager
@@ -29,6 +30,7 @@ class NotificationHub:
         workflow_confirmations: WorkflowConfirmationManager,
         workflow_events: WorkflowEventManager,
         chat_events: ChatEventManager | None = None,
+        audio_call_state: AudioCallState | None = None,
         *,
         keepalive_seconds: float = 15.0,
     ) -> None:
@@ -36,6 +38,7 @@ class NotificationHub:
         self._workflow_confirmations = workflow_confirmations
         self._workflow_events = workflow_events
         self._chat_events = chat_events or get_chat_event_manager()
+        self._audio_call_state = audio_call_state or AudioCallState()
         self._keepalive_seconds = keepalive_seconds
 
     async def events(self) -> AsyncIterator[str]:
@@ -95,6 +98,14 @@ class NotificationHub:
             self._workflow_confirmations.unsubscribe(confirmation_queue)
             self._authorization_requests.unsubscribe(authorization_queue)
             raise
+        try:
+            audio_call_queue = self._audio_call_state.subscribe()
+        except Exception:
+            self._chat_events.unsubscribe(chat_queue)
+            self._workflow_events.unsubscribe(workflow_queue)
+            self._workflow_confirmations.unsubscribe(confirmation_queue)
+            self._authorization_requests.unsubscribe(authorization_queue)
+            raise
         return (
             _Subscription(
                 "authorization_requests_changed",
@@ -108,6 +119,11 @@ class NotificationHub:
             ),
             _Subscription("workflow_execution", workflow_queue, self._workflow_events.unsubscribe),
             _Subscription("chats_changed", chat_queue, self._chat_events.unsubscribe),
+            _Subscription(
+                "audio_call_status_changed",
+                audio_call_queue,
+                self._audio_call_state.unsubscribe,
+            ),
         )
 
 

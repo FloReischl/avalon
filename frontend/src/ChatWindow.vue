@@ -49,10 +49,6 @@ import {
   publishAvatarRuntimeState,
   type AvatarVisualState,
 } from "./services/avatarState";
-import {
-  listenToAudioCallChanged,
-  publishAudioCallChanged,
-} from "./services/audioCallEvents";
 import { boundCallChatToSelect } from "./services/audioCallBinding";
 import { setChatWindowTitle } from "./services/windowTitle";
 import { listenToBrokerEvent } from "./services/eventBroker";
@@ -366,10 +362,12 @@ async function switchLlm() {
   }
 }
 
-let unlistenAudioCall: (() => void) | undefined;
+let unlistenAudioCallStatus: (() => void) | undefined;
 let unlistenWorkflowExecutions: (() => void) | undefined;
 let unlistenChatsChanged: (() => void) | undefined;
 let isUnmounted = false;
+let callStatusRefreshScheduled = false;
+let callStatusRequest = 0;
 
 const isBoundCallTurnActive = computed(() => callTurnActive.value);
 const isChatIdentityReady = computed(
@@ -385,8 +383,10 @@ function closeAttachments() {
 }
 
 async function refreshCallStatus() {
+  const request = ++callStatusRequest;
   try {
     const status = await getAudioCallStatus();
+    if (isUnmounted || request !== callStatusRequest) return;
     const chatIdToSelect = boundCallChatToSelect(
       status,
       selectedChatId.value,
@@ -394,6 +394,7 @@ async function refreshCallStatus() {
     if (chatIdToSelect !== undefined) {
       await selectChat(chatIdToSelect);
     }
+    if (isUnmounted || request !== callStatusRequest) return;
 
     const wasBoundCall = boundCallActive.value;
     const isBoundCall = status.active
@@ -409,6 +410,15 @@ async function refreshCallStatus() {
     console.error("[audio-call] failed to sync status", error);
   }
 
+}
+
+function scheduleCallStatusRefresh() {
+  if (callStatusRefreshScheduled) return;
+  callStatusRefreshScheduled = true;
+  queueMicrotask(() => {
+    callStatusRefreshScheduled = false;
+    if (!isUnmounted) void refreshCallStatus();
+  });
 }
 
 const isDialogRespondingOrSpeaking = computed(
@@ -946,22 +956,22 @@ onMounted(async () => {
     console.error("[event-broker] failed to subscribe to chat changes", error);
   }
 
-  await refreshChats(true, 20);
-  await refreshLlmStatus();
-  await refreshCallStatus();
-
   try {
-    const unlisten = await listenToAudioCallChanged(() => {
-      void refreshCallStatus();
+    const unlisten = await listenToBrokerEvent("audio_call_status_changed", () => {
+      scheduleCallStatusRefresh();
     });
     if (isUnmounted) {
       unlisten();
       return;
     }
-    unlistenAudioCall = unlisten;
+    unlistenAudioCallStatus = unlisten;
   } catch (error) {
     console.error("[audio-call] failed to subscribe to call changes", error);
   }
+
+  await refreshChats(true, 20);
+  await refreshLlmStatus();
+  await refreshCallStatus();
 });
 
 
@@ -987,7 +997,7 @@ onBeforeUnmount(() => {
   resetRecordingState();
   copyFeedbackTimers.forEach((timer) => clearTimeout(timer));
   copyFeedbackTimers.clear();
-  unlistenAudioCall?.();
+  unlistenAudioCallStatus?.();
   unlistenWorkflowExecutions?.();
   unlistenChatsChanged?.();
 });
@@ -1228,7 +1238,6 @@ function handleDialogButton() {
       boundCallActive.value = status.active
         && status.chat_id === selectedChatId.value;
       callTurnActive.value = boundCallActive.value && status.turn_active;
-      await publishAudioCallChanged();
     })
     .catch((error) => {
       console.error("[audio-call] failed to delegate call to avatar", error);
@@ -1381,9 +1390,6 @@ function sendComposerInput() {
   const isLlmCommand = /^\/llm\s+set(?:\s|$)/i.test(input.value);
   void send(selectedChatId.value === undefined ? transientAgentKey.value : undefined)
     .then(async () => {
-      if (boundCallActive.value) {
-        await publishAudioCallChanged();
-      }
       if (isLlmCommand) {
         await refreshLlmStatus();
       }

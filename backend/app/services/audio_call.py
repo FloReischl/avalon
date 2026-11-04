@@ -1,6 +1,14 @@
 """Process-local state for Avalon's single avatar audio call."""
 
+import asyncio
+import threading
 from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class _Subscriber:
+    queue: asyncio.Queue[None]
+    loop: asyncio.AbstractEventLoop
 
 
 class AudioCallAlreadyActiveError(RuntimeError):
@@ -29,6 +37,29 @@ class AudioCallState:
         self._chat_id: int | None = None
         self._turn_active = False
         self._pending_speech: str | None = None
+        self._subscribers: set[_Subscriber] = set()
+        self._subscribers_lock = threading.Lock()
+
+    def subscribe(self) -> asyncio.Queue[None]:
+        queue: asyncio.Queue[None] = asyncio.Queue()
+        subscriber = _Subscriber(queue, asyncio.get_running_loop())
+        with self._subscribers_lock:
+            self._subscribers.add(subscriber)
+        return queue
+
+    def unsubscribe(self, queue: asyncio.Queue[None]) -> None:
+        with self._subscribers_lock:
+            self._subscribers = {
+                subscriber for subscriber in self._subscribers
+                if subscriber.queue is not queue
+            }
+
+    def _publish_if_changed(self, previous: AudioCallStatus) -> None:
+        if self.get_status() == previous:
+            return
+        with self._subscribers_lock:
+            for subscriber in self._subscribers:
+                subscriber.loop.call_soon_threadsafe(subscriber.queue.put_nowait, None)
 
     def get_status(self) -> AudioCallStatus:
         return AudioCallStatus(
@@ -42,9 +73,11 @@ class AudioCallState:
         if self._active:
             raise AudioCallAlreadyActiveError("An audio call is already active.")
 
+        previous = self.get_status()
         self._active = True
         self._chat_id = chat_id
         self._turn_active = False
+        self._publish_if_changed(previous)
         return self.get_status()
 
     def bind_chat(self, chat_id: int) -> AudioCallStatus:
@@ -54,28 +87,38 @@ class AudioCallState:
         if self._chat_id is not None and self._chat_id != chat_id:
             raise RuntimeError("The active audio call is already bound to another chat.")
 
+        previous = self.get_status()
         self._chat_id = chat_id
+        self._publish_if_changed(previous)
         return self.get_status()
 
     def set_turn_active(self, active: bool) -> AudioCallStatus:
         if not self._active:
             raise RuntimeError("Cannot update a turn without an active audio call.")
 
+        previous = self.get_status()
         self._turn_active = active
+        self._publish_if_changed(previous)
         return self.get_status()
 
     def end(self) -> AudioCallStatus:
+        previous = self.get_status()
         self._active = False
         self._chat_id = None
         self._turn_active = False
         self._pending_speech = None
+        self._publish_if_changed(previous)
         return self.get_status()
 
     def queue_speech(self, text: str) -> None:
         if self._active and text:
+            previous = self.get_status()
             self._pending_speech = text
+            self._publish_if_changed(previous)
 
     def consume_speech(self) -> str | None:
+        previous = self.get_status()
         text = self._pending_speech
         self._pending_speech = None
+        self._publish_if_changed(previous)
         return text

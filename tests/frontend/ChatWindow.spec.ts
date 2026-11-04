@@ -39,9 +39,7 @@ const {
   synthesizeSpeechMock,
   startAudioCallMock,
   getAudioCallStatusMock,
-  listenToAudioCallChangedMock,
   listenToBrokerEventMock,
-  publishAudioCallChangedMock,
   publishAvatarRuntimeStateMock,
   exportChatToMarkdownMock,
   getChatMarkdownMock,
@@ -69,9 +67,7 @@ const {
   synthesizeSpeechMock: vi.fn(),
   startAudioCallMock: vi.fn(),
   getAudioCallStatusMock: vi.fn(),
-  listenToAudioCallChangedMock: vi.fn(),
   listenToBrokerEventMock: vi.fn(),
-  publishAudioCallChangedMock: vi.fn(),
   publishAvatarRuntimeStateMock: vi.fn(),
   exportChatToMarkdownMock: vi.fn(),
   getChatMarkdownMock: vi.fn(),
@@ -114,11 +110,6 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
 
   };
 });
-
-vi.mock("../../frontend/src/services/audioCallEvents", () => ({
-  listenToAudioCallChanged: listenToAudioCallChangedMock,
-  publishAudioCallChanged: publishAudioCallChangedMock,
-}));
 
 vi.mock("../../frontend/src/services/eventBroker", () => ({
   listenToBrokerEvent: listenToBrokerEventMock,
@@ -269,12 +260,8 @@ describe("ChatWindow", () => {
       pending_speech: null,
     });
 
-    listenToAudioCallChangedMock.mockReset();
-    listenToAudioCallChangedMock.mockResolvedValue(() => {});
     listenToBrokerEventMock.mockReset();
     listenToBrokerEventMock.mockResolvedValue(() => {});
-    publishAudioCallChangedMock.mockReset();
-    publishAudioCallChangedMock.mockResolvedValue(undefined);
 
     publishAvatarRuntimeStateMock.mockReset();
     publishAvatarRuntimeStateMock.mockResolvedValue(undefined);
@@ -542,7 +529,6 @@ describe("ChatWindow", () => {
     await wrapper.get('[data-testid="dialog-call"]').trigger("click");
     await flushPromises();
     expect(startAudioCallMock).toHaveBeenCalledWith(42);
-    expect(publishAudioCallChangedMock).toHaveBeenCalledTimes(1);
     expect(streamDialogResponseMock).not.toHaveBeenCalled();
   });
 
@@ -584,7 +570,7 @@ describe("ChatWindow", () => {
     const unlistenWorkflow = vi.fn();
     listenToBrokerEventMock.mockImplementation(async (event, handler) => {
       if (event === "workflow_execution") onWorkflowExecution = handler;
-      return unlistenWorkflow;
+      return event === "workflow_execution" ? unlistenWorkflow : () => {};
     });
     getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
     getChatMock.mockResolvedValue({ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01", messages: [] });
@@ -600,7 +586,7 @@ describe("ChatWindow", () => {
 
     expect(getChatMock).toHaveBeenCalledTimes(loadsBeforeNotification + 1);
     wrapper.unmount();
-    expect(unlistenWorkflow).toHaveBeenCalledTimes(2);
+    expect(unlistenWorkflow).toHaveBeenCalledTimes(1);
   });
 
   it("refreshes chats and the selected chat once for immediate chats_changed notifications", async () => {
@@ -663,9 +649,9 @@ describe("ChatWindow", () => {
   it("refreshes visible messages on audio call events without idle polling", async () => {
     vi.useFakeTimers();
 
-    let onAudioCallChanged: (() => void) | undefined;
-    listenToAudioCallChangedMock.mockImplementation(async (handler) => {
-      onAudioCallChanged = handler;
+    let onAudioCallStatusChanged: (() => void) | undefined;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "audio_call_status_changed") onAudioCallStatusChanged = handler;
       return () => {};
     });
 
@@ -732,7 +718,7 @@ describe("ChatWindow", () => {
     expect(getAudioCallStatusMock).toHaveBeenCalledTimes(callsAfterMount);
     expect(wrapper.findAll(".message")).toHaveLength(2);
 
-    onAudioCallChanged?.();
+    onAudioCallStatusChanged?.();
     await flushPromises();
 
     expect(wrapper.get('[data-testid="message-user"]').text()).toContain(
@@ -741,6 +727,99 @@ describe("ChatWindow", () => {
     expect(
       wrapper.get('[data-testid="message-assistant"]').text(),
     ).toContain("Audioantwort");
+  });
+
+  it("applies an invalidation received while the initial call status is loading", async () => {
+    let onAudioCallStatusChanged: (() => void) | undefined;
+    let resolveInitialStatus: ((status: {
+      active: boolean;
+      chat_id: number | null;
+      turn_active: boolean;
+      pending_speech: null;
+    }) => void) | undefined;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "audio_call_status_changed") onAudioCallStatusChanged = handler;
+      return () => {};
+    });
+    getAudioCallStatusMock
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveInitialStatus = resolve;
+      }))
+      .mockResolvedValue({
+        active: true,
+        chat_id: 42,
+        turn_active: true,
+        pending_speech: null,
+      });
+    getChatsMock.mockResolvedValue([
+      { id: 42, agent_id: 1, title: "Call Chat", pinned: false, created_at: "2026-09-11T18:00:00" },
+    ]);
+    getChatMock.mockResolvedValue({
+      id: 42, agent_id: 1, title: "Call Chat", pinned: false, created_at: "2026-09-11T18:00:00", messages: [],
+    });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+
+    onAudioCallStatusChanged?.();
+    resolveInitialStatus?.({
+      active: false,
+      chat_id: null,
+      turn_active: false,
+      pending_speech: null,
+    });
+    await flushPromises();
+
+    expect(getAudioCallStatusMock).toHaveBeenCalledTimes(2);
+    await wrapper.get('[data-testid="chat-input"]').setValue("Nachricht");
+    expect(wrapper.get('[data-testid="send-chat"]').attributes("disabled")).toBeDefined();
+  });
+
+  it("does not let a stale status refresh overwrite a newer status after chat selection", async () => {
+    let onAudioCallStatusChanged: (() => void) | undefined;
+    let resolveSelectedChat: ((chat: {
+      id: number;
+      agent_id: number;
+      title: string;
+      pinned: boolean;
+      created_at: string;
+      messages: [];
+    }) => void) | undefined;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "audio_call_status_changed") onAudioCallStatusChanged = handler;
+      return () => {};
+    });
+    getChatsMock.mockResolvedValue([
+      { id: 42, agent_id: 1, title: "Call Chat", pinned: false, created_at: "2026-09-11T18:00:00" },
+    ]);
+    getChatMock
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveSelectedChat = resolve;
+      }))
+      .mockResolvedValue({
+        id: 42, agent_id: 1, title: "Call Chat", pinned: false, created_at: "2026-09-11T18:00:00", messages: [],
+      });
+    getAudioCallStatusMock
+      .mockResolvedValueOnce({ active: false, chat_id: null, turn_active: false, pending_speech: null })
+      .mockResolvedValueOnce({ active: true, chat_id: 42, turn_active: true, pending_speech: null })
+      .mockResolvedValueOnce({ active: false, chat_id: null, turn_active: false, pending_speech: null });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+
+    onAudioCallStatusChanged?.();
+    await flushPromises();
+    onAudioCallStatusChanged?.();
+    await flushPromises();
+    resolveSelectedChat?.({
+      id: 42, agent_id: 1, title: "Call Chat", pinned: false, created_at: "2026-09-11T18:00:00", messages: [],
+    });
+    await flushPromises();
+
+    await wrapper.get('[data-testid="chat-input"]').setValue("Nachricht");
+    expect(wrapper.get('[data-testid="send-chat"]').attributes("disabled")).toBeUndefined();
   });
 
   it("preserves audio recording outside avatar call ownership", () => {
