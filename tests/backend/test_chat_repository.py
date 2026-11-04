@@ -17,6 +17,7 @@ from app.persistence.migrations import run_migrations
 from app.persistence.models import Agent, Chat, Message
 from app.persistence.scheduled_task_repository import ScheduledTaskRepository
 import app.user_config as user_config_mod
+import app.persistence.chat_repository as chat_repository_mod
 
 
 @pytest.fixture
@@ -65,6 +66,23 @@ def test_create_chat_normalizes_title(repository) -> None:
     chat = repo.create_chat("  New Chat  ")
 
     assert chat.title == "New Chat"
+
+
+def test_chat_changes_publish_only_after_successful_persistence(
+    repository, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo, _ = repository
+    events = MagicMock()
+    monkeypatch.setattr(chat_repository_mod, "get_chat_event_manager", lambda: events)
+
+    repo.create_chat("New Chat")
+
+    assert events.publish.call_count == 1
+
+    with pytest.raises(ValueError):
+        repo.create_chat(" ")
+
+    assert events.publish.call_count == 1
 
 
 @pytest.mark.parametrize("title", ["", " ", "\n\t"])

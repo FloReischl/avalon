@@ -28,13 +28,18 @@ while true; do
     echo "File not found. Please try again."
 done
 
+if [ "$overview" = "-" ]; then
+  message="Read the specification: $spec."
+else
+  message="For high-level context, read: $overview.
+For the approved requirements, read: $spec."
+fi
 
 # start codex
-codex exec --profile avalon-reviewer \
+codex exec --no-daemon --profile avalon-reviewer \
     "Review the implementation of a completed change.
 
-For high-level context, read: $overview.
-For the approved requirements, read: $spec.
+$message
 
 The repository state before the Coder started is recorded in:
 $snapshot_dir

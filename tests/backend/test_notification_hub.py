@@ -8,6 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from app.api.router import api_router
 from app.api.routes import events as events_route
 from app.authorization.requests import AuthorizationRequestManager
+from app.services.chat_events import ChatEventManager
 from app.services.notification_hub import NotificationHub
 from app.services.workflow_events import WorkflowEventManager, WorkflowExecutionEvent
 from app.workflow_confirmations import WorkflowConfirmationManager
@@ -25,11 +26,13 @@ def test_notification_hub_initializes_and_routes_all_producers() -> None:
         authorization = AuthorizationRequestManager()
         confirmations = WorkflowConfirmationManager()
         workflows = WorkflowEventManager()
-        stream = NotificationHub(authorization, confirmations, workflows).events()
+        chats = ChatEventManager()
+        stream = NotificationHub(authorization, confirmations, workflows, chats).events()
         try:
             assert await anext(stream) == 'event: authorization_requests_changed\ndata: {}\n\n'
             assert await anext(stream) == 'event: workflow_confirmations_changed\ndata: {}\n\n'
             assert await anext(stream) == 'event: workflow_execution\ndata: {}\n\n'
+            assert await anext(stream) == 'event: chats_changed\ndata: {}\n\n'
 
             authorization_event = await _next_after_ready(
                 stream,
@@ -47,6 +50,7 @@ def test_notification_hub_initializes_and_routes_all_producers() -> None:
                 stream,
                 lambda: workflows.publish(WorkflowExecutionEvent(42, "running", ["Started"])),
             )
+            chat_event = await _next_after_ready(stream, chats.publish)
 
             assert authorization_event == 'event: authorization_requests_changed\ndata: {}\n\n'
             assert confirmation_event == 'event: workflow_confirmations_changed\ndata: {}\n\n'
@@ -54,8 +58,43 @@ def test_notification_hub_initializes_and_routes_all_producers() -> None:
                 'event: workflow_execution\ndata: '
                 '{"workflow_execution_id": 42, "state": "running", "progress_content": ["Started"]}\n\n'
             )
+            assert chat_event == 'event: chats_changed\ndata: {}\n\n'
         finally:
             await stream.aclose()
+
+    asyncio.run(scenario())
+
+
+def test_notification_hub_routes_chat_events_from_worker_threads_in_debug_mode() -> None:
+    async def scenario() -> None:
+        chats = ChatEventManager()
+        stream = NotificationHub(
+            AuthorizationRequestManager(),
+            WorkflowConfirmationManager(),
+            WorkflowEventManager(),
+            chats,
+        ).events()
+        loop = asyncio.get_running_loop()
+        previous_debug = loop.get_debug()
+        loop.set_debug(True)
+        try:
+            for _ in range(4):
+                await anext(stream)
+
+            next_event = asyncio.create_task(anext(stream))
+            await asyncio.sleep(0)
+            await asyncio.to_thread(chats.publish)
+            assert await next_event == 'event: chats_changed\ndata: {}\n\n'
+
+            next_event = asyncio.create_task(anext(stream))
+            await asyncio.sleep(0)
+            chats.publish()
+            assert await next_event == 'event: chats_changed\ndata: {}\n\n'
+        finally:
+            loop.set_debug(previous_debug)
+            await stream.aclose()
+
+        assert not chats._subscribers
 
     asyncio.run(scenario())
 
@@ -65,10 +104,12 @@ def test_notification_hub_keeps_subscribers_isolated_and_cleans_up_on_cancellati
         authorization = AuthorizationRequestManager()
         confirmations = WorkflowConfirmationManager()
         workflows = WorkflowEventManager()
-        first = NotificationHub(authorization, confirmations, workflows).events()
-        second = NotificationHub(authorization, confirmations, workflows).events()
+        chats = ChatEventManager()
+        first = NotificationHub(authorization, confirmations, workflows, chats).events()
+        second = NotificationHub(authorization, confirmations, workflows, chats).events()
         try:
             for stream in (first, second):
+                await anext(stream)
                 await anext(stream)
                 await anext(stream)
                 await anext(stream)
@@ -91,12 +132,14 @@ def test_notification_hub_keeps_subscribers_isolated_and_cleans_up_on_cancellati
             assert len(authorization._listeners) == 1
             assert len(confirmations._listeners) == 1
             assert len(workflows._subscribers) == 1
+            assert len(chats._subscribers) == 1
         finally:
             await first.aclose()
             await second.aclose()
         assert not authorization._listeners
         assert not confirmations._listeners
         assert not workflows._subscribers
+        assert not chats._subscribers
 
     asyncio.run(scenario())
 
@@ -110,6 +153,7 @@ def test_notification_hub_emits_a_keepalive_when_idle() -> None:
             keepalive_seconds=0.001,
         ).events()
         try:
+            await anext(stream)
             await anext(stream)
             await anext(stream)
             await anext(stream)
@@ -128,6 +172,7 @@ def test_notification_hub_forwards_nearly_simultaneous_events() -> None:
             authorization, WorkflowConfirmationManager(), workflows
         ).events()
         try:
+            await anext(stream)
             await anext(stream)
             await anext(stream)
             await anext(stream)

@@ -582,8 +582,8 @@ describe("ChatWindow", () => {
   it("refreshes the selected chat for a workflow broker notification", async () => {
     let onWorkflowExecution: (() => void) | undefined;
     const unlistenWorkflow = vi.fn();
-    listenToBrokerEventMock.mockImplementation(async (_event, handler) => {
-      onWorkflowExecution = handler;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "workflow_execution") onWorkflowExecution = handler;
       return unlistenWorkflow;
     });
     getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
@@ -600,7 +600,30 @@ describe("ChatWindow", () => {
 
     expect(getChatMock).toHaveBeenCalledTimes(loadsBeforeNotification + 1);
     wrapper.unmount();
-    expect(unlistenWorkflow).toHaveBeenCalledTimes(1);
+    expect(unlistenWorkflow).toHaveBeenCalledTimes(2);
+  });
+
+  it("refreshes chats and the selected chat for a chats_changed notification", async () => {
+    let onChatsChanged: (() => void) | undefined;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "chats_changed") onChatsChanged = handler;
+      return () => {};
+    });
+    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
+    getChatMock.mockResolvedValue({ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01", messages: [] });
+
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+    const chatsBeforeNotification = getChatsMock.mock.calls.length;
+    const detailBeforeNotification = getChatMock.mock.calls.length;
+
+    onChatsChanged?.();
+    await flushPromises();
+
+    expect(getChatsMock).toHaveBeenCalledTimes(chatsBeforeNotification + 1);
+    expect(getChatMock).toHaveBeenCalledTimes(detailBeforeNotification + 1);
   });
 
   it("keeps initial loading available when workflow listener registration fails", async () => {

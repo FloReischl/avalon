@@ -22,7 +22,7 @@ fi
 
 # Start Codex without creating a new snapshot
 # codex exec --profile avalon-coder \
-codex --profile avalon-coder \
+codex --no-daemon --profile avalon-coder \
     "Fix the findings from the previous review.
 For high-level context, read: $overview.
 For your current task, read the Fix-Findings specification: $spec.

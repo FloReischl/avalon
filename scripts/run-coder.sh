@@ -38,10 +38,17 @@ git ls-files --others --exclude-standard -z > "$snapshot_dir/untracked.list"
 # Preserve the content of untracked files.
 tar --null -T "$snapshot_dir/untracked.list" -cf "$snapshot_dir/untracked.tar"
 
-# start codex
-#codex exec --profile avalon-coder \
-codex --profile avalon-coder \
-    "New change.
+if [ "$overview" = "-" ]; then
+  message="New change.
+Read the specification: $spec.
+If you have no questions, implement the specified changes."
+else
+  message="New change.
 For high-level context, read the overview document: $overview.
 For your current task, read the specification: $spec.
 If you have no questions, implement the specified changes."
+fi
+
+# start codex
+#codex exec --no-daemon --profile avalon-coder "$message"
+codex --no-daemon --profile avalon-coder "$message"

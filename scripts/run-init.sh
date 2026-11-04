@@ -10,7 +10,7 @@ rm -rf -- "$snapshot_dir"
 mkdir -p -- "$snapshot_dir"
 
 > ./findings-spec.md
-> ./overview.md
+echo "Keine eigene Overview nötig diesmal, weil nur eine Spec." > ./overview.md
 > ./spec.md
 > ./spec1.md
 > ./spec2.md

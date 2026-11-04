@@ -5,6 +5,7 @@ from fastapi.responses import StreamingResponse
 
 from app.authorization.runtime import get_authorization_request_manager
 from app.services.notification_hub import NotificationHub
+from app.services.chat_events import get_chat_event_manager
 from app.services.workflow_events import get_workflow_event_manager
 from app.workflow_confirmations import get_workflow_confirmation_manager
 
@@ -19,5 +20,6 @@ async def events() -> StreamingResponse:
         get_authorization_request_manager(),
         get_workflow_confirmation_manager(),
         get_workflow_event_manager(),
+        get_chat_event_manager(),
     )
     return StreamingResponse(hub.events(), media_type="text/event-stream")

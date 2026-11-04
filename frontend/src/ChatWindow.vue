@@ -367,7 +367,7 @@ async function switchLlm() {
 
 let unlistenAudioCall: (() => void) | undefined;
 let unlistenWorkflowExecutions: (() => void) | undefined;
-let chatRefreshPoll: number | undefined;
+let unlistenChatsChanged: (() => void) | undefined;
 let isUnmounted = false;
 
 const isBoundCallTurnActive = computed(() => callTurnActive.value);
@@ -919,11 +919,24 @@ onMounted(async () => {
     console.error("[event-broker] failed to subscribe to workflow executions", error);
   }
 
+  try {
+    const unlisten = await listenToBrokerEvent(
+      "chats_changed",
+      () => {
+        void refreshChats();
+        void refreshSelectedChat();
+      },
+    );
+    if (isUnmounted) {
+      unlisten();
+      return;
+    }
+    unlistenChatsChanged = unlisten;
+  } catch (error) {
+    console.error("[event-broker] failed to subscribe to chat changes", error);
+  }
+
   await refreshChats(true, 20);
-  chatRefreshPoll = window.setInterval(() => {
-    void refreshChats();
-    void refreshSelectedChat();
-  }, 1000);
   await refreshLlmStatus();
   await refreshCallStatus();
 
@@ -948,9 +961,6 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", handleWindowKeydown);
   window.removeEventListener("focus", handleWindowFocus);
   clearSearchTimer();
-  if (chatRefreshPoll !== undefined) {
-    window.clearInterval(chatRefreshPoll);
-  }
 
   if (isRecording.value) {
     void abortBackendAudioRecording().catch((error) => {
@@ -969,6 +979,7 @@ onBeforeUnmount(() => {
   copyFeedbackTimers.clear();
   unlistenAudioCall?.();
   unlistenWorkflowExecutions?.();
+  unlistenChatsChanged?.();
 });
 
 

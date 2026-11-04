@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload, selectin_polymorphic, sessionm
 
 from app.user_config import get_user_config
 from app.persistence.models import Agent, Attachment, Chat, Message, TechnicalMessage, TextMessage
+from app.services.chat_events import get_chat_event_manager
 
 
 class _PlainTextParser(HTMLParser):
@@ -71,6 +72,7 @@ class ChatRepository:
             session.add(chat)
             session.commit()
             session.refresh(chat)
+            get_chat_event_manager().publish()
             return chat
 
     def create_chat_with_message(
@@ -107,6 +109,7 @@ class ChatRepository:
             session.add_all([chat, message])
             session.commit()
             session.refresh(chat)
+            get_chat_event_manager().publish()
             return chat
 
     def add_message(
@@ -156,17 +159,36 @@ class ChatRepository:
                 )
             session.commit()
             session.refresh(message)
+            get_chat_event_manager().publish()
             return message
 
     def mark_task_error_unread(self, chat_id: int) -> None:
         with self._session_factory() as session:
-            session.execute(update(Chat).where(Chat.id == chat_id).values(task_unread_status="error"))
+            result = session.execute(
+                update(Chat)
+                .where(
+                    Chat.id == chat_id,
+                    or_(
+                        Chat.task_unread_status.is_(None),
+                        Chat.task_unread_status != "error",
+                    ),
+                )
+                .values(task_unread_status="error")
+            )
             session.commit()
+            if result.rowcount == 1:
+                get_chat_event_manager().publish()
 
     def clear_task_unread(self, chat_id: int) -> None:
         with self._session_factory() as session:
-            session.execute(update(Chat).where(Chat.id == chat_id).values(task_unread_status=None))
+            result = session.execute(
+                update(Chat)
+                .where(Chat.id == chat_id, Chat.task_unread_status.is_not(None))
+                .values(task_unread_status=None)
+            )
             session.commit()
+            if result.rowcount == 1:
+                get_chat_event_manager().publish()
 
     def update_message_content(
         self,
@@ -184,6 +206,7 @@ class ChatRepository:
 
             message.content = content
             session.commit()
+            get_chat_event_manager().publish()
             return True
 
     def add_technical_message(
@@ -205,6 +228,7 @@ class ChatRepository:
             )
             session.add(message)
             session.flush()
+        get_chat_event_manager().publish()
         return message
 
     def get_chat(self, chat_id: int) -> Chat | None:
@@ -240,6 +264,8 @@ class ChatRepository:
                 .values(agent_id=agent_id)
             )
             session.commit()
+            if result.rowcount == 1:
+                get_chat_event_manager().publish()
             return result.rowcount == 1
 
     def unload_agent(self, chat_id: int) -> bool:
@@ -255,6 +281,8 @@ class ChatRepository:
                 .values(agent_id=default_agent.id)
             )
             session.commit()
+            if result.rowcount == 1:
+                get_chat_event_manager().publish()
             return result.rowcount == 1
 
     def get_agent_id(self, chat_id: int) -> int | None:
@@ -406,6 +434,7 @@ class ChatRepository:
                 raise ChatHistoryChangedError(
                     "Chat compression state changed during deletion."
                 )
+        get_chat_event_manager().publish()
         return True
 
     def get_attachments_for_messages(
@@ -468,6 +497,8 @@ class ChatRepository:
                 )
             )
             session.commit()
+            if result.rowcount == 1:
+                get_chat_event_manager().publish()
             return result.rowcount == 1
 
     def set_compression_error_if_version(
@@ -488,6 +519,8 @@ class ChatRepository:
                 .values(compression_error_code=error_code)
             )
             session.commit()
+            if result.rowcount == 1:
+                get_chat_event_manager().publish()
             return result.rowcount == 1
 
     def search_chats(self, query: str, sort: str = "relevance") -> list[dict]:
@@ -613,6 +646,7 @@ class ChatRepository:
             chat.title_is_manual = True
             session.commit()
             session.refresh(chat)
+            get_chat_event_manager().publish()
             return chat
 
     def set_pinned(self, chat_id: int, pinned: bool) -> Chat | None:
@@ -629,6 +663,7 @@ class ChatRepository:
             chat.pinned = pinned
             session.commit()
             session.refresh(chat)
+            get_chat_event_manager().publish()
             return chat
 
     def claim_auto_title_attempt(self, chat_id: int) -> bool:
@@ -645,6 +680,7 @@ class ChatRepository:
 
             chat.auto_title_attempted = True
             session.commit()
+            get_chat_event_manager().publish()
             return True
 
     def set_auto_title(self, chat_id: int, title: str) -> bool:
@@ -658,6 +694,7 @@ class ChatRepository:
 
             chat.title = normalized_title
             session.commit()
+            get_chat_event_manager().publish()
             return True
 
     def delete_chat(self, chat_id: int) -> bool:
@@ -669,6 +706,7 @@ class ChatRepository:
 
             session.delete(chat)
             session.commit()
+            get_chat_event_manager().publish()
             return True
 
     @staticmethod

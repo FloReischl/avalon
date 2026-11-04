@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload, sessionmaker
 from app.persistence.models import (
     Agent, Chat, Message, TechnicalMessage, WorkflowExecution,
 )
+from app.services.chat_events import get_chat_event_manager
 
 TERMINAL_STATES = frozenset({"completed", "failed", "aborted"})
 VALID_STATES = frozenset({"running", "pending", *TERMINAL_STATES})
@@ -54,6 +55,7 @@ class WorkflowExecutionRepository:
                 chat.task_unread_status = "unread"
             session.flush()
             execution_id = execution.id
+        get_chat_event_manager().publish()
         loaded = self.get(execution_id)
         assert loaded is not None
         return loaded
@@ -109,7 +111,8 @@ class WorkflowExecutionRepository:
                     chat.task_unread_status = "unread"
             session.flush()
             session.refresh(execution)
-            return execution
+        get_chat_event_manager().publish()
+        return execution
 
     def append_process_failure(self, execution_id: int, detail: str) -> WorkflowExecution | None:
         execution = self.get(execution_id)
