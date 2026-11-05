@@ -202,6 +202,12 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │           ├── user-settings.yaml
 │           └── workflows.yaml
 ├── deploy
+│   ├── audio8
+│   │   ├── app.py
+│   │   ├── Dockerfile
+│   │   ├── requirements.txt
+│   │   └── voice_profile.pt
+│   ├── build_audio8_container.sh
 │   └── install-desktop-entry.sh
 ├── docs
 │   ├── adrs
@@ -583,6 +589,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 - Contract `backend/app/tts/base.py:TextToSpeech`; Factory `create_tts_engine`; Lifecycle `TtsService`.
 - `deploy/audio8/`: eigenständiger CUDA-Container für Audio8. `app.py` lädt Processor, Modell und festes Voice-Profil beim Start und stellt `GET /health` sowie `POST /synthesize` mit WAV-Response bereit; das Dockerfile lädt Modellgewichte bereits beim Image-Build und erzwingt Offline-Runtime.
+- `deploy/build_audio8_container.sh`: baut und startet den Audio8-Container mit `tts.audio8` aus der YAML-Konfiguration, prüft `/health` und die Synthese jeweils auf HTTP 200 und stoppt ihn nach erfolgreichem Smoke-Test.
 - Endpoints: `POST /api/v1/tts`, `POST /api/v1/tts/playback-ended`; vollständiges WAV, eine Synthese gleichzeitig, keine Queue. Playback-ID steuert Idle-Lifecycle, stale ended ignorieren, Unload nach 300 s ohne Synthese/aktives Playback.
 - Frontend wandelt fertiges Markdown in Plaintext.
 - Kokoro (Default): `KokoroTextToSpeech`, Kikiri German Victoria/Kokoro-82M, 24 kHz, CUDA bevorzugt dann CPU; lokale Artefakte, kein Runtime-Download.
