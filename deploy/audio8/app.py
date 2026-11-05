@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from transformers import AutoModel, AutoProcessor
 
 
-MODEL_ID = "Edge0/Audio8-TTS-Realistic-0.6b"
+MODEL_ID = "/opt/models/audio8"
 PROFILE_PATH = Path(__file__).with_name("voice_profile.pt")
 
 
@@ -29,7 +29,7 @@ class SynthesisRequest(BaseModel):
 
 
 def load_runtime() -> Audio8Runtime:
-    processor = AutoProcessor.from_pretrained(MODEL_ID, trust_remote_code=True)
+    processor = AutoProcessor.from_pretrained(MODEL_ID, trust_remote_code=True, local_files_only=True)
     model = AutoModel.from_pretrained(
         MODEL_ID,
         trust_remote_code=True,

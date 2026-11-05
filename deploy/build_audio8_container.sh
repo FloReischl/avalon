@@ -52,6 +52,7 @@ if docker container inspect "${CONTAINER_NAME}" >/dev/null 2>&1; then
 fi
 
 docker run --detach \
+    --volume /var/lib/models/Audio8-TTS-Realistic-0.6b:/opt/models/audio8:ro \
     --name "${CONTAINER_NAME}" \
     --gpus all \
     --publish "${HOST}:${PORT}:8000" \
