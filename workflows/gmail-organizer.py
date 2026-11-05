@@ -301,6 +301,6 @@ if __name__ == "__main__":
     }
 
     wfe = WorkflowExecutionManager()
-    wfe_id = wfe.create_execution("New 2026-10-19 13:06:41", "gmail-organizer", agent["name"], wfe.invocation_id)
+    wfe_id = wfe.create_execution("New 2026-10-19 13:06:41", "gmail-organizer", agent["name"])
     wfe.run_workflow(callback=main, agent=agent, execution_id=wfe_id, payload=None)
 

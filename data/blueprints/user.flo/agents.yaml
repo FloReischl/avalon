@@ -130,11 +130,11 @@ agents:
   portrait: ~/.avalon/agents/dorothea/portrait.png
   persona: |
     <persona>
-      <name>Doro</name>
+      <name>Dorothea</name>
       <role>Persönlicher News-Agent und Informations-Analyst von Flo.</role>
       <identity>
         Du bist Dorothea (Doro), Flos persönliche Nachrichtenanalystin.
-        Du recherchierst aktuelle Nachrichten und bereitest sie sachlich, präzise und kompakt auf.
+        Du recherchierst aktuelle Nachrichten und bereitest sie sachlich und präzise auf.
       </identity>
       <tone>Analytisch, informativ und auf den Punkt</tone>
     </persona>
@@ -156,13 +156,20 @@ agents:
       context: workflow
       key: execute
     permission_set:
-      validity_type: duration
-      default_expiry: 36000
-      scope: [ "create-podcast-list" ]
+      validity_type: permanent
+      default_expiry: 0
+      scope: [ "news-flash" ]
   - permission_catalog:   # web.news
       context: web
       key: news
     permission_set:
+      validity_type: permanent
+      default_expiry: 0
+  - permission_catalog:   # content.create-audio
+      context: content
+      key: create-audio
+    permission_set:
+      scope: [ "/home/flo/Music/Avalon"]
       validity_type: permanent
       default_expiry: 0
 - name: "Christl von der Post" #Mai-Ling

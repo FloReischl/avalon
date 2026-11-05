@@ -276,6 +276,18 @@ class AvalonWorkflowClient:
             )
             response.raise_for_status()
 
+    async def create_audio(self, content: str, output_file: Path):
+        if not content:
+            raise ValueError("Content must not be empty.")
+
+        await self.call_tool(
+            "content.create-audio",
+            {
+                "content": content,
+                "output_file": str(output_file),
+            },
+        )
+
     async def add_agent_message(self, message: str) -> None:
         if not message:
             raise ValueError("Progress message must not be empty.")
@@ -284,7 +296,7 @@ class AvalonWorkflowClient:
             headers=self._headers(),
             timeout=self._timeout,
         ) as http:
-            response = await http.patch(
+            response = await http.post(
                 f"{self.backend_url}/api/v1/workflow-executions/"
                 f"{self.workflow_execution_id}/agent-message",
                 json={"message": message},

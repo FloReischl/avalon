@@ -10,3 +10,6 @@ tts:
     model: data/tts/kokoro_victoria/kikiri_german_victoria_ep10.pth
     voice: data/tts/kokoro_victoria/victoria.pt
     config: data/tts/kokoro_victoria/config.json
+  audio8:
+    host: 192.168.178.60
+    port: 8000
