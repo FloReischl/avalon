@@ -119,6 +119,12 @@ class ChatRequest(BaseModel):
     agent_key: str | None = None
 
 
+class WorkflowAgentMessageRequest(BaseModel):
+    """One assistant message emitted by a running workflow."""
+
+    message: str = Field(min_length=1)
+
+
 class AuthorizationDecisionRequest(BaseModel):
     """One browser decision for a pending authorization request."""
 

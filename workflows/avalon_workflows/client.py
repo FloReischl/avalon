@@ -276,6 +276,21 @@ class AvalonWorkflowClient:
             )
             response.raise_for_status()
 
+    async def add_agent_message(self, message: str) -> None:
+        if not message:
+            raise ValueError("Progress message must not be empty.")
+
+        async with httpx2.AsyncClient(
+            headers=self._headers(),
+            timeout=self._timeout,
+        ) as http:
+            response = await http.patch(
+                f"{self.backend_url}/api/v1/workflow-executions/"
+                f"{self.workflow_execution_id}/agent-message",
+                json={"message": message},
+            )
+            response.raise_for_status()
+
     async def confirm(
         self,
         confirmation: ConfirmationTable | dict[str, object],

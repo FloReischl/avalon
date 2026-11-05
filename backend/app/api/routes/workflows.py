@@ -10,6 +10,7 @@ from app.api.schemas import (
     WorkflowConfirmationRequest,
     WorkflowConfirmationResponse,
     WorkflowConfirmationSubmitRequest,
+    WorkflowAgentMessageRequest,
     WorkflowRuntimeUpdateRequest,
 )
 from app.api.routes.chats import get_chat_repository
@@ -65,6 +66,35 @@ def _owned_confirmation(
         raise HTTPException(status_code=404, detail="Workflow confirmation does not exist or has already been resolved.")
     _owned_execution(confirmation.execution_id, http_request, repository)
     return confirmation
+
+
+@router.post("/{execution_id}/agent-message", status_code=204)
+async def create_agent_message(
+    execution_id: int,
+    request: WorkflowAgentMessageRequest,
+    http_request: Request,
+    repository: WorkflowExecutionRepository = Depends(get_workflow_execution_repository),
+    chat_repository: ChatRepository = Depends(get_chat_repository),
+) -> None:
+    """Persist one workflow-emitted assistant message in its chat."""
+    agent_id = http_request.scope.get("avalon.agent_id")
+    if agent_id is None:
+        raise HTTPException(status_code=401, detail="Bearer token required.")
+
+    execution = repository.get(execution_id)
+    if execution is None:
+        raise HTTPException(status_code=404, detail="Workflow execution does not exist.")
+    if execution.state != "running":
+        raise HTTPException(status_code=409, detail="Workflow execution is not running.")
+
+    chat_id = execution.progress_message.chat_id
+    chat = chat_repository.get_chat(chat_id)
+    if chat is None:
+        raise HTTPException(status_code=404, detail="Workflow execution chat does not exist.")
+    if chat.agent_id != agent_id:
+        raise HTTPException(status_code=403, detail="Workflow execution does not belong to agent.")
+
+    chat_repository.add_message(chat_id, "assistant", request.message)
 
 
 @router.get("/confirmations/pending", response_model=WorkflowConfirmationResponse | None)
