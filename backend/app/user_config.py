@@ -64,11 +64,19 @@ class KokoroUserConfig(StrictConfigModel):
         return self
 
 
+class Audio8UserConfig(StrictConfigModel):
+    """Audio8 container network settings."""
+
+    host: NonEmptyStr
+    port: int = Field(ge=1, le=65535)
+
+
 class TtsUserConfig(StrictConfigModel):
     """Editable TTS configuration."""
 
     chatterbox: ChatterboxUserConfig | None = None
     kokoro: KokoroUserConfig
+    audio8: Audio8UserConfig
 
 
 class ChatUserConfig(StrictConfigModel):

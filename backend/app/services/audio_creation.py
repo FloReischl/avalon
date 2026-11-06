@@ -36,7 +36,8 @@ class AudioCreationService:
             logger.exception("[audio-creation] failed to create parent directory for %s", output_file)
             raise RuntimeError(f"Cannot create parent directory for {output_file}: {exc}") from exc
 
-        tts = self._tts_engine or create_tts_engine()
+        tts = self._tts_engine or create_tts_engine("audio8")
+        # tts = self._tts_engine or create_tts_engine()
         wav_bytes = await tts.synthesize(content)
 
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp_wav:

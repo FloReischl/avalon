@@ -164,3 +164,12 @@ async def test_cancelled_request_keeps_synthesis_busy_until_engine_finishes() ->
         "Erste Nachricht",
         "Dritte Nachricht",
     ]
+
+@pytest.mark.asyncio
+async def test_unload_stops_engine_immediately_on_backend_shutdown() -> None:
+    engine = FakeTextToSpeech()
+    service = TtsService(engine, idle_unload_seconds=None)
+
+    await service.unload()
+
+    assert engine.unload_count == 1

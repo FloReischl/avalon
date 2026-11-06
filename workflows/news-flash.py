@@ -61,29 +61,7 @@ async def main() -> None:
 
     for topic in TOPICS:
         candidates = await news_search(workflow, topic["search_query"])
-        # candidates = await workflow.call_tool(
-        #     "web.news_search",
-        #     {
-        #         "topic": topic["search_query"],
-        #         "days": 1,
-        #         "max_results": 5,
-        #     },
-        # )
 
-        # response = await workflow.llm(
-        #     (
-        #         "Wähle anhand der Teaser den interessantesten Nachrichtenartikel "
-        #         "für einen allgemeinen Nachrichtenüberblick aus. "
-        #         "Fasse ihn auf Deutsch in 60-80 Wörtern zusammen. "
-        #         "Schreibe vorleseoptimiert, sachlich und ohne Regieanweisungen. "
-        #         "Verwende ausschließlich Informationen aus den Kandidaten. "
-        #         "Antworte ausschließlich mit einem gültigen JSON-Objekt "
-        #         'im Format {"url": "candidate_url", "content": "Zusammenfassung"}. '
-        #         "Die URL muss exakt aus einem der Kandidaten stammen.\n\n"
-        #         f"Candidates:\n{json.dumps(candidates, ensure_ascii=False)}"
-        #     ),
-        #     context=None,
-        # )
         prompt = """# Schlagzeile zum Thema {topic["label"]}
 
 ## Aufgabenbeschreibung
@@ -101,7 +79,6 @@ Die URL muss die des zusammengefassten Artikels sein.
 <articles>\n"""
 
         for candidate in candidates:
-            # part = f"\n\n### {candidate["title"]}\n\nURL: {candidate["url"]}\n\n**Content:**\n{candidate["teaser"]}"
             part = f"<article>\n<title>{candidate["title"]}</title>\n<url>{candidate["url"]}</url>\n<content><![CDATA[{candidate["teaser"]}]]</content>\n</article>\n"
             prompt += part
         prompt += "</articles>"
@@ -177,7 +154,6 @@ if __name__ == "__main__":
         "New 2026-11-04 22:54:26",
         "news-flash",
         agent["name"],
-        # None, #wfe.invocation_id,
     )
 
     wfe.run_workflow(

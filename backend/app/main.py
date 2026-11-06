@@ -79,6 +79,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         finally:
             await application.state.scheduled_task_scheduler.stop()
             application.state.workflow_engine.dispose()
+            from app.api.routes.tts import get_tts_service
+
+            await get_tts_service().unload()
 
 
 class StderrExceptionMiddleware:

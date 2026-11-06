@@ -3,6 +3,7 @@
 import logging
 
 from app.config import settings
+from app.tts.audio8 import Audio8TextToSpeech
 from app.tts.base import TextToSpeech
 from app.tts.chatterbox import ChatterboxTextToSpeech
 from app.tts.kokoro import KokoroTextToSpeech
@@ -21,9 +22,12 @@ def create_tts_engine(engine_name: str | None = None) -> TextToSpeech:
     if selected == "chatterbox":
         return ChatterboxTextToSpeech()
 
+    if selected == "audio8":
+        return Audio8TextToSpeech()
+
     message = (
         f"Unsupported TTS engine configured: {selected!r}; "
-        "expected 'kokoro' or 'chatterbox'."
+        "expected 'kokoro', 'chatterbox', or 'audio8'."
     )
     logger.critical(message)
     raise RuntimeError(message)

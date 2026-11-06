@@ -79,7 +79,7 @@ fi
 
 if [[ "$(curl --fail --silent --show-error \
     --header 'Content-Type: application/json' \
-    --data '{"text":"Hallo"}' \
+    --data '{"text":"Hallo", "voice":"default"}' \
     --output "${RESPONSE_FILE}" \
     --write-out '%{http_code}' \
     "${API_URL}/synthesize")" != "200" ]]; then

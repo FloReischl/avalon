@@ -102,6 +102,11 @@ class TtsService:
             self._unload_after_idle()
         )
 
+    async def unload(self) -> None:
+        """Stop the engine during regular backend shutdown."""
+        self._cancel_idle_unload()
+        await self._engine.unload()
+
     async def _unload_after_idle(self) -> None:
         current_task = asyncio.current_task()
 

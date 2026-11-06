@@ -36,6 +36,7 @@ def _valid_config(tmp_path: Path) -> tuple[dict, Path]:
                 "voice": str(voice_path),
                 "config": str(config_path),
             },
+            "audio8": {"host": "127.0.0.1", "port": 8000},
         },
     }
 
@@ -60,6 +61,8 @@ def test_loads_and_normalizes_valid_user_config(tmp_path: Path) -> None:
     assert config.chat.agent_key == "default"
     assert config.tts.kokoro.model == (tmp_path / "tts" / "model.pth").resolve()
     assert config.ui.unknown_agent_portrait == (tmp_path / "unknown-portrait.png").resolve()
+    assert config.tts.audio8.host == "127.0.0.1"
+    assert config.tts.audio8.port == 8000
 
 
 def test_missing_unknown_agent_portrait_is_fatal(tmp_path: Path) -> None:

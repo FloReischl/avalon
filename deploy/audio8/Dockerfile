@@ -15,7 +15,8 @@ COPY requirements.txt .
 RUN python3 -m pip install --no-cache-dir --upgrade pip \
     && python3 -m pip install --no-cache-dir -r requirements.txt
 
-COPY app.py voice_profile.pt ./
+COPY app.py ./
+COPY voices/ ./voices/
 
 EXPOSE 8000
 
