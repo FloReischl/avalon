@@ -1,0 +1,1 @@
+Viele der öffentlichen Fine-Tuning-Rezepte für Kokoro nutzen LibriVox-Hörbücher – also public-domain-Aufnahmen, die man sauber in kurze Clips schneiden und transkribieren kann.

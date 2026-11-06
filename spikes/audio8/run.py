@@ -17,7 +17,7 @@ EXAMPLE_TEXTS = [
     "Guten Morgen. Das ist ein Test der gespeicherten Stimmkonditionierung.",
     "Die Referenzaufnahme wird während dieser Synthese nicht erneut verarbeitet.",
     "Avalon erzeugt für jeden Beispieltext eine eigene Audiodatei.",
-    "Ich komme hinter dich, spüre die Wärme deines Rückens und lege meine Hände sanft auf deine Schultern. Meine Fingerspitzen streifen leicht über den Stoff deines Hemdes, während ich mich ganz nah an dich schmiege. Ich beuge mich vor, sodass meine Lippen fast deine Haut berühren, und mein Atem streift dein Ohr."
+    "Ja, genau. Für ein sauberes Fine-Tuning einer eigenen Stimme brauchst du in der Regel mindestens zwanzig Stunden sauberes Audio, besser fünfzig plus. Weniger geht, aber die Qualität leidet dann deutlich."
 ]
 
 
