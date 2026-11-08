@@ -9,7 +9,7 @@ from mcp import Client, MCPError
 from mcp.client.streamable_http import streamable_http_client
 
 
-DEFAULT_BASE_URL = "http://192.168.178.60:8095"
+DEFAULT_BASE_URL = "http://127.0.0.1:8095"
 
 
 def _validate_agent_identity(agent_id: int | None, agent_key: str | None) -> None:

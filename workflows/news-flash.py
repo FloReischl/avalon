@@ -1,5 +1,6 @@
 
 import asyncio
+import logging
 import re
 import json
 from datetime import datetime
@@ -11,46 +12,58 @@ import httpx
 
 from avalon_workflows import AvalonWorkflowClient
 
+logger = logging.getLogger(__name__)
 
 TOPICS = [
     {
         "label": "AI",
-        "search_query": '"artificial intelligence" OR "AI" (breakthrough OR release OR model OR benchmark OR research)',
+        "search_query": 'AI Development',
+        "get_content_query": "AI Development",
+        "word_count": 100,
     },
     {
         "label": "Robotic",
-        "search_query": 'robotics OR "humanoid robots" (advancement OR breakthrough OR commercialization OR automation)',
+        "search_query": 'Robotics Advances',
+        "get_content_query": "Robotics Advances",
+        "word_count": 100,
     },
     {
         "label": "Wirtschaft Global",
-        "search_query": 'global economy OR "world market" (inflation OR interest rates OR central banks OR trade)',
+        "search_query": 'Global Economy News',
+        "get_content_query": "Global Economy",
+        "word_count": 80,
     },
     {
         "label": "Wirtschaft in Deutschland",
-        "search_query": "Wirtschaft Deutschland (Konjunktur OR BIP OR Industrie OR Unternehmen OR Arbeitsmarkt)",
+        "search_query": "Wirtschaft Deutschland",
+        "get_content_query": "Wirtschaft Deutschland",
+        "word_count": 80,
     },
     {
         "label": "Politik Bayern",
-        "search_query": "Politik Bayern (Landtag OR Staatsregierung OR Beschluss OR Gesetzesentwurf)",
+        "search_query": "Politik Bayern",
+        "get_content_query": "Politik Bayern",
+        "word_count": 80,
     },
     {
         "label": "Politik in München",
-        "search_query": "Politik München (Stadtrat OR Rathaussitzung OR Anträge OR Kommunalpolitik)",
+        "search_query": "Politik München",
+        "get_content_query": "Politik München",
+        "word_count": 80,
     },
 ]
 
 
-async def tavily_news_search(workflow: AvalonWorkflowClient, search_query: str) -> list[dict]:
-    return await workflow.call_tool(
-            "web.news_search",
-            {
-                "topic": search_query,
-                "days": 1,
-                "max_results": 5,
-            },
-        )
+async def web_news_search(workflow: AvalonWorkflowClient, query: str) -> list[dict]:
+    return await workflow.web_news_search(query, max_results=5, days=1)
 
-news_search = tavily_news_search
+
+async def web_news_get_content(workflow: AvalonWorkflowClient, url: str, query: str):
+    return (await workflow.web_news_get_content(url, query))[0]
+
+news_search = web_news_search
+news_get_content = web_news_get_content
+
 
 async def main() -> None:
     workflow = AvalonWorkflowClient.from_stdin()
@@ -60,19 +73,22 @@ async def main() -> None:
     spoken_articles = []
 
     for topic in TOPICS:
-        candidates = await news_search(workflow, topic["search_query"])
+        label = topic["label"]
+        search_query = topic["search_query"]
+        get_content_query = topic["get_content_query"]
+        word_count = topic["word_count"]
 
-        prompt = """# Schlagzeile zum Thema {topic["label"]}
+        logger.info(f"Topic: {label}")
+        
+        candidates = await news_search(workflow, search_query)
+
+        prompt = """# Schlagzeile zum Thema {label}
 
 ## Aufgabenbeschreibung
 
-- Wähle aus der unten aufgeführten Artikeln den interessantesten für einen allgemeinen Nachrichtenüberblick aus.
-- Fasse ihn auf Deutsch in 60-80 Wörtern zusammen.
-- Schreibe vorleseoptimiert, sachlich und ohne Regieanweisungen.
-- Verwende ausschließlich Informationen aus den Kandidaten.
+Wähle aus der unten aufgeführten Artikeln den interessantesten für einen allgemeinen Nachrichtenüberblick aus. Antworte mit der URL sowie dem deutschen Titel des ausgewählten Artikels.
 
-Antworte ausschließlich mit einem gültigen JSON-Objekt, im Format `{"title": "den_titel_des_artikels", "url": "die_exakte_url_des_artikels", "content": "Deine Zusammenfassung"}`.
-Die URL muss die des zusammengefassten Artikels sein.
+Antworte ausschließlich mit einem gültigen JSON-Objekt, im Format `{"title": "titel_des_artikels_auf_deutsch", "url": "die_exakte_url_des_artikels"}`.
 
 ## Artikel
 
@@ -85,16 +101,25 @@ Die URL muss die des zusammengefassten Artikels sein.
 
         raw_response = await workflow.llm(prompt, context=None)
         json_response = re.search(r"\{.*\}", raw_response, re.DOTALL).group(0)
-        
-        article = json.loads(json_response)
+        selected_article = json.loads(json_response)
+
+        (title, url) = (selected_article["title"], selected_article["url"])
+        detail = await news_get_content(workflow, url, get_content_query)
+        detail_content = f"# {title}\n\n{detail["content"]}"
+
+        prompt = f"Fasse folgenden Artikel auf deutsch in ca. {word_count} Wörtern zusammen. " \
+                  "Schreibe vorleseoptimiert, sachlich und ohne Regieanweisungen." \
+                 f"\n\n---\n\n{detail_content}"
+
+        abstract = await workflow.llm(prompt, context=None)
 
         text_articles.append(
-            f'## {topic["label"]}: {article["title"]}\n\n'
-            f'{article["content"]}\n\n'
-            f'[Quelle]({article["url"]})'
+            f'## {label}: {selected_article["title"]}\n\n'
+            f'{abstract}\n\n'
+            f'[Quelle]({selected_article["url"]})'
         )
 
-        spoken_articles.append(f'{topic["label"]}: {article["title"]}.\n{article["content"]}')
+        spoken_articles.append(f'{label}: {selected_article["title"]}.\n{abstract}')
 
     text_news = await workflow.llm(f"Es ist '{datetime.now().isoformat()}'. Erstelle eine freundliche, vorleseoptimierte Begrüßung inklusive Datum zum persönlichen Nachrichten-Überblick. Die Nachrichten werden unter deiner Begrüßung angefügt.")
     spoken_news = text_news
@@ -146,8 +171,16 @@ if __name__ == "__main__":
             },
         ]
 
-    news_search = mock_news_search
-    TOPICS = [TOPICS[0]]
+    async def mock_news_get_content(workflow: AvalonWorkflowClient, url: str, query: str):
+        return {
+            "url": "https://www.scmp.com/tech/tech-trends/article/3372834/self-improving-ai-key-step-towards-agi-safety-key-zai-founder",
+            "content": "Using artificial intelligence to build even smarter systems will make artificial general intelligence (AGI) more achievable, though it would need to be done safely, leading Chinese computer scientist Tang Jie said at an event in Shanghai on Saturday.\nThe remarks underscore how AI companies in the US and China are both chasing the holy grail of recursive self-improvement (RSI), where increasingly powerful AI systems also become better at improving themselves in an ever-accelerating “loop”.\n\n“[Recursive self-improvement] is the main research problem for [achieving] AGI,” said Tang, who is a computer science professor at Tsinghua University and co-founder of Beijing-based artificial intelligence model company Z.ai, developer of the GLM family of models.\nAGI refers to a hypothetical AI system that matches or surpasses human beings in all cognitive tasks.\n\nIn recent months, leading US AI start-ups OpenAI and Anthropic have both said that they are starting to see the early signs of RSI. In September, Claude developer Anthropic released a report showing that AI was leading 26 per cent of internal research and development on AI development in August, up from around 1 per cent in March.\nTang did not disclose how much of Z.ai’s R&D was now being done by AI. However, he said in his keynote speech at the World Laureates Forum that RSI represents a “new paradigm” of R&D that would accelerate AI development even more than it has been.\n\nEarlier this year, Tang was one of the first Chinese AI experts and industry leaders to identify RSI as the next stage for AI development.\n\nLast month, Z.ai said that its latest GLM-5.3 model helped optimise its own “inference” infrastructure – the software needed to serve a model quickly and efficiently – for Chinese chips, which had not previously been done before at the same scale.\n\nIn his speech on Saturday, Tang said that as frontier AI models shifted from being simple chatbots to AI agents tasked with complex scientific and research projects, it was logical to turn to AI systems themselves for help, given that human researchers were facing greater engineering difficulties as well as financial constraints.\n\nRSI was a major theme of this year’s World Laureates Forum, an annual gathering of leading global scientists, with several Chinese industry and academic experts sharing presentations about how AI was accelerating the design and manufacturing of semiconductors, which are themselves used to power AI systems.\nHowever, some experts have warned that RSI could lead to humans losing control over AI as the development process accelerates too quickly for humans to understand or intervene.\n\nAcknowledging such concerns, Tang called for human researchers to be “humble” in the face of RSI, arguing that the responsibility for ensuring AI progresses safely should be “shared”.\n\n“Probably … the world should organise something together so that we can guarantee the safety for not just one country but for all the world,” he said.\n\nTang spun Z.ai, also known as Zhipu AI, out of his Tsinghua University laboratory in 2019, with many of his former and current students going on to become core researchers at his company.\n\nSeveral of his students have become key figures in China’s AI industry in their own right, including Moonshot AI CEO Yang Zhilin."
+        }
+
+    ###### !!! ACTIVATE FOR DEBUG MODE !!! #####
+    # news_search = mock_news_search
+    # news_get_content = mock_news_get_content
+    # TOPICS = [TOPICS[0]]
 
     wfe = WorkflowExecutionManager()
     wfe_id = wfe.create_execution(

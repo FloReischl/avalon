@@ -288,6 +288,35 @@ class AvalonWorkflowClient:
             },
         )
 
+    async def web_news_search(self, query: str, max_results: int = 5, days: int = 1) -> list[dict]:
+        """[ { 'title': '...', 'url': 'https://...', 'teaser': '...', 'published_date', '...' } ]"""
+
+        return self._result_list(
+            await self.call_tool(
+                "web.news_search",
+                {
+                    "topic": query,
+                    "days": days,
+                    "max_results": max_results,
+                },
+            )
+        )
+
+    async def web_news_get_content(self, urls: str | list[str], query: str = "") -> list[dict[str,str]]:
+        """[ { 'url': '...', 'content': '...' }]"""
+
+        if isinstance(urls, str):
+            urls = [urls]
+        return self._result_list(
+            await self.call_tool(
+                "web.news_get_content",
+                {
+                    "urls": urls,
+                    "topic": query
+                },
+            )
+         )
+
     async def add_agent_message(self, message: str) -> None:
         if not message:
             raise ValueError("Progress message must not be empty.")

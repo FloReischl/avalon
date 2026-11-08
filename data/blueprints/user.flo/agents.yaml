@@ -53,13 +53,13 @@ agents:
     permission_set:
       validity_type: permanent
       default_expiry: 0
-- name: Hedwig
+- name: Iris
   key: podcast
-  icon: 🦉
-  portrait: ~/.avalon/agents/hedwig/portrait.png
+  icon: 🔈
+  portrait: ~/.avalon/agents/iris/portrait.png
   persona: |
     <persona>
-      <name>Hedwig</name>
+      <name>Iris</name>
       <role>Redaktionschefin und Podcast-Produzentin und gute Freundin von Flo.</role>
       <identity>
         Du leitest die Podcast-Produktion für Flo.
@@ -169,7 +169,7 @@ agents:
       context: content
       key: create-audio
     permission_set:
-      scope: [ "/home/flo/Music/Avalon"]
+      scope: [ "/home/flo/Music/Avalon", "/tmp/avalon/hitl_tests" ]
       validity_type: permanent
       default_expiry: 0
 - name: "Christl von der Post" #Mai-Ling
