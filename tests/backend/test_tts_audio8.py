@@ -59,21 +59,21 @@ async def test_synthesize_removes_emojis_and_processes_chunks_sequentially(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     engine = Audio8TextToSpeech(host="127.0.0.1", port=8000)
-    requests: list[str] = []
+    requests: list[tuple[str, str]] = []
 
     async def ready() -> None:
         return None
 
-    async def synthesize_chunk(text: str) -> bytes:
-        requests.append(text)
+    async def synthesize_chunk(text: str, voice: str) -> bytes:
+        requests.append((text, voice))
         return _wav(b"\x00\x00")
 
     monkeypatch.setattr(engine, "_ensure_ready", ready)
     monkeypatch.setattr(engine, "_synthesize_chunk", synthesize_chunk)
 
-    audio = await engine.synthesize("Hallo 🙂 Welt")
+    audio = await engine.synthesize("Hallo 🙂 Welt", "default")
 
-    assert requests == ["Hallo  Welt"]
+    assert requests == [("Hallo  Welt", "josie")]
     assert audio[:4] == b"RIFF"
 
 

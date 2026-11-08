@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Literal
 
 from mcp.server import MCPServer
 from app.services.audio_creation import AudioCreationService
@@ -15,7 +16,7 @@ def register_content_tools(mcp: MCPServer, service: AudioCreationService) -> Non
     """Register content tools that delegate to AudioCreationService."""
 
     @mcp.tool(name="content.create-audio")
-    async def create_audio(content: str, output_file: str) -> None:
+    async def create_audio(content: str, output_file: str, voice: Literal["default", "annett", "gabriele", "josie", "luise", "fast", "podcast", "erotic"] = "default") -> None:
         """Create MP3 audio from text content."""
         logger.info("tool=content.create-audio request=%s", {"output_file": output_file})
-        await service.create_audio(content=content, output_file=output_file)
+        await service.create_audio(content=content, output_file=output_file, voice=voice)

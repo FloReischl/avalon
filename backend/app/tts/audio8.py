@@ -10,6 +10,7 @@ import wave
 
 import httpx
 
+from app.tts.base import get_voice_name
 from app.tts.kokoro import _remove_emojis
 from app.user_config import get_user_config
 
@@ -117,7 +118,7 @@ class Audio8TextToSpeech:
         self._host = host
         self._port = port
 
-    async def synthesize(self, text: str, voice: str = "default") -> bytes:
+    async def synthesize(self, text: str, voice: str) -> bytes:
         text = _remove_emojis(text)
         if not text.strip():
             raise ValueError("TTS text must not be empty.")
@@ -126,8 +127,10 @@ class Audio8TextToSpeech:
         if not chunks:
             raise ValueError("TTS text must not be empty.")
 
+        voice_name = get_voice_name(voice)
+
         await self._ensure_ready()
-        wavs = [await self._synthesize_chunk(chunk, voice) for chunk in chunks]
+        wavs = [await self._synthesize_chunk(chunk, voice_name) for chunk in chunks]
         return _combine_wavs(wavs)
 
     async def unload(self) -> None:

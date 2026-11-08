@@ -15,10 +15,10 @@ class FakeTTS:
     def __init__(self, wav_bytes: bytes = b"RIFF....WAVE", error: Exception | None = None) -> None:
         self.wav_bytes = wav_bytes
         self.error = error
-        self.synthesized_texts: list[str] = []
+        self.synthesized_requests: list[tuple[str, str]] = []
 
-    async def synthesize(self, text: str) -> bytes:
-        self.synthesized_texts.append(text)
+    async def synthesize(self, text: str, voice: str) -> bytes:
+        self.synthesized_requests.append((text, voice))
         if self.error:
             raise self.error
         return self.wav_bytes
@@ -32,13 +32,13 @@ async def test_create_audio_validates_content_and_extension() -> None:
     service = AudioCreationService(FakeTTS())  # type: ignore[arg-type]
 
     with pytest.raises(ValueError, match="Content must be a non-empty string."):
-        await service.create_audio("", "/tmp/test.mp3")
+        await service.create_audio("", "/tmp/test.mp3", "default")
 
     with pytest.raises(ValueError, match="Content must be a non-empty string."):
-        await service.create_audio("   ", "/tmp/test.mp3")
+        await service.create_audio("   ", "/tmp/test.mp3", "default")
 
     with pytest.raises(ValueError, match="Output file must be a string ending with '.mp3'."):
-        await service.create_audio("Hello", "/tmp/test.wav")
+        await service.create_audio("Hello", "/tmp/test.wav", "default")
 
 
 @pytest.mark.asyncio
@@ -64,9 +64,9 @@ async def test_create_audio_orchestrates_tts_and_ffmpeg(tmp_path: Path, monkeypa
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
 
     service = AudioCreationService(fake_tts)  # type: ignore[arg-type]
-    await service.create_audio("Hello world", str(output_file))
+    await service.create_audio("Hello world", str(output_file), "annett")
 
-    assert fake_tts.synthesized_texts == ["Hello world"]
+    assert fake_tts.synthesized_requests == [("Hello world", "annett")]
     assert len(exec_calls) == 1
     assert exec_calls[0][0] == "ffmpeg"
     assert exec_calls[0][2] == "-i"
@@ -91,7 +91,7 @@ async def test_create_audio_handles_ffmpeg_failure(tmp_path: Path, monkeypatch: 
 
     service = AudioCreationService(fake_tts)  # type: ignore[arg-type]
     with pytest.raises(RuntimeError, match="ffmpeg failed with exit code 1: ffmpeg error output"):
-        await service.create_audio("Hello", str(output_file))
+        await service.create_audio("Hello", str(output_file), "default")
 
     assert not output_file.exists()
 
@@ -115,6 +115,6 @@ async def test_create_audio_preserves_existing_file_on_ffmpeg_failure(tmp_path: 
 
     service = AudioCreationService(fake_tts)  # type: ignore[arg-type]
     with pytest.raises(RuntimeError, match="ffmpeg failed"):
-        await service.create_audio("Hello", str(output_file))
+        await service.create_audio("Hello", str(output_file), "default")
 
     assert output_file.read_bytes() == b"original-valid-mp3"

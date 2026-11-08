@@ -73,13 +73,14 @@ def test_synthesize_passes_profile_and_spike_sampling_parameters(
             return FakeWaveform(), [2]
 
     monkeypatch.setattr(audio8_app.torch, "inference_mode", lambda: NullContext())
-    runtime = audio8_app.Audio8Runtime(
-        processor=processor,
-        model=Model(),
-        profile={"reference_codes": "profile-codes", "reference_text": "Profiltext"},
-    )
+    runtime = audio8_app.Audio8Runtime.__new__(audio8_app.Audio8Runtime)
+    runtime.processor = processor
+    runtime.model = Model()
+    runtime.profiles = {
+        "annett": {"reference_codes": "profile-codes", "reference_text": "Profiltext"}
+    }
 
-    wav = audio8_app.synthesize_wav(runtime, "Hallo")
+    wav = audio8_app.synthesize_wav(runtime, "Hallo", "annett")
 
     assert wav.startswith(b"RIFF")
     assert processor_calls == [{
@@ -101,9 +102,13 @@ def test_synthesize_passes_profile_and_spike_sampling_parameters(
 
 
 def test_http_contract_and_request_validation(monkeypatch: pytest.MonkeyPatch) -> None:
-    runtime = object()
-    monkeypatch.setattr(audio8_app, "load_runtime", lambda: runtime)
-    monkeypatch.setattr(audio8_app, "synthesize_wav", lambda actual, text: b"RIFFtest")
+    @audio8_app.asynccontextmanager
+    async def fake_lifespan(app: object):
+        app.state.runtime = object()  # type: ignore[attr-defined]
+        yield
+
+    monkeypatch.setattr(audio8_app.app.router, "lifespan_context", fake_lifespan)
+    monkeypatch.setattr(audio8_app, "synthesize_wav", lambda actual, text, voice: b"RIFFtest")
 
     with TestClient(audio8_app.app) as client:
         assert client.get("/health").json() == {"status": "ok"}

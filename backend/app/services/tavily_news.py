@@ -19,16 +19,14 @@ class TavilyNewsService:
 
     def news_search(
         self, topic: str, days: int = 1, max_results: int = 10
-    ) -> list[dict[str, str|None]]:
+    ) -> list[dict[str, str | None]]:
         """Search current news and retain only relevant Tavily results."""
         response = self._tavily_client.search(
             query=topic,
             topic="news",
             days=days,
             max_results=max_results,
-            search_depth="basic"
         )
-        results = response["results"]
         return [
             {
                 "title": result["title"],
@@ -36,7 +34,7 @@ class TavilyNewsService:
                 "teaser": result["content"],
                 "published_date": result["published_date"],
             }
-            for result in results
+            for result in response["results"]
             if result["score"] > 0.5
         ]
 
@@ -46,7 +44,6 @@ class TavilyNewsService:
             urls=urls,
             query=topic,
             chunks_per_source=3,
-            extract_depth="basic"
         )
         if response.get("failed_results"):
             raise ValueError("Tavily could not extract all requested URLs.")
@@ -55,4 +52,4 @@ class TavilyNewsService:
         extracted_urls = {result["url"] for result in results}
         if not set(urls).issubset(extracted_urls):
             raise ValueError("Tavily did not return content for all requested URLs.")
-        return [{"url": result["url"], "content": result["raw_content"]} for result in results]
+        return [{"url": result["url"], "content": result["content"]} for result in results]

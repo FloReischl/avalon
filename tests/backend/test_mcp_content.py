@@ -18,10 +18,10 @@ from app.persistence.models import PermissionSet
 
 class FakeAudioCreationService:
     def __init__(self) -> None:
-        self.calls: list[tuple[str, str]] = []
+        self.calls: list[tuple[str, str, str]] = []
 
-    async def create_audio(self, content: str, output_file: str) -> None:
-        self.calls.append((content, output_file))
+    async def create_audio(self, content: str, output_file: str, voice: str) -> None:
+        self.calls.append((content, output_file, voice))
 
 
 def test_content_create_audio_permission_allows_paths_in_scope() -> None:
@@ -62,8 +62,8 @@ async def test_content_tool_delegates_to_service() -> None:
     service = FakeAudioCreationService()
     mcp = create_mcp_server(web_search_service=Mock(), web_content_service=Mock(), audio_creation_service=service)  # type: ignore[arg-type]
 
-    await mcp.call_tool("content.create-audio", {"content": "Test content", "output_file": "/tmp/avalon/audio/test.mp3"})
-    assert service.calls == [("Test content", "/tmp/avalon/audio/test.mp3")]
+    await mcp.call_tool("content.create-audio", {"content": "Test content", "output_file": "/tmp/avalon/audio/test.mp3", "voice": "annett"})
+    assert service.calls == [("Test content", "/tmp/avalon/audio/test.mp3", "annett")]
 
 
 @pytest.mark.asyncio

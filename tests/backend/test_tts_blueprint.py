@@ -68,8 +68,8 @@ async def test_chatterbox_tts_loads_lazily_and_returns_wav_bytes(
         SimpleNamespace(save=save),
     )
 
-    first = await tts.synthesize("Hallo Flo")
-    second = await tts.synthesize("Noch einmal")
+    first = await tts.synthesize("Hallo Flo", "default")
+    second = await tts.synthesize("Noch einmal", "default")
 
     assert first == b"RIFFfake-WAVE"
     assert second == b"RIFFfake-WAVE"
@@ -114,9 +114,9 @@ async def test_chatterbox_tts_unload_forces_lazy_reload(
         SimpleNamespace(save=save),
     )
 
-    await tts.synthesize("Hallo")
+    await tts.synthesize("Hallo", "default")
     await tts.unload()
-    await tts.synthesize("Hallo wieder")
+    await tts.synthesize("Hallo wieder", "default")
 
     assert loads == 2
 
@@ -222,7 +222,7 @@ async def test_chatterbox_tts_rejects_missing_reference_audio(
     )
 
     with pytest.raises(RuntimeError, match="reference audio is missing"):
-        await tts.synthesize("Hallo")
+        await tts.synthesize("Hallo", "default")
 
 
 @pytest.mark.asyncio
@@ -235,5 +235,5 @@ async def test_chatterbox_tts_rejects_empty_text(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ValueError, match="must not be empty"):
-        await tts.synthesize("   ")
+        await tts.synthesize("   ", "default")
 

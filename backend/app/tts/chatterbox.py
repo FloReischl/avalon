@@ -11,7 +11,6 @@ from typing import Any
 
 from app.config import settings
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 _MODEL_FILENAMES = [
@@ -48,7 +47,7 @@ class ChatterboxTextToSpeech:
         self._model: Any | None = None
         self._device: str | None = None
 
-    async def synthesize(self, text: str) -> bytes:
+    async def synthesize(self, text: str, voice: str) -> bytes:
         """Generate one complete WAV response without creating a temporary file."""
         if not text.strip():
             raise ValueError("TTS text must not be empty.")

@@ -66,8 +66,8 @@ async def test_kokoro_loads_lazily_and_returns_wav(
 
     assert load_count == 0
 
-    first = await engine.synthesize("Hallo Flo")
-    second = await engine.synthesize("Hallo Flo")
+    first = await engine.synthesize("Hallo Flo", "default")
+    second = await engine.synthesize("Hallo Flo", "default")
 
     assert first.startswith(b"RIFF")
     assert second.startswith(b"RIFF")
@@ -92,9 +92,7 @@ async def test_kokoro_removes_emojis_before_synthesis(
         lambda: (object(), pipeline, "victoria", "cpu"),
     )
 
-    audio = await engine.synthesize(
-        "Hallo👋🏽 Flo#️⃣🇩🇪👩‍💻!"
-    )
+    audio = await engine.synthesize("Hallo👋🏽 Flo#️⃣🇩🇪👩‍💻!", "default")
 
     assert audio.startswith(b"RIFF")
     assert pipeline.texts == ["Hallo Flo!"]
@@ -108,7 +106,7 @@ async def test_kokoro_rejects_emoji_only_text() -> None:
         ValueError,
         match="TTS text must not be empty",
     ):
-        await engine.synthesize("👋🏽")
+        await engine.synthesize("👋🏽", "default")
 
 
 @pytest.mark.asyncio
@@ -134,9 +132,9 @@ async def test_kokoro_unload_releases_lazy_runtime(
         fake_load_runtime,
     )
 
-    await engine.synthesize("Hallo Flo")
+    await engine.synthesize("Hallo Flo", "default")
     await engine.unload()
-    await engine.synthesize("Hallo Flo")
+    await engine.synthesize("Hallo Flo", "default")
 
     assert load_count == 2
 
@@ -149,7 +147,7 @@ async def test_kokoro_rejects_empty_text() -> None:
         ValueError,
         match="TTS text must not be empty",
     ):
-        await engine.synthesize("   ")
+        await engine.synthesize("   ", "default")
 
 
 @pytest.mark.asyncio
@@ -167,4 +165,4 @@ async def test_kokoro_reports_missing_local_artifact(
         RuntimeError,
         match="Kokoro model artifact is missing:",
     ):
-        await engine.synthesize("Hallo Flo")
+        await engine.synthesize("Hallo Flo", "default")

@@ -52,13 +52,12 @@ class KokoroTextToSpeech:
         self._voice_path = voice_path
         self._config_path = config_path
 
-
         self._model: Any | None = None
         self._pipeline: Any | None = None
         self._voice: Any | None = None
         self._device: str | None = None
 
-    async def synthesize(self, text: str) -> bytes:
+    async def synthesize(self, text: str, voice: str) -> bytes:
         """Generate one complete WAV response without creating a temporary file."""
         text = _remove_emojis(text)
 

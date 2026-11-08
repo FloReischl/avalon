@@ -8,7 +8,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from app.tts.base import TextToSpeech
+from app.tts.base import TextToSpeech, get_tts_engine_name
 from app.tts.factory import create_tts_engine
 
 
@@ -21,7 +21,7 @@ class AudioCreationService:
     def __init__(self, tts_engine: TextToSpeech | None = None) -> None:
         self._tts_engine = tts_engine
 
-    async def create_audio(self, content: str, output_file: str) -> None:
+    async def create_audio(self, content: str, output_file: str, voice: str) -> None:
         """Synthesize text and write output as an MP3 file."""
         if not isinstance(content, str) or not content.strip():
             raise ValueError("Content must be a non-empty string.")
@@ -36,9 +36,13 @@ class AudioCreationService:
             logger.exception("[audio-creation] failed to create parent directory for %s", output_file)
             raise RuntimeError(f"Cannot create parent directory for {output_file}: {exc}") from exc
 
-        tts = self._tts_engine or create_tts_engine("audio8")
-        # tts = self._tts_engine or create_tts_engine()
-        wav_bytes = await tts.synthesize(content)
+        try:
+            engine_name = get_tts_engine_name(voice)
+            tts = self._tts_engine or create_tts_engine(engine_name)
+            wav_bytes = await tts.synthesize(content, voice)
+        except Exception as exc:
+            logger.exception("[audio-creation] failed to synthesize content: {exc}")
+            raise RuntimeError(f"Failed to synthesize content: {exc}") from exc
 
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp_wav:
             temp_wav_path = Path(temp_wav.name)

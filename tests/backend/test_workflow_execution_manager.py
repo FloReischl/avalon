@@ -22,7 +22,7 @@ def local_execution_manager(monkeypatch, tmp_path: Path):
     engine = create_database_engine(database_path)
     factory = create_session_factory(engine)
     with factory.begin() as session:
-        podcast = Agent(key="podcast", name="Hedwig", icon="🦉")
+        podcast = Agent(key="podcast", name="Iris", icon="🦉")
         session.add(podcast)
         session.flush()
         default = session.scalar(select(Agent).where(Agent.key == "default"))
@@ -104,7 +104,7 @@ def test_rejects_invalid_debug_context_without_partial_records(
     arguments = {
         "chat_title": "Debug chat",
         "workflow_key": "create-podcast-list",
-        "agent_name": "Hedwig",
+        "agent_name": "Iris",
         "invocation_id": "invocation-1",
     }
     arguments.update(kwargs)
@@ -125,9 +125,9 @@ def test_rejects_configured_agent_missing_from_database(
         session.query(Chat).delete()
         session.query(Agent).where(Agent.key == "podcast").delete()
 
-    with pytest.raises(LookupError, match="Agent 'Hedwig' is not persisted."):
+    with pytest.raises(LookupError, match="Agent 'Iris' is not persisted."):
         manager.create_execution(
-            "Debug chat", "create-podcast-list", "Hedwig", "invocation-1"
+            "Debug chat", "create-podcast-list", "Iris", "invocation-1"
         )
 
     with factory() as session:
