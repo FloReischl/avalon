@@ -11,8 +11,7 @@ from avalon_workflows import AvalonWorkflowClient, ConfirmationTable
 OUTPUT_FILE = Path("/tmp/avalon/confirmation-test.json")
 
 
-async def main() -> None:
-    client = AvalonWorkflowClient.from_stdin()
+async def _run(client: AvalonWorkflowClient) -> None:
 
     table = (
         ConfirmationTable("Confirmation Test")
@@ -33,6 +32,11 @@ async def main() -> None:
         json.dumps(result, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
+
+
+async def main() -> None:
+    async with AvalonWorkflowClient.from_stdin() as client:
+        await _run(client)
 
 
 if __name__ == "__main__":

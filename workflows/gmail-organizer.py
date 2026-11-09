@@ -102,8 +102,7 @@ async def get_date_range(workflow: AvalonWorkflowClient) -> Tuple[datetime, date
 
     return since, until
 
-async def main() -> None:
-    workflow = AvalonWorkflowClient.from_stdin()
+async def _run(workflow: AvalonWorkflowClient) -> None:
     workflow.model_context = None  # Kein störender Chat-Kontext
 
     workflow.log("Starting Mail Organization Workflow")
@@ -238,6 +237,11 @@ async def main() -> None:
         f"Mail-Organisation abgeschlossen! Insgesamt {total_messages_processed} Mails / {len(processed_threads)} Threads verarbeitet."
     )
 
+
+async def main() -> None:
+    async with AvalonWorkflowClient.from_stdin() as workflow:
+        await _run(workflow)
+
 async def progress_categories_batch(client: AvalonWorkflowClient, batch_items: list[MailCategoriesBatchItem]):
     if len(batch_items) != 0:
         logger.info("Writing categories batch to provider")
@@ -260,7 +264,7 @@ def deduplicate_hierarchical_categories(categories: list[str]) -> list[str]:
     return filtered
 
 
-async def create_gmail_labels() -> None:
+async def _create_gmail_labels(workflow: AvalonWorkflowClient) -> None:
     taxonomy_categories = [
         "Finanzen", "Finanzen/BMW Bank", "Finanzen/C24 Bank", "Finanzen/DKB Bank", "Finanzen/Finanzen Zero",
         "Finanzen/S Broker", "Finanzen/Scalable", "Finanzen/Sparkasse",
@@ -277,7 +281,6 @@ async def create_gmail_labels() -> None:
         "Wertlos", "Unkategorisiert",
     ]
 
-    workflow = AvalonWorkflowClient.from_stdin()
     workflow.model_context = None  # Kein störender Chat-Kontext
 
     workflow.log("Starting Category Creation")
@@ -290,6 +293,11 @@ async def create_gmail_labels() -> None:
     # all_categories = await workflow.get_mail_categories()
     await workflow.create_mail_categories(taxonomy_categories)
     workflow.log(f"Ensured existence of {len(taxonomy_categories)} categories")
+
+
+async def create_gmail_labels() -> None:
+    async with AvalonWorkflowClient.from_stdin() as workflow:
+        await _create_gmail_labels(workflow)
 
 
 if __name__ == "__main__":

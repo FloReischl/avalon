@@ -26,10 +26,12 @@ class AvalonHttpClient:
         base_url: str,
         timeout: float = 60.0,
         token_provider: TokenProvider | None = None,
+        default_headers: dict[str, str] | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self._token_provider = token_provider
+        self._default_headers = dict(default_headers or {})
         self._http = httpx.AsyncClient(timeout=timeout)
         self._mcp_http: httpx2.AsyncClient | None = None
         self._mcp_transport: Any = None
@@ -40,7 +42,7 @@ class AvalonHttpClient:
         self._mcp_lock = asyncio.Lock()
 
     async def _headers(self, headers: dict[str, str] | None, include_auth: bool) -> dict[str, str]:
-        request_headers = dict(headers or {})
+        request_headers = {**self._default_headers, **(headers or {})}
         if include_auth and self._token_provider is not None and "Authorization" not in request_headers:
             token = await self._token_provider()
             if token is not None:

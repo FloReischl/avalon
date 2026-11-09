@@ -19,6 +19,7 @@ class AvalonClient:
         bearer_token: str | None = None,
         base_url: str | None = None,
         timeout: float = 60.0,
+        default_headers: dict[str, str] | None = None,
     ) -> None:
         if agent_key is not None and bearer_token is not None:
             raise ValueError("agent_key and bearer_token are mutually exclusive.")
@@ -29,6 +30,7 @@ class AvalonClient:
             base_url=base_url or settings.api_base_url,
             timeout=timeout,
             token_provider=self._get_bearer_token,
+            default_headers=default_headers,
         )
         self.api = AvalonApiClient(self.http)
         self.mcp = AvalonMcpClient(self.http)

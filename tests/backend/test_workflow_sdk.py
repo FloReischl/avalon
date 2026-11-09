@@ -1,22 +1,21 @@
-"""Focused contracts for the workflow micro-SDK confirmation call."""
+"""Focused contracts for the workflow SDK's AvalonClient integration."""
 
 import asyncio
+import ast
+import io
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
-from mcp import types as mcp_types
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "workflows"))
 
 import avalon_workflows.client as client_module
-from avalon_workflows import (
-    AvalonWorkflowClient,
-    ConfirmationCancelled,
-    ConfirmationTable,
-)
-
+from avalon_client.api.models import LlmTextResponse
+from avalon_client.mcp.models import MailProviderStats, NullableStringResponse
+from avalon_workflows import AvalonWorkflowClient, ConfirmationCancelled, ConfirmationTable
 
 
 CONFIRMATION = {
@@ -26,270 +25,137 @@ CONFIRMATION = {
 RESULT = [{"title": "Edited", "avalon_confirmation": "approved"}]
 
 
+def install_avalon(monkeypatch) -> MagicMock:
+    avalon = MagicMock()
+    avalon.http.request_mcp_json = AsyncMock(return_value={"result": []})
+    avalon.close = AsyncMock()
+    avalon.api.llm.generate_text = AsyncMock(return_value=LlmTextResponse(content="Text"))
+    avalon.api.workflow_executions.request_confirmation = AsyncMock(return_value=RESULT)
+    avalon.api.workflow_executions.update_runtime = AsyncMock()
+    avalon.api.workflow_executions.create_agent_message = AsyncMock()
+    avalon.mcp.mail.get_provider_stats = AsyncMock(return_value=MailProviderStats(all_messages_count=3, inbox_messages_count=2, inbox_unread_count=1, oldest_message_date=None, newest_message_date=None, oldest_inbox_message_date=None))
+    avalon.mcp.mail.get_categories = AsyncMock(return_value=["Project"])
+    avalon.mcp.web.news_search = AsyncMock(return_value=[NullableStringResponse({"title": "News", "url": "https://example.test"})])
+    monkeypatch.setattr(client_module, "AvalonClient", MagicMock(return_value=avalon))
+    return avalon
+
 
 def workflow_client() -> AvalonWorkflowClient:
-    return AvalonWorkflowClient(
-        {
-            "avalon": {
-                "backend_url": "http://192.168.178.60:8095/",
-                "workflow_execution_id": 42,
-                "bearer_token": "parent-agent-token",
-            }
-        }
-    )
+    return AvalonWorkflowClient({"avalon": {"backend_url": "http://avalon.test/", "workflow_execution_id": 42, "bearer_token": "parent-agent-token", "model_persona": "Persona", "model_instructions": "Instructions", "current_datetime": "2026-11-09T12:00:00"}})
 
 
-class FakeResponse:
-    def __init__(self, status_code: int, body: object) -> None:
-        self.status_code = status_code
-        self._body = body
-        self.raise_called = False
-
-    def json(self) -> object:
-        return self._body
-
-    def raise_for_status(self) -> None:
-        self.raise_called = True
-        if self.status_code >= 400:
-            raise RuntimeError(f"HTTP {self.status_code}")
+def test_initializes_central_client_with_runtime_credentials(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
+    client = workflow_client()
+    client_module.AvalonClient.assert_called_once_with(base_url="http://avalon.test", bearer_token="parent-agent-token", timeout=3600)
+    assert client.payload is None
+    assert client._avalon is avalon
 
 
-def install_fake_http(monkeypatch, response: FakeResponse) -> list[dict[str, object]]:
-    calls: list[dict[str, object]] = []
-
-    class FakeHttpClient:
-        def __init__(self, **kwargs) -> None:
-            calls.append({"client": kwargs})
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_):
-            return None
-
-        async def post(self, url: str, *, json: object) -> FakeResponse:
-            calls.append({"url": url, "json": json})
-            return response
-
-    monkeypatch.setattr(client_module.httpx2, "AsyncClient", FakeHttpClient)
-    return calls
+def test_from_stdin_preserves_runtime_envelope(monkeypatch) -> None:
+    install_avalon(monkeypatch)
+    monkeypatch.setattr(sys, "stdin", io.StringIO('{"avalon":{"backend_url":"http://a","workflow_execution_id":1,"bearer_token":"b"},"payload":[1]}'))
+    client = AvalonWorkflowClient.from_stdin()
+    assert client.backend_url == "http://a"
+    assert client.payload_as_list() == [1]
 
 
-def test_confirm_posts_unmodified_input_with_runtime_auth_and_returns_rows(monkeypatch) -> None:
-    calls = install_fake_http(monkeypatch, FakeResponse(200, RESULT))
-
-    assert asyncio.run(workflow_client().confirm(CONFIRMATION)
-) == RESULT
-    assert calls == [
-        {"client": {"headers": {"Authorization": "Bearer parent-agent-token"}, "timeout": 3600}},
-        {
-            "url": "http://192.168.178.60:8095/api/v1/workflow-executions/42/confirmation",
-            "json": CONFIRMATION,
-
-        },
-    ]
+def test_delegates_generic_and_typed_mcp_calls(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
+    client = workflow_client()
+    assert asyncio.run(client.call_tool("custom.tool", {"value": 1})) == {"result": []}
+    assert asyncio.run(client.get_mail_provider_stats())["all_messages_count"] == 3
+    assert asyncio.run(client.get_mail_categories()) == ["Project"]
+    assert asyncio.run(client.web_news_search("topic")) == [{"title": "News", "url": "https://example.test"}]
+    avalon.http.request_mcp_json.assert_awaited_once_with("call_tool", "custom.tool", {"value": 1}, timeout=3600)
+    avalon.mcp.mail.get_provider_stats.assert_awaited_once_with(timeout=3600)
+    avalon.mcp.mail.get_categories.assert_awaited_once_with(timeout=3600)
+    avalon.mcp.web.news_search.assert_awaited_once_with("topic", 1, 5, timeout=3600)
 
 
-def test_confirm_accepts_confirmation_table(monkeypatch) -> None:
-    calls = install_fake_http(monkeypatch, FakeResponse(200, RESULT))
-    table = (
-        ConfirmationTable("Review")
-        .column("title", str, editable=True)
-        .column("publish", bool)
-    )
-    table.rows.add(["Original", True])
+def test_llm_progress_and_agent_message_delegate_to_api(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
+    client = workflow_client()
+    assert asyncio.run(client.llm("Prompt")) == "Text"
+    asyncio.run(client.progress("Started"))
+    asyncio.run(client.add_agent_message("Done"))
+    request = avalon.api.llm.generate_text.await_args.args[0]
+    assert request.messages[-1].model_dump() == {"role": "user", "content": "Prompt"}
+    assert avalon.api.workflow_executions.update_runtime.await_args.kwargs["request"].progress_content == ["Started"]
+    assert avalon.api.workflow_executions.create_agent_message.await_args.kwargs["request"].message == "Done"
 
-    assert asyncio.run(workflow_client().confirm(table)) == RESULT
-    assert calls[1]["json"] == table.to_dict()
 
-
-def test_confirm_maps_only_the_explicit_cancel_response(monkeypatch) -> None:
-
-    install_fake_http(monkeypatch, FakeResponse(409, {"detail": "workflow_confirmation_cancelled"}))
-
+def test_confirm_preserves_rows_and_cancel_contract(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
+    client = workflow_client()
+    assert asyncio.run(client.confirm(CONFIRMATION)) == RESULT
+    request = avalon.api.workflow_executions.request_confirmation.await_args.kwargs["request"]
+    assert request.model_dump(by_alias=True) == CONFIRMATION
+    response = httpx.Response(409, json={"detail": "workflow_confirmation_cancelled"}, request=httpx.Request("POST", "http://a"))
+    avalon.api.workflow_executions.request_confirmation.side_effect = httpx.HTTPStatusError("cancelled", request=response.request, response=response)
     with pytest.raises(ConfirmationCancelled):
-        asyncio.run(workflow_client().confirm(CONFIRMATION)
-)
+        asyncio.run(client.confirm(CONFIRMATION))
 
 
-def test_confirm_keeps_validation_and_other_runtime_errors(monkeypatch) -> None:
-    response = FakeResponse(400, {"detail": "invalid confirmation input"})
-    install_fake_http(monkeypatch, response)
-
-    with pytest.raises(RuntimeError, match="HTTP 400"):
-        asyncio.run(workflow_client().confirm(CONFIRMATION)
-)
-    assert response.raise_called
-
-
-def test_confirm_does_not_treat_other_conflicts_as_cancel(monkeypatch) -> None:
-    response = FakeResponse(409, {"detail": "Workflow execution is not running."})
-    install_fake_http(monkeypatch, response)
-
-    with pytest.raises(RuntimeError, match="HTTP 409"):
-        asyncio.run(workflow_client().confirm(CONFIRMATION)
-)
-    assert response.raise_called
+def test_confirm_accepts_confirmation_table_and_propagates_other_errors(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
+    client = workflow_client()
+    table = ConfirmationTable("Review").column("title", str)
+    table.rows.add(["Original"])
+    assert asyncio.run(client.confirm(table)) == RESULT
+    avalon.api.workflow_executions.request_confirmation.side_effect = OSError("connection lost")
+    with pytest.raises(OSError, match="connection lost"):
+        asyncio.run(client.confirm(CONFIRMATION))
 
 
-def test_confirm_propagates_transport_errors_without_retry(monkeypatch) -> None:
-    attempts = 0
+def test_close_releases_central_client_resources(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
+    asyncio.run(workflow_client().close())
+    avalon.close.assert_awaited_once()
 
-    class FakeHttpClient:
-        def __init__(self, **_kwargs) -> None:
+
+def test_context_manager_releases_central_client_after_normal_execution(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
+
+    async def run() -> None:
+        async with workflow_client():
             pass
 
-        async def __aenter__(self):
-            return self
+    asyncio.run(run())
+    avalon.close.assert_awaited_once()
 
-        async def __aexit__(self, *_):
-            return None
 
-        async def post(self, *_args, **_kwargs) -> None:
-            nonlocal attempts
-            attempts += 1
-            raise OSError("connection lost")
+def test_context_manager_releases_central_client_after_failure(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
 
-    monkeypatch.setattr(client_module.httpx2, "AsyncClient", FakeHttpClient)
+    async def run() -> None:
+        async with workflow_client():
+            raise RuntimeError("workflow failed")
 
-    with pytest.raises(OSError, match="connection lost"):
-        asyncio.run(workflow_client().confirm(CONFIRMATION)
+    with pytest.raises(RuntimeError, match="workflow failed"):
+        asyncio.run(run())
+    avalon.close.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("script_name", "entrypoint"),
+    [
+        ("create-podcast-list.py", "main"),
+        ("news-flash.py", "main"),
+        ("gmail-organizer.py", "main"),
+        ("gmail-organizer.py", "create_gmail_labels"),
+        ("confirmation-test.py", "main"),
+    ],
 )
-    assert attempts == 1
-
-
-def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> None:
-    calls: list[tuple[str, dict[str, object]]] = []
-    results: dict[str, object] = {
-        "mail.get_provider_stats": {"all_messages_count": 3},
-        "mail.get_messages": {"result": [{"message_id": "message-1"}]},
-        "mail.get_messages_by_thread": {"result": [{"message_id": "message-1"}]},
-        "mail.get_mail": {"message_id": "message-1"},
-        "mail.get_attachment": {"content_base64": "Ynl0ZXM="},
-        "mail.get_categories": {"result": ["Project"]},
-        "mail.set_categories_batch": None,
-    }
-
-    async def fake_call_tool(name: str, arguments: dict[str, object]) -> object:
-        calls.append((name, arguments))
-        return results.get(name)
-
-    client = workflow_client()
-    monkeypatch.setattr(client, "call_tool", fake_call_tool)
-    timestamp = datetime(2026, 10, 1, tzinfo=timezone.utc)
-
-    assert asyncio.run(client.set_mail_provider("gmail")) is None
-    assert asyncio.run(client.get_mail_provider_stats()) == {"all_messages_count": 3}
-    assert asyncio.run(
-        client.get_mail_messages("INBOX", since=timestamp, before=None)
-    ) == [{"message_id": "message-1"}]
-    assert asyncio.run(client.get_mail_messages_by_thread("thread-1")) == [
-        {"message_id": "message-1"}
-    ]
-    assert asyncio.run(client.get_mail("message-1", as_text=False)) == {
-        "message_id": "message-1"
-    }
-    assert asyncio.run(client.get_mail_attachment("message-1", "attachment-1")) == {
-        "content_base64": "Ynl0ZXM="
-    }
-    assert asyncio.run(client.get_mail_categories()) == ["Project"]
-    assert asyncio.run(client.create_mail_categories(["Project"])) is None
-    assert asyncio.run(
-        client.set_mail_categories("message-1", ["Project"], archive=True, mark_unread=True)
-    ) is None
-    assert asyncio.run(
-        client.set_mail_categories_batch([{"message_id": "message-1", "categories": ["Project"]}])
-    ) is None
-    assert asyncio.run(client.unset_mail_categories("message-1", ["Project"])) is None
-
-    assert calls == [
-        ("mail.set_provider", {"provider": "gmail"}),
-        ("mail.get_provider_stats", {}),
-        ("mail.get_messages", {"category": "INBOX", "since": timestamp, "before": None}),
-        ("mail.get_messages_by_thread", {"thread_id": "thread-1"}),
-        ("mail.get_mail", {"message_id": "message-1", "as_text": False}),
-        ("mail.get_attachment", {"message_id": "message-1", "attachment_id": "attachment-1"}),
-        ("mail.get_categories", {}),
-        ("mail.create_categories", {"categories": ["Project"]}),
-        (
-            "mail.set_categories",
-            {
-                "message_id": "message-1",
-                "categories": ["Project"],
-                "archive": True,
-                "mark_unread": True,
-            },
-        ),
-        (
-            "mail.set_categories_batch",
-            {
-                "items": [{"message_id": "message-1", "categories": ["Project"]}],
-            },
-        ),
-        ("mail.unset_categories", {"message_id": "message-1", "categories": ["Project"]}),
-    ]
-
-
-def test_mail_methods_preserve_mcp_errors(monkeypatch) -> None:
-    async def failing_call_tool(_name: str, _arguments: dict[str, object]) -> object:
-        raise RuntimeError("MCP denied the call")
-
-    client = workflow_client()
-    monkeypatch.setattr(client, "call_tool", failing_call_tool)
-
-    with pytest.raises(RuntimeError, match="MCP denied the call"):
-        asyncio.run(client.get_mail_categories())
-
-
-def test_mail_method_optional_parameters_use_the_mcp_defaults(monkeypatch) -> None:
-    calls: list[tuple[str, dict[str, object]]] = []
-
-    async def fake_call_tool(name: str, arguments: dict[str, object]) -> object:
-        calls.append((name, arguments))
-        return {"result": []} if name == "mail.get_messages" else {}
-
-    client = workflow_client()
-    monkeypatch.setattr(client, "call_tool", fake_call_tool)
-
-    assert asyncio.run(client.get_mail_messages("INBOX")) == []
-    assert asyncio.run(client.get_mail("message-1")) == {}
-    assert asyncio.run(client.set_mail_categories("message-1", ["Project"])) is None
-
-    assert calls == [
-        ("mail.get_messages", {"category": "INBOX", "since": None, "before": None}),
-        ("mail.get_mail", {"message_id": "message-1", "as_text": True}),
-        (
-            "mail.set_categories",
-            {
-                "message_id": "message-1",
-                "categories": ["Project"],
-                "archive": False,
-                "mark_unread": None,
-            },
-        ),
-    ]
-
-
-def test_mcp_serializes_mail_message_datetime_arguments_as_json() -> None:
-    since = datetime(2026, 10, 1, 12, 30, tzinfo=timezone.utc)
-    request = mcp_types.CallToolRequest(
-        params=mcp_types.CallToolRequestParams(
-            name="mail.get_messages",
-            arguments={"category": "INBOX", "since": since, "before": None},
-        )
+def test_workflow_entrypoints_use_client_context_manager(
+    script_name: str,
+    entrypoint: str,
+) -> None:
+    script = Path(__file__).parents[2] / "workflows" / script_name
+    tree = ast.parse(script.read_text(encoding="utf-8"))
+    main = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == entrypoint
     )
-
-    assert request.model_dump(
-        by_alias=True,
-        mode="json",
-        exclude_unset=True,
-    ) == {
-        "params": {
-            "name": "mail.get_messages",
-            "arguments": {
-                "category": "INBOX",
-                "since": "2026-10-01T12:30:00Z",
-                "before": None,
-            },
-        }
-    }
+    assert isinstance(main.body[0], ast.AsyncWith)

@@ -10,7 +10,7 @@ from sqlalchemy import select
 import sys
 from typing import Any, Callable, Coroutine
 import yaml
-import httpx
+from avalon_client import AvalonClient
 
 from app.agents_config import load_agents_config
 from app.persistence.database import create_database_engine, create_session_factory
@@ -106,9 +106,11 @@ class WorkflowExecutionManager:
 
 
     def get_agent_token(self, agent_id: int) -> str:
-        resp = httpx.get(f"{BACKEND_URL}/api/v1/ui/token", params={"agent_id": agent_id})
-        resp.raise_for_status()
-        return resp.json()["agentBearerToken"]
+        async def get_token() -> str:
+            async with AvalonClient(base_url=BACKEND_URL) as client:
+                return (await client.api.ui.get_token(agent_id=agent_id)).agentBearerToken
+
+        return asyncio.run(get_token())
 
 
     def run_workflow(self, callback: Callable[[], Coroutine[Any, Any, None]], agent: dict, execution_id: int, payload: list | dict | None = None, **kwargs):

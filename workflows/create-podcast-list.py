@@ -48,9 +48,7 @@ def _clean_podcast_text(text: str) -> str:
     return text.strip()
 
 
-async def main() -> None:
-    # init workflow
-    workflow = AvalonWorkflowClient.from_stdin()
+async def _run(workflow: AvalonWorkflowClient) -> None:
 
     # remove context
     workflow.model_context = None
@@ -188,6 +186,11 @@ async def main() -> None:
     await workflow.progress(
         f"Podcast-Workflow abgeschlossen: {succeeded}/{len(urls)} erfolgreich."
     )
+
+
+async def main() -> None:
+    async with AvalonWorkflowClient.from_stdin() as workflow:
+        await _run(workflow)
 
 
 if __name__ == "__main__":

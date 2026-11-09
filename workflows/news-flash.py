@@ -65,8 +65,7 @@ news_search = web_news_search
 news_get_content = web_news_get_content
 
 
-async def main() -> None:
-    workflow = AvalonWorkflowClient.from_stdin()
+async def _run(workflow: AvalonWorkflowClient) -> None:
     workflow.model_context = None
 
 
@@ -144,6 +143,11 @@ async def main() -> None:
     await workflow.create_audio(spoken_news, output_file, "annett")
 
     await workflow.add_agent_message(text_news)
+
+
+async def main() -> None:
+    async with AvalonWorkflowClient.from_stdin() as workflow:
+        await _run(workflow)
 
 
 if __name__ == "__main__":
