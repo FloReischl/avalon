@@ -1,10 +1,24 @@
-"""Extension point for Avalon's typed MCP clients."""
+"""Typed Avalon MCP namespaces."""
 
 from avalon_client.http import AvalonHttpClient
+from .content import ContentClient
+from .file import FileClient
+from .mail import MailClient
+from .memories import MemoriesClient
+from .music import MusicClient
+from .web import WebClient
+from .workflow import WorkflowClient
 
 
 class AvalonMcpClient:
-    """Namespace for typed MCP clients added by later specifications."""
+    """Namespace for Avalon's typed MCP tools."""
 
     def __init__(self, http: AvalonHttpClient) -> None:
         self._http = http
+        self.content = ContentClient(http)
+        self.file = FileClient(http)
+        self.mail = MailClient(http)
+        self.memories = MemoriesClient(http)
+        self.music = MusicClient(http)
+        self.web = WebClient(http)
+        self.workflow = WorkflowClient(http)

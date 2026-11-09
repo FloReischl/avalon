@@ -20,6 +20,10 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── workflow_executions.py
 │   │   └── __init__.py
 │   ├── mcp
+│   │   ├── models
+│   │   │   └── __init__.py
+│   │   ├── _base.py
+│   │   ├── content.py, file.py, mail.py, memories.py, music.py, web.py, workflow.py
 │   │   └── __init__.py
 │   ├── __init__.py
 │   ├── client.py
