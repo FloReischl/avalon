@@ -6,14 +6,11 @@ import json
 import os
 
 import pytest
-import httpx2
-from mcp import Client
-from mcp.client.streamable_http import streamable_http_client
 
-from app.config import settings
 from app.mcp.security import bearer_token_for_agent
+from avalon_client import AvalonClient
 
-MCP_URL = f"http://192.168.178.60:8095/mcp"
+BASE_URL = "http://192.168.178.60:8095"
 MESSAGE_ID = "1878841908482608973"
 
 pytestmark = pytest.mark.integration
@@ -26,50 +23,18 @@ def test_get_mail_body_over_real_mcp_backend():
     async def run():
         bearer_token = bearer_token_for_agent(agent_id=1)
 
-        headers = {"Authorization": f"Bearer {bearer_token}"}
-        async with httpx2.AsyncClient(headers=headers) as http:
-            transport = streamable_http_client(MCP_URL, http_client=http)
-            async with Client(transport) as client:
-                provider_result = await client.call_tool(
-                    "mail.set_provider",
-                    {"provider": "gmail"},
-                )
-                assert not provider_result.is_error, provider_result
+        async with AvalonClient(bearer_token=bearer_token, base_url=BASE_URL) as client:
+            await client.mcp.mail.set_provider("gmail")
+            mail = await client.mcp.mail.get_mail(MESSAGE_ID)
 
-                mail_result = await client.call_tool(
-                    "mail.get_mail",
-                    {"message_id": MESSAGE_ID},
-                )
-                assert not mail_result.is_error, mail_result
+        print("\n=== RAW MCP RESPONSE ===")
+        print(json.dumps(mail.model_dump(mode="json", exclude_none=True), ensure_ascii=False, indent=2))
+        print("\n=== MAIL BODY ===")
+        print(f"\n--- Body: {mail.body_mime_type} ---")
+        print(mail.body_content)
 
-            print("\n=== RAW MCP RESPONSE ===")
-            print(
-                json.dumps(
-                    mail_result.model_dump(mode="json", exclude_none=True),
-                    ensure_ascii=False,
-                    indent=2,
-                )
-            )
-
-            print("\n=== MAIL BODY ===")
-            structured = getattr(mail_result, "structured_content", None)
-
-            if isinstance(structured, dict):
-                mail = structured
-            else:
-                # MCP text result may contain serialized JSON.
-                text = "\n".join(
-                    block.text
-                    for block in mail_result.content
-                    if getattr(block, "type", None) == "text"
-                )
-                mail = json.loads(text)
-
-            print(f"\n--- Body: {mail['body_mime_type']} ---")
-            print(mail["body_content"])
-
-            assert mail["message_id"] == MESSAGE_ID
-            assert "body" not in mail
+        assert mail.message_id == MESSAGE_ID
+        assert "body" not in mail.model_dump()
 
     asyncio.run(run())
 
