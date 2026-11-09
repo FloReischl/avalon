@@ -2,33 +2,25 @@
 
 from typing import Protocol, Literal
 
-_TTS = "tts"
-_AUDIO8 = "audio8"
-_KOKORO = "kokoro"
-_VOICE = "voice"
-_DEFAULT = "default"
-_ANNETT = "annet_moeller"
-_JOSIE = "josie"
-_GABRIELE = "gabriele_pietermann"
-_LUISE = "luise_helm"
+DEFAULT_VOICE = "default"
 
 _MAPPINGS = {
-    "default": { _TTS: _AUDIO8, _VOICE: _JOSIE },
-    "annett": { _TTS: _AUDIO8, _VOICE: _ANNETT },
-    "gabriele": { _TTS: _AUDIO8, _VOICE: _GABRIELE },
-    "josie": { _TTS: _AUDIO8, _VOICE: _JOSIE },
-    "luise": { _TTS: _AUDIO8, _VOICE: _LUISE },
-    "fast": { _TTS: _KOKORO, _VOICE: _DEFAULT },
-    "podcast": { _TTS: _AUDIO8, _VOICE: _JOSIE },
-    "erotic": { _TTS: _AUDIO8, _VOICE: _ANNETT },
+    "default": { "tts": "audio8", "voice": "josie" },
+    "annett": { "tts": "audio8", "voice": "annett_moeller" },
+    "gabriele": { "tts": "audio8", "voice": "gabriele_pietermann" },
+    "josie": { "tts": "audio8", "voice": "josie" },
+    "luise": { "tts": "audio8", "voice": "luise_helm" },
+    "fast": { "tts": "kokoro", "voice": DEFAULT_VOICE },
+    "podcast": { "tts": "audio8", "voice": "josie" },
+    "erotic": { "tts": "audio8", "voice": "annett_moeller" },
 }
 
 
 def get_tts_engine_name(key) -> str:
-    return _MAPPINGS[key][_TTS]
+    return _MAPPINGS[key]["tts"]
 
 def get_voice_name(key) -> str:
-    return _MAPPINGS[key][_VOICE]
+    return _MAPPINGS[key]["voice"]
 
 
 class TextToSpeech(Protocol):

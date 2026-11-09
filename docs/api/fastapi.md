@@ -2036,11 +2036,33 @@ Operation ID: `ui_agent_token_api_v1_ui_token_get`
   {
     "in": "query",
     "name": "agent_id",
-    "required": true,
+    "required": false,
     "schema": {
-      "exclusiveMinimum": 0,
-      "title": "Agent Id",
-      "type": "integer"
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Id"
+    }
+  },
+  {
+    "in": "query",
+    "name": "agent_key",
+    "required": false,
+    "schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Agent Key"
     }
   }
 ]
@@ -2178,6 +2200,65 @@ Operation ID: `confirm_confirmation_api_v1_workflow_executions_confirmations__co
     "application/json": {
       "schema": {
         "$ref": "#/components/schemas/WorkflowConfirmationSubmitRequest"
+      }
+    }
+  },
+  "required": true
+}
+```
+
+**Responses**
+
+```json
+{
+  "204": {
+    "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
+  }
+}
+```
+
+### `POST /api/v1/workflow-executions/{execution_id}/agent-message`
+
+Create Agent Message
+
+Persist one workflow-emitted assistant message in its chat.
+
+Operation ID: `create_agent_message_api_v1_workflow_executions__execution_id__agent_message_post`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "path",
+    "name": "execution_id",
+    "required": true,
+    "schema": {
+      "title": "Execution Id",
+      "type": "integer"
+    }
+  }
+]
+```
+
+**Request body**
+
+```json
+{
+  "content": {
+    "application/json": {
+      "schema": {
+        "$ref": "#/components/schemas/WorkflowAgentMessageRequest"
       }
     }
   },
@@ -4281,6 +4362,28 @@ Request payload for updating user settings.
     "type"
   ],
   "title": "ValidationError",
+  "type": "object"
+}
+```
+
+### `WorkflowAgentMessageRequest`
+
+One assistant message emitted by a running workflow.
+
+```json
+{
+  "description": "One assistant message emitted by a running workflow.",
+  "properties": {
+    "message": {
+      "minLength": 1,
+      "title": "Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "message"
+  ],
+  "title": "WorkflowAgentMessageRequest",
   "type": "object"
 }
 ```

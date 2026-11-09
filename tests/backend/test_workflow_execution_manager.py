@@ -58,7 +58,7 @@ def test_creates_persistent_execution_for_latest_matching_chat(
     manager, factory = local_execution_manager
 
     execution_id = manager.create_execution(
-        "Debug chat", "create-podcast-list", "Hedwig", "invocation-1"
+        "Debug chat", "create-podcast-list", "Iris"
     )
 
     with factory() as session:
@@ -66,7 +66,6 @@ def test_creates_persistent_execution_for_latest_matching_chat(
         assert execution is not None
         assert execution.workflow_key == "create-podcast-list"
         assert execution.state == "running"
-        assert execution.progress_message.invocation_id == "invocation-1"
         assert execution.progress_message.chat_id == 2
         assert session.scalar(select(func.count()).select_from(TechnicalMessage)) == 1
         assert session.scalar(select(func.count()).select_from(WorkflowExecution)) == 1
@@ -105,7 +104,6 @@ def test_rejects_invalid_debug_context_without_partial_records(
         "chat_title": "Debug chat",
         "workflow_key": "create-podcast-list",
         "agent_name": "Iris",
-        "invocation_id": "invocation-1",
     }
     arguments.update(kwargs)
 
@@ -126,9 +124,7 @@ def test_rejects_configured_agent_missing_from_database(
         session.query(Agent).where(Agent.key == "podcast").delete()
 
     with pytest.raises(LookupError, match="Agent 'Iris' is not persisted."):
-        manager.create_execution(
-            "Debug chat", "create-podcast-list", "Iris", "invocation-1"
-        )
+        manager.create_execution("Debug chat", "create-podcast-list", "Iris")
 
     with factory() as session:
         assert session.scalar(select(func.count()).select_from(TechnicalMessage)) == 0

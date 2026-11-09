@@ -20,6 +20,21 @@ Create MP3 audio from text content.
     "output_file": {
       "title": "Output File",
       "type": "string"
+    },
+    "voice": {
+      "default": "default",
+      "enum": [
+        "default",
+        "annett",
+        "gabriele",
+        "josie",
+        "luise",
+        "fast",
+        "podcast",
+        "erotic"
+      ],
+      "title": "Voice",
+      "type": "string"
     }
   },
   "required": [

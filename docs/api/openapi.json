@@ -1634,6 +1634,21 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "WorkflowAgentMessageRequest": {
+        "description": "One assistant message emitted by a running workflow.",
+        "properties": {
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "WorkflowAgentMessageRequest",
+        "type": "object"
+      },
       "WorkflowConfirmationRequest": {
         "properties": {
           "rows": {
@@ -3460,11 +3475,33 @@
           {
             "in": "query",
             "name": "agent_id",
-            "required": true,
+            "required": false,
             "schema": {
-              "exclusiveMinimum": 0,
-              "title": "Agent Id",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "agent_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Key"
             }
           }
         ],
@@ -3601,6 +3638,52 @@
           }
         },
         "summary": "Confirm Confirmation",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/api/v1/workflow-executions/{execution_id}/agent-message": {
+      "post": {
+        "description": "Persist one workflow-emitted assistant message in its chat.",
+        "operationId": "create_agent_message_api_v1_workflow_executions__execution_id__agent_message_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "execution_id",
+            "required": true,
+            "schema": {
+              "title": "Execution Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowAgentMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Agent Message",
         "tags": [
           "workflows"
         ]

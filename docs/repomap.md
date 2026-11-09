@@ -9,6 +9,21 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ├── AGENTS.md
 ├── AIDER_INSTRUCTIONS.md
 ├── .aider.model.settings.yml
+├── avalon_client
+│   ├── api
+│   │   ├── models
+│   │   │   └── __init__.py
+│   │   ├── _base.py
+│   │   ├── admin.py, agents.py, assets.py, attachments.py, audio.py
+│   │   ├── authorization.py, chat.py, chats.py, events.py, health.py
+│   │   ├── llm.py, runtime.py, tasks.py, tts.py, ui.py
+│   │   ├── workflow_executions.py
+│   │   └── __init__.py
+│   ├── mcp
+│   │   └── __init__.py
+│   ├── __init__.py
+│   ├── client.py
+│   └── http.py
 ├── alembic
 │   ├── env.py
 │   ├── script.py.mako
@@ -620,6 +635,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 ### Backend: Komposition, API und Konfiguration
 
+- `avalon_client`: repository-internes asynchrones Client-Package. `AvalonClient` kapselt Authentifizierung, Token-Lazy-Loading und Lebenszyklus; `AvalonHttpClient` bündelt wiederverwendeten HTTPX-REST-Transport und eine langlebige, task-gebunden verwaltete MCP-Streamable-HTTP-Session. `api` und `mcp` sind die Erweiterungs-Namespaces für fachliche Clients.
+
 - `backend/app/config.py`: eingefrorene `LlmConfig(key, model)`, `Settings`-Singleton. Relevante Felder: Netz/DB/CORS/Sprache, Audio-Silence, Kontextkompressions-Parameter, Ollama, `llm_models`, TTS-Engine/Device/Revision/Idle sowie Logging. `configure_logging()` konfiguriert Root-Logging auf INFO mit Logdatei und stderr-Stream. Für Start, Health, Runtime, Audio, TTS.
 - `backend/app/secrets_config.py`: lädt einmalig `~/.avalon/security/secrets.json`, validiert `tavily.api-key` und stellt Secrets ausschließlich prozesslokal bereit; Fehler stoppen den Backend-Start ohne Secret-Werte zu protokollieren.
 - `backend/app/state.py`: prozesslokaler Avatar, aktives LLM, Inferenzzähler, Switch-Guard; Standard-LLM beim Start, nicht persistent; Modellwechsel während Inferenz blockieren.
@@ -724,6 +741,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - TTS: `test_tts_contract.py`, `test_tts_service.py`, `test_tts_factory.py`, `test_tts_kokoro.py`, `test_tts_blueprint.py`, `test_tts_audio8.py`; `tests/backend/test_audio8_app.py` prüft Audio8-HTTP-Vertrag und Inferenzparameter ohne GPU. Kokoro-Integration `tests/integration/test_kokoro_tts_integration.py` mit `AVALON_RUN_TTS_INTEGRATION=1` und Marker.
 - HITL: `tests/integration/hitl_tests.py` aktiviert reale HITL-Tests ausschließlich über `AVALON_RUN_HITL_INTEGRATION`; `hitl_client.py` stellt asynchrone Agent-Token-, REST- und kurzlebige MCP-Aufrufe bereit. `test_hitl_token_smoke.py` prüft gegen ein laufendes Backend die Token-Auflösung für den Default-Agenten; `test_hitl_llm_switch.py` enthält getrennte Happy-Path-Tests für `/llm set qwen` und die direkte Qwen-Inferenz über die konfigurierte Runtime. `test_hitl_memories.py` führt mit Kenny über MCP den realen Save/Search/Update/Search/Forget-Lebenszyklus einer Memory aus. `test_serena_mcp.py` startet Serena direkt per stdio-MCP, lokalisiert `AvalonState` und gibt alle statisch auflösbaren Referenzen aus. Ohne Aktivierung werden sie übersprungen.
 - UI/User-Konfiguration: `test_ui_config_contract.py`, `test_portrait_assets_contract.py`, `test_user_config.py`, `test_config.py`, `test_health.py`.
+- `test_avalon_client.py`: Unit-Tests für den zentralen Client-Transport, Authentifizierung, JSON/Binär-/Stream-REST, MCP-Pfad, task-übergreifenden MCP-Lebenszyklus, MCP-JSON-Formate, Timeouts und Ressourcenfreigabe.
 - Commands/MCP/Musik/Web/Workflow/Content/File/Mail: `test_commands.py`, `test_mcp_music.py`, `test_mcp_web.py`, `test_mcp_content.py`, `test_audio_creation_service.py`, `test_file_copy.py`, `test_mail.py`, Workflow-MCP-/Service-/Runtime-Contract-Tests, `test_web_search_service.py`, `test_music_service.py`, `test_music_repository.py`, `test_music_adapters.py`; Agent-/MCP-/ToolRunner-Tests prüfen Bearer→Agent-Auflösung, agent-spezifische Discovery, zentrale Authorization, generischen Dispatch, Request-`_meta`-Kontext, Caching und Call-Deduplizierung. Mail-Tests prüfen Providerwechsel, Gmail-Metadaten/Thread-Suche, Special-Use-Ordner und Zeitgrenzen per Fake-IMAP. Tavily-Tests: `test_tavily_news_service.py` sowie MCP-/Authorization-Tests in `test_mcp_web.py`; HITL gegen die echte Tavily-API über `tests/integration/test_tavily_news_integration.py` mit dem gemeinsamen HITL-Aktivierungsmechanismus. Integrationen: `tests/integration/test_music_mcp.py`; `test_api_documentation.py` generiert deterministisch `docs/api/openapi.json`, `fastapi.md` und `mcp.md` aus den tatsächlichen FastAPI- und MCP-Contracts; opt-in MCP/Ollama-Spike `test_mcp_ollama_tool_calling_spike.py` mit bewusst volatiler lokaler Modellmatrix.
 - Frontend: `tests/frontend/App.spec.ts`, `ChatWindow.spec.ts`, `ManagementWindow.spec.ts`, `ConfirmationWindow.spec.ts`, `ConfirmationGrid.spec.ts`, `useTransientChat.spec.ts`; bei konkreten Flows ggf. auch `backend.spec.ts`, `backend.dialog.spec.ts`, `useTransientChat.dialog.spec.ts`, `MarkdownMessage.spec.ts`, `externalLinks.spec.ts` prüfen. ConfirmationGrid-Tests decken die reale AG-Grid-Grenze einschließlich Modellabbildung, stabiler Row-IDs und Selection-Events ab.
 

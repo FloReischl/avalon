@@ -33,9 +33,10 @@ class TavilyNewsService:
                 "url": result["url"],
                 "teaser": result["content"],
                 "published_date": result["published_date"],
+                "score": result["score"],
             }
             for result in response["results"]
-            if result["score"] > 0.5
+            # if result["score"] > 0.5
         ]
 
     def news_get_content(self, urls: list[str], topic: str) -> list[dict[str, str]]:
@@ -48,8 +49,12 @@ class TavilyNewsService:
         if response.get("failed_results"):
             raise ValueError("Tavily could not extract all requested URLs.")
 
+        def _get_content(res: dict):
+            return res["content"] if "content" in res else res["raw_content"]
+
         results = response["results"]
         extracted_urls = {result["url"] for result in results}
         if not set(urls).issubset(extracted_urls):
             raise ValueError("Tavily did not return content for all requested URLs.")
-        return [{"url": result["url"], "content": result["content"]} for result in results]
+        
+        return [{"url": result["url"], "content": _get_content(result)} for result in results]

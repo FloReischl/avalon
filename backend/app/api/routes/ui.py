@@ -108,12 +108,25 @@ async def ui_config(
 
 @router.get("/token", response_model=AgentTokenResponse)
 async def ui_agent_token(
-    agent_id: int = Query(gt=0),
+    agent_id: int|None = None,
+    agent_key: str|None = None,
     repository: AuthorizationRepository = Depends(get_authorization_repository),
 ) -> AgentTokenResponse:
     """Return a fresh local bearer token for one persisted agent."""
-    if repository.get_agent_by_id(agent_id) is None:
-        raise HTTPException(status_code=404, detail="Agent does not exist.")
+    if not agent_id and not agent_key:
+        raise HTTPException(status_code=400, detail="Either agent_id or agent_key must be passed.")
+    if agent_id and agent_key:
+        raise HTTPException(status_code=400, detail="Either agent_id or agent_key must be passed.")
+
+    if agent_id:
+        if repository.get_agent_by_id(agent_id) is None:
+            raise HTTPException(status_code=404, detail=f"Agent with id '{agent_id}' does not exist.")
+    else:
+        agent = repository.get_agent_by_key(str(agent_key))
+        if not agent:
+            raise HTTPException(status_code=404, detail=f"Agent with key '{agent_key}' does not exist.")
+        agent_id = agent.id
+
     return AgentTokenResponse(
         agentBearerToken=bearer_token_for_agent(agent_id)
     )

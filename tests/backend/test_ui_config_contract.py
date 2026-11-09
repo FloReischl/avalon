@@ -148,10 +148,15 @@ def test_ui_agent_token_is_unauthenticated_and_bound_to_requested_agent() -> Non
     )
 
     response = request(f"/api/v1/ui/token?agent_id={agent_id}")
+    response_by_key = request("/api/v1/ui/token?agent_key=default")
 
     assert response.status_code == 200
     assert agent_from_authorization(
         f"Bearer {response.json()['agentBearerToken']}"
+    ) == agent_id
+    assert response_by_key.status_code == 200
+    assert agent_from_authorization(
+        f"Bearer {response_by_key.json()['agentBearerToken']}"
     ) == agent_id
 
 
@@ -159,7 +164,8 @@ def test_ui_agent_token_rejects_unknown_or_invalid_agent() -> None:
     initialize_blueprint_config()
 
     assert request("/api/v1/ui/token?agent_id=999999").status_code == 404
-    assert request("/api/v1/ui/token?agent_id=0").status_code == 422
+    assert request("/api/v1/ui/token?agent_id=0").status_code == 400
+    assert request("/api/v1/ui/token?agent_key=unknown").status_code == 404
 
 
 def test_ui_config_keeps_avatar_cache_token_stable() -> None:
