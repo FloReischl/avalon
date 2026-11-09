@@ -33,10 +33,10 @@ def test_tavily_news_search_happy_path() -> None:
 
     print(results)
     assert all(
-        isinstance(result["title"], str)
-        and isinstance(result["url"], str)
-        and isinstance(result["teaser"], str)
-        and isinstance(result["published_date"], str)
+        isinstance(result.title, str)
+        and isinstance(result.url, str)
+        and isinstance(result.teaser, str)
+        and isinstance(result.published_date, str)
         for result in results
     )
 
@@ -47,8 +47,8 @@ def test_tavily_news_get_content_happy_path() -> None:
     )
 
     print(results)
-    assert results[0]["url"] == "https://www.tagesschau.de/"
-    assert results[0]["content"]
+    assert results[0].url == "https://www.tagesschau.de/"
+    assert results[0].content
 
 
 if __name__ == "__main__":

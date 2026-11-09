@@ -48,7 +48,7 @@ class ScheduledTaskExecutor:
 
         await self._authorize_workflow(task)
         payload = json.loads(task.workflow_payload or "null")
-        execution_id = await self._workflow_service.execute(
+        execution = await self._workflow_service.execute(
             task.workflow_key, payload, chat_id, str(uuid.uuid4()),
             "http://192.168.178.60:8095", task.agent_id,
             use_context=task.use_context, source_task_id=task.id,
@@ -56,15 +56,15 @@ class ScheduledTaskExecutor:
         )
         repository = WorkflowExecutionRepository(self._session_factory)
         while True:
-            execution = repository.get(execution_id)
-            if execution is None:
+            workflow_execution = repository.get(execution.workflow_execution_id)
+            if workflow_execution is None:
                 raise WorkflowExecutionError("Workflow execution does not exist.")
-            if execution.state == "completed":
+            if workflow_execution.state == "completed":
                 return
-            if execution.state in TERMINAL_STATES:
-                raise WorkflowExecutionError(f"Workflow execution {execution.state}.")
+            if workflow_execution.state in TERMINAL_STATES:
+                raise WorkflowExecutionError(f"Workflow execution {workflow_execution.state}.")
             confirmation = get_workflow_confirmation_manager().pending()
-            if confirmation is not None and confirmation.execution_id == execution_id:
+            if confirmation is not None and confirmation.execution_id == execution.workflow_execution_id:
                 raise WorkflowExecutionError("Workflow requires user confirmation.")
             await asyncio.sleep(0.05)
 

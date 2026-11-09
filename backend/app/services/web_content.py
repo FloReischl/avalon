@@ -6,6 +6,7 @@ import httpx
 import trafilatura
 
 from app.persistence.web_read_history_repository import WebReadHistoryRepository
+from app.services.models import WebContentResponse
 
 
 class WebContentService:
@@ -20,7 +21,7 @@ class WebContentService:
     def __init__(self, history: WebReadHistoryRepository) -> None:
         self._history = history
 
-    async def get_content(self, url: str) -> dict[str, str | bool]:
+    async def get_content(self, url: str) -> WebContentResponse:
         """Fetch, extract, and bound content, propagating fetch/extraction errors."""
         self._validate_url(url)
         async with httpx.AsyncClient(
@@ -36,11 +37,11 @@ class WebContentService:
         content = self._extract_content(response, content_type)
         truncated = len(content) > self._MAX_CONTENT_CHARS
         self._history.mark_read(url)
-        return {
-            "url": str(response.url),
-            "content": content[: self._MAX_CONTENT_CHARS],
-            "truncated": truncated,
-        }
+        return WebContentResponse(
+            url=str(response.url),
+            content=content[: self._MAX_CONTENT_CHARS],
+            truncated=truncated,
+        )
 
     async def _get_final_response(
         self, client: httpx.AsyncClient, url: str

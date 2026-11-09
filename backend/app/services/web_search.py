@@ -9,6 +9,7 @@ from typing import Any
 from ddgs import DDGS
 
 from app.persistence.web_read_history_repository import WebReadHistoryRepository
+from app.services.models import WebSearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ class WebSearchService:
 
     async def search(
         self, query: str, mode: str = "text", timelimit: str | None = None, unseen: bool = False
-    ) -> list[dict[str, str]]:
+    ) -> list[WebSearchResult]:
         """Return up to five normalized search results or propagate the failure."""
         raw_results = await asyncio.wait_for(
             asyncio.to_thread(self._provider, query, mode, timelimit),
@@ -40,7 +41,7 @@ class WebSearchService:
 
         results = [self._map_result(result, mode) for result in raw_results[: self._MAX_RESULTS]]
         if unseen:
-            results = [result for result in results if not self._history.is_read(result["url"])]
+            results = [result for result in results if not self._history.is_read(result.url)]
         return results
 
     @classmethod
@@ -74,7 +75,7 @@ class WebSearchService:
 
 
     @staticmethod
-    def _map_result(result: object, mode: str) -> dict[str, str]:
+    def _map_result(result: object, mode: str) -> WebSearchResult:
         if not isinstance(result, Mapping):
             raise ValueError("DuckDuckGo provider returned an invalid result")
 
@@ -90,4 +91,4 @@ class WebSearchService:
                 {key: value for key, value in result.items()
                  if key not in {"title", "url", "body"} and isinstance(value, str)}
             )
-        return mapped
+        return WebSearchResult(**mapped)

@@ -10,9 +10,13 @@ from datetime import datetime
 from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
 
+sys.path.insert(0, str(Path(__file__).parents[2]))
+
 import httpx
 
 from avalon_client import AvalonClient
+from avalon_client.api import AvalonApiClient
+from avalon_client.mcp import AvalonMcpClient
 from avalon_client.api.models import (
     LlmTextMessage,
     LlmTextRequest,
@@ -81,6 +85,14 @@ class AvalonWorkflowClient:
         if self.non_interactive:
             avalon_kwargs["default_headers"] = {"X-Avalon-Non-Interactive": "true"}
         self._avalon = AvalonClient(**avalon_kwargs)
+
+    @property
+    def api(self) -> AvalonApiClient:
+        return self._avalon.api
+
+    @property
+    def mcp(self) -> AvalonMcpClient:
+        return self._avalon.mcp
 
     @classmethod
     def from_stdin(cls, *, timeout: float = 60 * 60) -> "AvalonWorkflowClient":

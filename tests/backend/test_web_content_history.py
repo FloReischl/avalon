@@ -83,7 +83,7 @@ def test_search_filters_normalized_history_without_writing(history, mode):
     def provider(*_):
         return [{"title": url, ("href" if mode == "text" else "url"): url, "body": "body"} for url in urls]
     service = WebSearchService(provider, history=repo)
-    assert [r["url"] for r in asyncio.run(service.search("q", mode, unseen=True))] == urls[1:]
-    assert [r["url"] for r in asyncio.run(service.search("q", mode))] == urls
+    assert [r.url for r in asyncio.run(service.search("q", mode, unseen=True))] == urls[1:]
+    assert [r.url for r in asyncio.run(service.search("q", mode))] == urls
     with factory() as session:
         assert len(session.scalars(select(WebReadHistory)).all()) == 1

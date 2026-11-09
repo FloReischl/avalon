@@ -157,6 +157,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── file_copy.py
 │       │   ├── embeddings.py
 │       │   ├── memories.py
+│       │   ├── models.py
 │       │   ├── music.py
 │       │   ├── notification_hub.py
 │       │   ├── tool_runner.py

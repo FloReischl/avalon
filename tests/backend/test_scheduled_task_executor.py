@@ -4,6 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.services.models import WorkflowExecutionResponse
+
 from app.authorization.exceptions import PermissionDenied
 from app.services.scheduled_task_executor import ScheduledTaskExecutor
 
@@ -39,7 +41,7 @@ async def test_workflow_task_passes_task_source_and_empty_context(monkeypatch):
     class WorkflowService:
         async def execute(self, *args, **kwargs):
             calls.append((args, kwargs))
-            return 12
+            return WorkflowExecutionResponse(workflow_execution_id=12)
 
     class Executions:
         def __init__(self, factory):

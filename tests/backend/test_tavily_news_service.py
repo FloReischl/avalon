@@ -1,5 +1,6 @@
 import pytest
 
+from app.services.models import NewsContentResponse, NewsSearchResult
 from app.services.tavily_news import TavilyNewsService
 
 
@@ -23,16 +24,25 @@ class FakeTavilyClient:
         return self.extract_response
 
 
-def test_news_search_forwards_defaults_filters_and_maps_results():
+def test_news_search_forwards_defaults_and_maps_results():
     client = FakeTavilyClient(search_response={"results": [
         {"title": "Keep", "url": "https://keep", "content": "Teaser", "published_date": "2026-11-01", "score": 0.6},
         {"title": "Threshold", "url": "https://threshold", "content": "No", "published_date": "2026-11-01", "score": 0.5},
         {"title": "Low", "url": "https://low", "content": "No", "published_date": "2026-11-01", "score": 0.4},
     ]})
 
-    assert TavilyNewsService(client).news_search("Avalon") == [{
-        "title": "Keep", "url": "https://keep", "teaser": "Teaser", "published_date": "2026-11-01"
-    }]
+    results = TavilyNewsService(client).news_search("Avalon")
+
+    assert results == [
+        NewsSearchResult(title="Keep", url="https://keep", teaser="Teaser", published_date="2026-11-01", score=0.6),
+        NewsSearchResult(title="Threshold", url="https://threshold", teaser="No", published_date="2026-11-01", score=0.5),
+        NewsSearchResult(title="Low", url="https://low", teaser="No", published_date="2026-11-01", score=0.4),
+    ]
+    assert [result.model_dump() for result in results] == [
+        {"title": "Keep", "url": "https://keep", "teaser": "Teaser", "published_date": "2026-11-01", "score": 0.6},
+        {"title": "Threshold", "url": "https://threshold", "teaser": "No", "published_date": "2026-11-01", "score": 0.5},
+        {"title": "Low", "url": "https://low", "teaser": "No", "published_date": "2026-11-01", "score": 0.4},
+    ]
     assert client.calls == [("search", {"query": "Avalon", "topic": "news", "days": 1, "max_results": 10})]
 
 
@@ -47,7 +57,13 @@ def test_news_get_content_forwards_parameters_and_maps_results():
         {"url": "https://one", "content": "One"}, {"url": "https://two", "content": "Two"}
     ], "failed_results": []})
 
-    assert TavilyNewsService(client).news_get_content(["https://one", "https://two"], "climate") == [
+    results = TavilyNewsService(client).news_get_content(["https://one", "https://two"], "climate")
+
+    assert results == [
+        NewsContentResponse(url="https://one", content="One"),
+        NewsContentResponse(url="https://two", content="Two"),
+    ]
+    assert [result.model_dump() for result in results] == [
         {"url": "https://one", "content": "One"}, {"url": "https://two", "content": "Two"}
     ]
     assert client.calls == [("extract", {"urls": ["https://one", "https://two"], "query": "climate", "chunks_per_source": 3})]

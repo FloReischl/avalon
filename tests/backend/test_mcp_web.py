@@ -84,6 +84,19 @@ def test_mcp_server_exposes_music_and_web_tools():
     ]
 
 
+def test_web_tool_output_schemas_describe_response_fields() -> None:
+    server = MCPServer("test")
+    register_web_tools(server, FakeWebSearchService(), FakeWebContentService())  # type: ignore[arg-type]
+    schemas = {tool.name: tool.output_schema for tool in asyncio.run(server.list_tools())}
+
+    assert set(schemas["web.search"]["$defs"]["WebSearchResult"]["properties"]) == {"title", "url", "snippet"}
+    assert set(schemas["web.get_content"]["properties"]) == {"url", "content", "truncated"}
+    assert set(schemas["web.news_search"]["$defs"]["NewsSearchResult"]["properties"]) == {
+        "title", "url", "teaser", "published_date", "score"
+    }
+    assert set(schemas["web.news_get_content"]["$defs"]["NewsContentResponse"]["properties"]) == {"url", "content"}
+
+
 def test_mcp_discovery_filters_only_permission_sets(monkeypatch):
     lookups = []
 
@@ -427,7 +440,10 @@ def test_news_tools_log_parameters_and_delegate(caplog):
     class FakeTavilyClient:
         def search(self, **kwargs):
             assert kwargs == {"query": "Avalon", "topic": "news", "days": 2, "max_results": 3}
-            return {"results": []}
+            return {"results": [{
+                "title": "Avalon", "url": "https://example.test", "content": "Teaser",
+                "published_date": None, "score": 0.9,
+            }]}
 
         def extract(self, **kwargs):
             assert kwargs == {"urls": ["https://example.test"], "query": "Avalon", "chunks_per_source": 3}
@@ -436,7 +452,12 @@ def test_news_tools_log_parameters_and_delegate(caplog):
     mcp = MCPServer("Test")
     register_web_tools(mcp, FakeWebSearchService(), FakeWebContentService(), TavilyNewsService(FakeTavilyClient()))
     with caplog.at_level(logging.INFO, logger="app.mcp.web"):
-        assert asyncio.run(mcp.call_tool("web.news_search", {"topic": "Avalon", "days": 2, "max_results": 3})).structured_content == {"result": []}
+        assert asyncio.run(mcp.call_tool("web.news_search", {"topic": "Avalon", "days": 2, "max_results": 3})).structured_content == {
+            "result": [{
+                "title": "Avalon", "url": "https://example.test", "teaser": "Teaser",
+                "published_date": None, "score": 0.9,
+            }]
+        }
         result = asyncio.run(mcp.call_tool("web.news_get_content", {"urls": ["https://example.test"], "topic": "Avalon"}))
 
     assert result.structured_content == {"result": [{"url": "https://example.test", "content": "Article"}]}

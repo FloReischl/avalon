@@ -20,6 +20,7 @@ from app.services.context_compression import (
 )
 from app.services.workflow_events import WorkflowExecutionEvent, get_workflow_event_manager
 from app.services.chat_operations import ChatOperation, chat_operations
+from app.services.models import WorkflowExecutionResponse
 from app.state import get_avalon_state
 from app.mcp.security import bearer_token_for_agent
 
@@ -74,7 +75,7 @@ class WorkflowService:
             )
         return configured_agent
 
-    async def execute(self, workflow_key: str, payload: JsonValue, chat_id: int, invocation_id: str, backend_url: str, agent_id: int, *, use_context: bool = True, source_task_id: int | None = None, source_task_name: str | None = None, non_interactive: bool = False) -> int:
+    async def execute(self, workflow_key: str, payload: JsonValue, chat_id: int, invocation_id: str, backend_url: str, agent_id: int, *, use_context: bool = True, source_task_id: int | None = None, source_task_name: str | None = None, non_interactive: bool = False) -> WorkflowExecutionResponse:
         if not isinstance(agent_id, int) or isinstance(agent_id, bool) or agent_id < 1:
             raise WorkflowExecutionError("Workflow execution requires a parent agent.")
         config = self._config or get_workflows_config()
@@ -141,7 +142,7 @@ class WorkflowService:
             asyncio.create_task(
                 self._monitor(process, execution.id, workflow_key, repository, engine, operation)
             )
-            return execution.id
+            return WorkflowExecutionResponse(workflow_execution_id=execution.id)
         except Exception as exc:
             operation.release()
             updated = repository.append_process_failure(

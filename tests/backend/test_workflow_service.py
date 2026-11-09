@@ -62,7 +62,7 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         chat_repository,
     )
 
-    execution_id = await service.execute(
+    execution_response = await service.execute(
         "test-workflow", payload, chat.id, "turn-1", "http://localhost", chat.agent_id
     )
     await asyncio.sleep(0.1)
@@ -71,7 +71,7 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         output = OUTPUT_FILE.read_text(encoding="utf-8")
         envelope = json.loads(output.split("\n", 1)[1])
         assert envelope["payload"] == payload
-        assert envelope["avalon"]["workflow_execution_id"] == execution_id
+        assert envelope["avalon"]["workflow_execution_id"] == execution_response.workflow_execution_id
         assert envelope["avalon"]["backend_url"] == "http://localhost"
         assert agent_from_authorization(
             f"Bearer {envelope['avalon']['bearer_token']}"
@@ -84,7 +84,7 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         assert envelope["avalon"]["current_datetime"].endswith(
             "(Europe/Berlin)\nAktueller Ort: München, Deutschland"
         )
-        execution = WorkflowExecutionRepository(factory).get(execution_id)
+        execution = WorkflowExecutionRepository(factory).get(execution_response.workflow_execution_id)
         assert execution.state == "completed"
         assert execution.progress_message.agent_id == chat.agent_id
     finally:
@@ -145,7 +145,7 @@ async def test_nonzero_workflow_exit_marks_execution_failed(tmp_path: Path) -> N
     chat = ChatRepository(factory).create_chat("Workflow")
     repository = WorkflowExecutionRepository(factory)
     try:
-        execution_id = await WorkflowService(
+        execution_response = await WorkflowService(
             workflow_config(failing),
             repository,
             ChatRepository(factory),
@@ -153,7 +153,7 @@ async def test_nonzero_workflow_exit_marks_execution_failed(tmp_path: Path) -> N
             "test-workflow", ["payload"], chat.id, "turn-1", "http://localhost", chat.agent_id
         )
         await asyncio.sleep(0.1)
-        execution = repository.get(execution_id)
+        execution = repository.get(execution_response.workflow_execution_id)
         assert execution is not None
         assert execution.state == "failed"
         assert execution.progress_message.messages == '["Workflow failed (exit code 3)"]'

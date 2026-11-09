@@ -16,7 +16,7 @@ def test_html_is_extracted_as_markdown(httpx_mock):
 
     result = asyncio.run(WebContentService(Mock()).get_content("https://example.test/article"))
 
-    assert result == {
+    assert result.model_dump() == {
         "url": "https://example.test/article",
         "content": "Avalon\nLocal AI companion.",
         "truncated": False,
@@ -30,7 +30,7 @@ def test_plaintext_is_returned_unchanged(httpx_mock):
         text="Avalon\nLocal AI",
     )
 
-    assert asyncio.run(WebContentService(Mock()).get_content("https://example.test/readme.txt")) == {
+    assert asyncio.run(WebContentService(Mock()).get_content("https://example.test/readme.txt")).model_dump() == {
         "url": "https://example.test/readme.txt",
         "content": "Avalon\nLocal AI",
         "truncated": False,
@@ -46,8 +46,8 @@ def test_content_is_limited_to_twenty_thousand_characters(httpx_mock):
 
     result = asyncio.run(WebContentService(Mock()).get_content("https://example.test/long.txt"))
 
-    assert result["content"] == "x" * 20_000
-    assert result["truncated"] is True
+    assert result.content == "x" * 20_000
+    assert result.truncated is True
 
 
 def test_invalid_initial_scheme_is_rejected_without_request():
@@ -67,7 +67,7 @@ def test_http_redirect_is_followed(httpx_mock):
         text="Redirected content",
     )
 
-    assert asyncio.run(WebContentService(Mock()).get_content("https://example.test/redirect")) == {
+    assert asyncio.run(WebContentService(Mock()).get_content("https://example.test/redirect")).model_dump() == {
         "url": "https://example.test/article.txt",
         "content": "Redirected content",
         "truncated": False,

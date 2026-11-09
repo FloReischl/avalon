@@ -915,17 +915,22 @@ Permanently delete one persistent memory of the current agent.
 
 ```json
 {
-  "additionalProperties": {
-    "anyOf": [
-      {
-        "type": "integer"
-      },
-      {
-        "type": "boolean"
-      }
-    ]
+  "description": "Confirmation of a deleted persistent memory.",
+  "properties": {
+    "deleted": {
+      "title": "Deleted",
+      "type": "boolean"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    }
   },
-  "title": "forget_memoryDictOutput",
+  "required": [
+    "id",
+    "deleted"
+  ],
+  "title": "MemoryDeletionResponse",
   "type": "object"
 }
 ```
@@ -983,8 +988,52 @@ Store a new persistent memory for the current agent.
 
 ```json
 {
-  "additionalProperties": true,
-  "title": "save_memoryDictOutput",
+  "description": "Persistent memory data exposed through MCP.",
+  "properties": {
+    "category": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Category"
+    },
+    "content": {
+      "title": "Content",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "tags": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "content",
+    "category",
+    "tags",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "MemoryResponse",
   "type": "object"
 }
 ```
@@ -1042,14 +1091,76 @@ Find semantically relevant persistent memories for the current agent.
 
 ```json
 {
-  "additionalProperties": {
-    "items": {
-      "additionalProperties": true,
+  "$defs": {
+    "MemorySearchResult": {
+      "description": "Persistent memory data together with its semantic similarity.",
+      "properties": {
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Category"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "similarity": {
+          "title": "Similarity",
+          "type": "number"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "content",
+        "category",
+        "tags",
+        "created_at",
+        "updated_at",
+        "similarity"
+      ],
+      "title": "MemorySearchResult",
       "type": "object"
-    },
-    "type": "array"
+    }
   },
-  "title": "search_memoriesDictOutput",
+  "description": "The memory search response envelope.",
+  "properties": {
+    "memories": {
+      "items": {
+        "$ref": "#/$defs/MemorySearchResult"
+      },
+      "title": "Memories",
+      "type": "array"
+    }
+  },
+  "required": [
+    "memories"
+  ],
+  "title": "MemorySearchResponse",
   "type": "object"
 }
 ```
@@ -1111,8 +1222,52 @@ Replace a memory's content and optionally replace its metadata.
 
 ```json
 {
-  "additionalProperties": true,
-  "title": "update_memoryDictOutput",
+  "description": "Persistent memory data exposed through MCP.",
+  "properties": {
+    "category": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Category"
+    },
+    "content": {
+      "title": "Content",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "integer"
+    },
+    "tags": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "content",
+    "category",
+    "tags",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "MemoryResponse",
   "type": "object"
 }
 ```
@@ -1186,17 +1341,27 @@ Fetch a URL and return its LLM-ready textual content.
 
 ```json
 {
-  "additionalProperties": {
-    "anyOf": [
-      {
-        "type": "string"
-      },
-      {
-        "type": "boolean"
-      }
-    ]
+  "description": "Extracted textual content of one web resource.",
+  "properties": {
+    "content": {
+      "title": "Content",
+      "type": "string"
+    },
+    "truncated": {
+      "title": "Truncated",
+      "type": "boolean"
+    },
+    "url": {
+      "title": "Url",
+      "type": "string"
+    }
   },
-  "title": "get_contentDictOutput",
+  "required": [
+    "url",
+    "content",
+    "truncated"
+  ],
+  "title": "WebContentResponse",
   "type": "object"
 }
 ```
@@ -1235,13 +1400,31 @@ Extract the full content of current-news articles through Tavily.
 
 ```json
 {
+  "$defs": {
+    "NewsContentResponse": {
+      "description": "Extracted content of one news article.",
+      "properties": {
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "content"
+      ],
+      "title": "NewsContentResponse",
+      "type": "object"
+    }
+  },
   "properties": {
     "result": {
       "items": {
-        "additionalProperties": {
-          "type": "string"
-        },
-        "type": "object"
+        "$ref": "#/$defs/NewsContentResponse"
       },
       "title": "Result",
       "type": "array"
@@ -1291,10 +1474,11 @@ Search current news through Tavily.
 
 ```json
 {
-  "properties": {
-    "result": {
-      "items": {
-        "additionalProperties": {
+  "$defs": {
+    "NewsSearchResult": {
+      "description": "One Tavily news search result.",
+      "properties": {
+        "published_date": {
           "anyOf": [
             {
               "type": "string"
@@ -1302,9 +1486,41 @@ Search current news through Tavily.
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Published Date"
         },
-        "type": "object"
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "teaser": {
+          "title": "Teaser",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "teaser",
+        "published_date",
+        "score"
+      ],
+      "title": "NewsSearchResult",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/NewsSearchResult"
       },
       "title": "Result",
       "type": "array"
@@ -1375,13 +1591,39 @@ Search DuckDuckGo for the supplied query.
 
 ```json
 {
+  "$defs": {
+    "WebSearchResult": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "One normalized DuckDuckGo search result.",
+      "properties": {
+        "snippet": {
+          "title": "Snippet",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "snippet"
+      ],
+      "title": "WebSearchResult",
+      "type": "object"
+    }
+  },
   "properties": {
     "result": {
       "items": {
-        "additionalProperties": {
-          "type": "string"
-        },
-        "type": "object"
+        "$ref": "#/$defs/WebSearchResult"
       },
       "title": "Result",
       "type": "array"
@@ -1428,10 +1670,17 @@ Execute one registered workflow with a JSON payload.
 
 ```json
 {
-  "additionalProperties": {
-    "type": "integer"
+  "description": "Identifier of a started workflow execution.",
+  "properties": {
+    "workflow_execution_id": {
+      "title": "Workflow Execution Id",
+      "type": "integer"
+    }
   },
-  "title": "executeDictOutput",
+  "required": [
+    "workflow_execution_id"
+  ],
+  "title": "WorkflowExecutionResponse",
   "type": "object"
 }
 ```

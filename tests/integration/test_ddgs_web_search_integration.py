@@ -30,9 +30,9 @@ async def test_ddgs_news_search_returns_normalized_results() -> None:
 
     assert results
     assert all(
-        isinstance(result["title"], str)
-        and isinstance(result["url"], str)
-        and isinstance(result["snippet"], str)
+        isinstance(result.title, str)
+        and isinstance(result.url, str)
+        and isinstance(result.snippet, str)
         for result in results
     )
 

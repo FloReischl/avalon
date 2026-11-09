@@ -10,6 +10,7 @@ from pydantic import JsonValue
 from app.config import settings
 from app.mcp.security import current_agent_id, current_non_interactive
 from app.services.workflows import WorkflowService
+from app.services.models import WorkflowExecutionResponse
 
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,9 @@ def register_workflow_tools(mcp: MCPServer, service: WorkflowService) -> None:
     """Register workflow tools that delegate to the workflow application service."""
 
     @mcp.tool(name="workflow.execute")
-    async def execute(workflow_key: str, payload: JsonValue, ctx: Context) -> dict[str, int]:
+    async def execute(
+        workflow_key: str, payload: JsonValue, ctx: Context
+    ) -> WorkflowExecutionResponse:
         """Execute one registered workflow with a JSON payload."""
         logger.info(
             "tool=workflow.execute request=%s",
@@ -38,7 +41,7 @@ def register_workflow_tools(mcp: MCPServer, service: WorkflowService) -> None:
         ):
             raise ValueError("workflow.execute requires Avalon execution context.")
         non_interactive = current_non_interactive.get()
-        execution_id = await service.execute(
+        response = await service.execute(
             workflow_key,
             payload,
             execution_context["chat_id"],
@@ -48,5 +51,5 @@ def register_workflow_tools(mcp: MCPServer, service: WorkflowService) -> None:
             **({"non_interactive": True} if non_interactive else {}),
         )
         if non_interactive:
-            await service.wait_for_completion(execution_id)
-        return {"workflow_execution_id": execution_id}
+            await service.wait_for_completion(response.workflow_execution_id)
+        return response

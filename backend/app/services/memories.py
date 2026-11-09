@@ -2,6 +2,7 @@
 
 from app.persistence.memory_repository import MemoryRepository, _UNSET, _Unset
 from app.services.embeddings import EmbeddingService
+from app.services.models import MemoryResponse, MemorySearchResponse, MemorySearchResult
 
 
 class MemoryService:
@@ -11,18 +12,29 @@ class MemoryService:
         self._repository = repository
         self._embeddings = embeddings
 
-    async def create(self, agent_id: int, content: str, category: str | None = None, tags: list[str] | None = None):
+    async def create(
+        self, agent_id: int, content: str, category: str | None = None, tags: list[str] | None = None
+    ) -> MemoryResponse:
         embedding = await self._embeddings.embed(content)
-        return self._repository.create(agent_id, content, embedding, category, tags)
+        return MemoryResponse.from_memory(
+            self._repository.create(agent_id, content, embedding, category, tags)
+        )
 
-    async def search(self, agent_id: int, query: str, category: str | None = None, tags: list[str] | None = None):
+    async def search(
+        self, agent_id: int, query: str, category: str | None = None, tags: list[str] | None = None
+    ) -> MemorySearchResponse:
         embedding = await self._embeddings.embed(query)
-        return self._repository.search(agent_id, embedding, category, tags)
+        return MemorySearchResponse(
+            memories=[
+                MemorySearchResult(**MemoryResponse.from_memory(memory).model_dump(), similarity=similarity)
+                for memory, similarity in self._repository.search(agent_id, embedding, category, tags)
+            ]
+        )
 
     async def update(
         self, agent_id: int, memory_id: int, content: str | None = None,
         category: str | None | _Unset = _UNSET, tags: list[str] | None = None,
-    ):
+    ) -> MemoryResponse:
         existing = self._repository.get(agent_id, memory_id)
         embedding = (
             await self._embeddings.embed(content)
@@ -31,7 +43,9 @@ class MemoryService:
         )
         if content == existing.content:
             content = None
-        return self._repository.update(agent_id, memory_id, content, embedding, category, tags)
+        return MemoryResponse.from_memory(
+            self._repository.update(agent_id, memory_id, content, embedding, category, tags)
+        )
 
     async def delete(self, agent_id: int, memory_id: int) -> None:
         self._repository.delete(agent_id, memory_id)

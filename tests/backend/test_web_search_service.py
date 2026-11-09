@@ -2,6 +2,7 @@ import asyncio
 import pytest
 from unittest.mock import Mock
 
+from app.services.models import WebSearchResult
 from app.services.web_search import WebSearchService
 
 
@@ -42,7 +43,16 @@ def test_search_maps_provider_result():
         ], history=Mock()
     )
 
-    assert asyncio.run(service.search("Avalon local AI")) == [
+    results = asyncio.run(service.search("Avalon local AI"))
+
+    assert results == [
+        WebSearchResult(
+            title="Avalon",
+            url="https://example.test/avalon",
+            snippet="Local AI companion",
+        )
+    ]
+    assert [result.model_dump() for result in results] == [
         {
             "title": "Avalon",
             "url": "https://example.test/avalon",
@@ -120,7 +130,20 @@ def test_mode_and_timelimit_are_forwarded(monkeypatch, mode, timelimit):
 
 def test_news_preserves_source_and_date():
     service = WebSearchService(lambda *_: [{"title": "News", "url": "https://example.test", "body": "Body", "source": "Source", "date": "2026-10-21"}], history=Mock())
-    assert asyncio.run(service.search("query", "news")) == [{"title": "News", "url": "https://example.test", "snippet": "Body", "source": "Source", "date": "2026-10-21"}]
+    results = asyncio.run(service.search("query", "news"))
+
+    assert results == [
+        WebSearchResult(
+            title="News",
+            url="https://example.test",
+            snippet="Body",
+            source="Source",
+            date="2026-10-21",
+        )
+    ]
+    assert [result.model_dump() for result in results] == [
+        {"title": "News", "url": "https://example.test", "snippet": "Body", "source": "Source", "date": "2026-10-21"}
+    ]
 
 
 def test_unseen_uses_history_and_propagates_failure():
@@ -134,7 +157,7 @@ def test_unseen_uses_history_and_propagates_failure():
     service = WebSearchService(lambda *_: results, history=History())
     # Use distinct suffixes because both 'read' and 'unread' end in 'read'.
     results[1]["href"] = "new"
-    assert [r["url"] for r in asyncio.run(service.search("q", unseen=True))] == ["new"]
+    assert [r.url for r in asyncio.run(service.search("q", unseen=True))] == ["new"]
     assert len(asyncio.run(service.search("q"))) == 3
     results[:] = [results[0]]
     assert asyncio.run(service.search("q", unseen=True)) == []

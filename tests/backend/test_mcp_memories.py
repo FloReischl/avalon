@@ -15,6 +15,7 @@ from app.mcp.server import create_mcp_server
 import app.mcp.server as mcp_server_module
 from app.persistence.models import Memory, PermissionGrant, PermissionSet
 from app.persistence.memory_repository import MemoryNotFoundError, _UNSET
+from app.services.models import MemoryResponse, MemorySearchResponse, MemorySearchResult
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 
@@ -34,15 +35,17 @@ class FakeMemoryService:
 
     async def create(self, *args):
         self.calls.append(("create", *args))
-        return self.memory
+        return MemoryResponse.from_memory(self.memory)
 
     async def search(self, *args):
         self.calls.append(("search", *args))
-        return [(self.memory, 0.87)]
+        return MemorySearchResponse(
+            memories=[MemorySearchResult(**MemoryResponse.from_memory(self.memory).model_dump(), similarity=0.87)]
+        )
 
     async def update(self, *args):
         self.calls.append(("update", *args))
-        return self.memory
+        return MemoryResponse.from_memory(self.memory)
 
     async def delete(self, *args):
         self.calls.append(("delete", *args))
@@ -75,6 +78,20 @@ def test_memory_tools_expose_contracts_and_use_authenticated_agent() -> None:
     assert saved.content[0].text
     assert found.content[0].text
     assert deleted.content[0].text
+
+
+def test_memory_tool_output_schemas_describe_response_fields() -> None:
+    server = MCPServer("test")
+    register_memory_tools(server, FakeMemoryService())  # type: ignore[arg-type]
+    schemas = {tool.name: tool.output_schema for tool in asyncio.run(server.list_tools())}
+
+    assert set(schemas["memories.save_memory"]["properties"]) == {
+        "id", "content", "category", "tags", "created_at", "updated_at"
+    }
+    assert set(schemas["memories.search_memories"]["$defs"]["MemorySearchResult"]["properties"]) == {
+        "id", "content", "category", "tags", "created_at", "updated_at", "similarity"
+    }
+    assert set(schemas["memories.forget_memory"]["properties"]) == {"id", "deleted"}
 
 
 def test_memory_manage_permission_uses_capability_scope() -> None:
@@ -295,7 +312,7 @@ def test_memory_update_and_forget_use_context_identity_and_preserve_not_found(mo
             self.calls.append(("update", *args))
             if (agent_id, memory_id) != (7, 12):
                 raise MemoryNotFoundError(memory_id)
-            return self.memory
+            return MemoryResponse.from_memory(self.memory)
 
         async def delete(self, *args):
             agent_id, memory_id = args

@@ -9,6 +9,12 @@ from mcp.server import MCPServer
 from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
 from app.services.tavily_news import TavilyNewsService
+from app.services.models import (
+    NewsContentResponse,
+    NewsSearchResult,
+    WebContentResponse,
+    WebSearchResult,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -27,7 +33,7 @@ def register_web_tools(
         mode: Literal["text", "news"] = "text",
         timelimit: Literal["d", "w", "m"] | None = None,
         unseen: bool = False,
-    ) -> list[dict[str, str]]:
+    ) -> list[WebSearchResult]:
         """Search DuckDuckGo for the supplied query."""
         logger.info(
             "tool=web.search request=%s",
@@ -36,7 +42,7 @@ def register_web_tools(
         return await search_service.search(query, mode, timelimit, unseen)
 
     @mcp.tool(name="web.get_content")
-    async def get_content(url: str) -> dict[str, str | bool]:
+    async def get_content(url: str) -> WebContentResponse:
         """Fetch a URL and return its LLM-ready textual content."""
         logger.info(
             "tool=web.get_content request=%s",
@@ -47,7 +53,7 @@ def register_web_tools(
     @mcp.tool(name="web.news_search")
     async def news_search(
         topic: str, days: int = 1, max_results: int = 10
-    ) -> list[dict[str, str|None]]:
+    ) -> list[NewsSearchResult]:
         """Search current news through Tavily."""
         logger.info(
             "tool=web.news_search request=%s",
@@ -58,7 +64,7 @@ def register_web_tools(
         return result
 
     @mcp.tool(name="web.news_get_content")
-    async def news_get_content(urls: list[str], topic: str) -> list[dict[str, str]]:
+    async def news_get_content(urls: list[str], topic: str) -> list[NewsContentResponse]:
         """Extract the full content of current-news articles through Tavily."""
         logger.info(
             "tool=web.news_get_content request=%s",

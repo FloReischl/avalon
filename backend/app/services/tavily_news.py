@@ -3,6 +3,7 @@
 from tavily import TavilyClient
 
 from app.secrets_config import get_secrets_config
+from app.services.models import NewsContentResponse, NewsSearchResult
 
 
 class TavilyNewsService:
@@ -19,7 +20,7 @@ class TavilyNewsService:
 
     def news_search(
         self, topic: str, days: int = 1, max_results: int = 10
-    ) -> list[dict[str, str | None]]:
+    ) -> list[NewsSearchResult]:
         """Search current news and retain only relevant Tavily results."""
         response = self._tavily_client.search(
             query=topic,
@@ -28,18 +29,18 @@ class TavilyNewsService:
             max_results=max_results,
         )
         return [
-            {
-                "title": result["title"],
-                "url": result["url"],
-                "teaser": result["content"],
-                "published_date": result["published_date"],
-                "score": result["score"],
-            }
+            NewsSearchResult(
+                title=result["title"],
+                url=result["url"],
+                teaser=result["content"],
+                published_date=result["published_date"],
+                score=result["score"],
+            )
             for result in response["results"]
             # if result["score"] > 0.5
         ]
 
-    def news_get_content(self, urls: list[str], topic: str) -> list[dict[str, str]]:
+    def news_get_content(self, urls: list[str], topic: str) -> list[NewsContentResponse]:
         """Extract every requested article or fail the complete request."""
         response = self._tavily_client.extract(
             urls=urls,
@@ -57,4 +58,7 @@ class TavilyNewsService:
         if not set(urls).issubset(extracted_urls):
             raise ValueError("Tavily did not return content for all requested URLs.")
         
-        return [{"url": result["url"], "content": _get_content(result)} for result in results]
+        return [
+            NewsContentResponse(url=result["url"], content=_get_content(result))
+            for result in results
+        ]
