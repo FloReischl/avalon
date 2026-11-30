@@ -19,6 +19,7 @@ class FakeRuntimeState:
         self.begin_calls = 0
         self.end_calls = 0
         self.llm_switch_active = False
+        self.think_support = True
 
     def begin_llm_inference(self) -> None:
         self.begin_calls += 1

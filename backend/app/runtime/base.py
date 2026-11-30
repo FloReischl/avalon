@@ -16,6 +16,8 @@ class ModelRuntime(Protocol):
     async def generate_text_messages(
         self,
         messages: list[dict[str, str]],
+        *,
+        think_mode: bool | None = None,
     ) -> str:
         ...
 

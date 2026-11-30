@@ -12,13 +12,16 @@ async def test_generate_text_passes_messages_without_chat_context(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured_messages: list[dict[str, str]] | None = None
+    captured_mode = None
 
     async def fake_generate_text_messages(
         self,
         messages: list[dict[str, str]],
+        *, think_mode: bool | None = None,
     ) -> str:
-        nonlocal captured_messages
+        nonlocal captured_messages, captured_mode
         captured_messages = messages
+        captured_mode = think_mode
         return "Workflow response"
 
     monkeypatch.setattr(
@@ -31,12 +34,13 @@ async def test_generate_text_passes_messages_without_chat_context(
         messages=[
             LlmTextMessage(role="system", content="Workflow instructions"),
             LlmTextMessage(role="user", content="Process payload"),
-        ]
+        ], think_mode=False
     )
 
     response = await llm.generate_text(request)
 
     assert response.content == "Workflow response"
+    assert captured_mode is False
     assert captured_messages == [
         {"role": "system", "content": "Workflow instructions"},
         {"role": "user", "content": "Process payload"},
@@ -50,6 +54,7 @@ async def test_generate_text_maps_runtime_failure_to_service_unavailable(
     async def fake_generate_text_messages(
         self,
         messages: list[dict[str, str]],
+        *, think_mode: bool | None = None,
     ) -> str:
         raise RuntimeError("Ollama unavailable")
 
@@ -80,6 +85,7 @@ class FakeLlmState:
         self.current_llm = self.llms[0]
         self.llm_inference_active = False
         self.llm_switch_active = False
+        self.think_support = False
 
     def get_llm(self, key: str):
         return next((model for model in self.llms if model.key == key), None)
@@ -109,11 +115,27 @@ async def test_get_llm_returns_configured_models_and_active_key(
 
     assert response.model_dump() == {
         "active_model": "default",
+        "think_support": False,
+        "think_mode": None,
         "models": [
             {"key": "default", "model": "test:default"},
             {"key": "qwen", "model": "test:qwen"},
         ],
     }
+
+
+@pytest.mark.asyncio
+async def test_status_reports_effective_think_default(monkeypatch):
+    from dataclasses import replace
+
+    state = FakeLlmState()
+    state.current_llm = replace(state.current_llm, think_mode=False)
+    monkeypatch.setattr(llm, "get_avalon_state", lambda: state)
+    assert (await llm.get_llm()).think_mode is None
+    state.think_support = True
+    result = await llm.get_llm()
+    assert result.think_support is True
+    assert result.think_mode is False
 
 
 @pytest.mark.asyncio

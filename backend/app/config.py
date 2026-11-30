@@ -17,6 +17,7 @@ class LlmConfig:
     model: str
     num_ctx: int
     tool_support: bool = False
+    think_mode: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -35,6 +35,7 @@ class AudioCallState:
     def __init__(self) -> None:
         self._active = False
         self._chat_id: int | None = None
+        self.think_mode: bool | None = None
         self._turn_active = False
         self._pending_speech: str | None = None
         self._subscribers: set[_Subscriber] = set()
@@ -69,13 +70,14 @@ class AudioCallState:
             pending_speech=self._pending_speech,
         )
 
-    def start(self, chat_id: int | None = None) -> AudioCallStatus:
+    def start(self, chat_id: int | None = None, think_mode: bool | None = None) -> AudioCallStatus:
         if self._active:
             raise AudioCallAlreadyActiveError("An audio call is already active.")
 
         previous = self.get_status()
         self._active = True
         self._chat_id = chat_id
+        self.think_mode = think_mode
         self._turn_active = False
         self._publish_if_changed(previous)
         return self.get_status()
@@ -105,6 +107,7 @@ class AudioCallState:
         previous = self.get_status()
         self._active = False
         self._chat_id = None
+        self.think_mode = None
         self._turn_active = False
         self._pending_speech = None
         self._publish_if_changed(previous)

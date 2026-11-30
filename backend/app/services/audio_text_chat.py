@@ -193,6 +193,7 @@ class AudioTextChatService:
         self,
         messages: list[dict[str, str]],
         chat_id: int | None = None,
+        *, think_mode: bool | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         transcription, self._recording_transcription = (
             self._recording_transcription,
@@ -232,6 +233,7 @@ class AudioTextChatService:
             messages,
             chat_id,
             transcript=transcript,
+            think_mode=think_mode,
         ):
             yield event
 
@@ -239,6 +241,7 @@ class AudioTextChatService:
         self,
         messages: list[dict[str, str]],
         chat_id: int | None = None,
+        *, think_mode: bool | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         transcription = _StreamingTranscription(
             stt=self._stt,
@@ -264,6 +267,7 @@ class AudioTextChatService:
             messages,
             chat_id,
             transcript=transcript,
+            think_mode=think_mode,
         ):
             yield event
 
@@ -274,6 +278,7 @@ class AudioTextChatService:
         chat_id: int | None,
         *,
         transcript: str,
+        think_mode: bool | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         try:
             if not transcript.strip():
@@ -289,7 +294,9 @@ class AudioTextChatService:
                 yield AudioStreamEvent(kind="chat", text=str(persistent_chat_id))
 
             assistant_chunks: list[str] = []
-            async for chunk in self._runtime.generate_text_stream(context):
+            async for chunk in self._runtime.generate_text_stream(
+                context, **({"think": think_mode} if think_mode is not None else {})
+            ):
                 assistant_chunks.append(chunk)
                 yield AudioStreamEvent(kind="assistant", text=chunk)
 

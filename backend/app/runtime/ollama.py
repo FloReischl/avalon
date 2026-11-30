@@ -85,6 +85,24 @@ class OllamaRuntime(ModelRuntime):
     async def warm_up(self) -> None:
         await self.generate_text("Hallo")
 
+    async def get_think_support(self, model: LlmConfig) -> bool:
+        """Read model capabilities when the active model is selected."""
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
+                    f"{model.base_url}/api/show", json={"model": model.model}
+                )
+                response.raise_for_status()
+                return "thinking" in response.json().get("capabilities", [])
+        except (httpx.RequestError, httpx.HTTPStatusError, ValueError) as exc:
+            logger.exception("[ollama] model capability lookup failed for %s", model.model)
+            raise RuntimeError(f"Ollama error: {exc}") from exc
+
+    def _think_parameter(self, think_mode: bool | None) -> dict[str, bool]:
+        if think_mode is not None and self._state().think_support:
+            return {"think": think_mode}
+        return {}
+
     async def generate_text(self, message: str) -> str:
         return await self.generate_text_messages(
             [{"role": "user", "content": message}]
@@ -93,6 +111,8 @@ class OllamaRuntime(ModelRuntime):
     async def generate_text_messages(
         self,
         messages: list[dict[str, str]],
+        *,
+        think_mode: bool | None = None,
     ) -> str:
         async with self._inference_model() as model:
             try:
@@ -105,6 +125,7 @@ class OllamaRuntime(ModelRuntime):
                             "stream": False,
                             "keep_alive": OLLAMA_KEEP_ALIVE,
                             "options": {"num_ctx": model.num_ctx},
+                            **self._think_parameter(think_mode),
                         },
                     )
                     response.raise_for_status()
@@ -135,8 +156,7 @@ class OllamaRuntime(ModelRuntime):
                         "keep_alive": OLLAMA_KEEP_ALIVE,
                         "options": {"num_ctx": model.num_ctx},
                     }
-                    if think is not None:
-                        request["think"] = think
+                    request.update(self._think_parameter(think))
                     async with client.stream(
                         "POST",
                         f"{model.base_url}/api/chat",
@@ -168,6 +188,8 @@ class OllamaRuntime(ModelRuntime):
         self,
         messages: list[dict[str, object]],
         tools: list[dict[str, object]],
+        *,
+        think_mode: bool | None = None,
     ) -> AsyncIterator[dict[str, object]]:
         """Stream one native Ollama tool-capable turn.
 
@@ -188,6 +210,7 @@ class OllamaRuntime(ModelRuntime):
                             "stream": True,
                             "keep_alive": OLLAMA_KEEP_ALIVE,
                             "options": {"num_ctx": model.num_ctx},
+                            **self._think_parameter(think_mode),
                         },
                     ) as response:
                         response.raise_for_status()
@@ -244,6 +267,8 @@ class OllamaRuntime(ModelRuntime):
         self,
         messages: list[dict[str, object]],
         tools: list[dict[str, object]],
+        *,
+        think_mode: bool | None = None,
     ) -> dict[str, object]:
         """Run one non-streaming native Ollama tool-calling turn."""
         async with self._inference_model() as model:
@@ -258,6 +283,7 @@ class OllamaRuntime(ModelRuntime):
                             "stream": False,
                             "keep_alive": OLLAMA_KEEP_ALIVE,
                             "options": {"num_ctx": model.num_ctx},
+                            **self._think_parameter(think_mode),
                         },
                     )
                     response.raise_for_status()

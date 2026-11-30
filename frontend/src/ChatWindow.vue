@@ -115,6 +115,8 @@ const llmModels = ref<LlmModel[]>([]);
 const selectedLlmKey = ref("");
 const activeLlmKey = ref("");
 const isLlmSwitching = ref(false);
+const thinkSupport = ref(false);
+const thinkMode = ref<boolean | null>(null);
 const transientAgentKey = ref("default");
 const isAgentSwitching = ref(false);
 const agentTokenReady = ref(true);
@@ -330,9 +332,14 @@ function newChat() {
 async function refreshLlmStatus() {
   try {
     const status = await getLlmStatus();
+    const modelChanged = activeLlmKey.value !== status.active_model;
     llmModels.value = status.models;
     selectedLlmKey.value = status.active_model;
     activeLlmKey.value = status.active_model;
+    if (modelChanged) {
+      thinkSupport.value = status.think_support;
+      thinkMode.value = status.think_support ? status.think_mode : null;
+    }
   } catch (error) {
     console.error("[llm] failed to load model status", error);
   }
@@ -352,6 +359,8 @@ async function switchLlm() {
     llmModels.value = status.models;
     selectedLlmKey.value = status.active_model;
     activeLlmKey.value = status.active_model;
+    thinkSupport.value = status.think_support;
+    thinkMode.value = status.think_support ? status.think_mode : null;
   } catch (error) {
     console.error("[llm] failed to switch model", error);
     errorMessage.value = "Modell konnte nicht gewechselt werden.";
@@ -1253,7 +1262,7 @@ function handleDialogButton() {
     || isChatCompressionFailed.value
   ) return;
   requestRuntimeWarmUp();
-  void startAudioCall(selectedChatId.value)
+  void startAudioCall(selectedChatId.value, thinkMode.value)
     .then(async (status) => {
       boundCallActive.value = status.active
         && status.chat_id === selectedChatId.value;
@@ -1426,7 +1435,7 @@ function toggleComposerExpanded() {
 function sendComposerInput() {
   if (!isChatIdentityReady.value || isAgentSwitching.value) return;
   const isLlmCommand = /^\/llm\s+set(?:\s|$)/i.test(input.value);
-  void send(selectedChatId.value === undefined ? transientAgentKey.value : undefined)
+  void send(selectedChatId.value === undefined ? transientAgentKey.value : undefined, thinkMode.value)
     .then(async () => {
       if (isLlmCommand) {
         await refreshLlmStatus();
@@ -2300,6 +2309,14 @@ function handleInputKeydown(event: KeyboardEvent) {
               <option v-for="agent in agents" :key="agent.key" :value="agent.key">
                 {{ agent.name }}
               </option>
+            </select>
+          </div>
+          <div class="model-selector">
+            <label for="think-select">Think</label>
+            <select id="think-select" v-model="thinkMode" data-testid="think-select" :disabled="!thinkSupport">
+              <option :value="true">true</option>
+              <option :value="false">false</option>
+              <option :value="null">null</option>
             </select>
           </div>
         </div>

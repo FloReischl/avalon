@@ -29,6 +29,7 @@ class ModelConfig(StrictModelsConfigModel):
     num_ctx: int = Field(strict=True, gt=0)
     tool_support: bool = Field(strict=True)
     long_term_memory: bool = Field(strict=True)
+    think_mode: bool | None = Field(default=None, strict=True)
 
     def to_llm_config(self, base_url: str) -> LlmConfig:
         return LlmConfig(
@@ -37,6 +38,7 @@ class ModelConfig(StrictModelsConfigModel):
             model=self.model,
             num_ctx=self.num_ctx,
             tool_support=self.tool_support,
+            think_mode=self.think_mode,
         )
 
 

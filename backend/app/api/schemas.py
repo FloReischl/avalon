@@ -117,6 +117,7 @@ class ChatRequest(BaseModel):
     chat_id: int | None = Field(default=None, gt=0)
     message: str = Field(min_length=1)
     agent_key: str | None = None
+    think_mode: bool | None = Field(default=None, strict=True)
 
 
 class WorkflowAgentMessageRequest(BaseModel):
@@ -181,6 +182,8 @@ class LlmStatusResponse(BaseModel):
 
     active_model: str
     models: list[LlmModelResponse]
+    think_support: bool
+    think_mode: bool | None
 
 
 class SetLlmRequest(BaseModel):
@@ -200,6 +203,7 @@ class LlmTextRequest(BaseModel):
     """Stateless non-streaming text inference request."""
 
     messages: list[LlmTextMessage] = Field(min_length=1)
+    think_mode: bool | None = Field(default=None, strict=True)
 
 
 class LlmTextResponse(BaseModel):
@@ -315,12 +319,14 @@ class AudioResponseRequest(BaseModel):
 
     chat_id: int | None = Field(default=None, gt=0)
     messages: list[ConversationMessage] = Field(default_factory=list)
+    think_mode: bool | None = Field(default=None, strict=True)
 
 
 class AudioCallStartRequest(BaseModel):
     """Start Avalon's one avatar audio call, optionally bound to a chat."""
 
     chat_id: int | None = Field(default=None, gt=0)
+    think_mode: bool | None = Field(default=None, strict=True)
 
 
 class AudioCallStatusResponse(BaseModel):

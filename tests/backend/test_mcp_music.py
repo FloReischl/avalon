@@ -82,7 +82,14 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
     )
     monkeypatch.setattr(main_module, "load_agents_config", lambda: SimpleNamespace(agents=[]))
     monkeypatch.setattr(main_module, "initialize_workflows_config", lambda: object())
-    monkeypatch.setattr(main_module, "initialize_avalon_state", lambda *_: None)
+    state = SimpleNamespace(current_llm=object(), think_support=False)
+    monkeypatch.setattr(main_module, "initialize_avalon_state", lambda *_: state)
+
+    async def get_think_support(self, model):
+        assert model is state.current_llm
+        return True
+
+    monkeypatch.setattr(main_module.OllamaRuntime, "get_think_support", get_think_support)
     monkeypatch.setattr(main_module, "run_migrations", lambda: None)
     monkeypatch.setattr(
         main_module,
@@ -122,6 +129,7 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
                 )
 
     response = asyncio.run(request_mcp())
+    assert state.think_support is True
 
     assert response.status_code == 200
     assert '"name":"Avalon Backend"' in response.text

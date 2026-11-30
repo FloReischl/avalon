@@ -21,6 +21,8 @@ export interface LlmModel {
 export interface LlmStatus {
   active_model: string;
   models: LlmModel[];
+  think_support: boolean;
+  think_mode: boolean | null;
 }
 
 export interface BackendHealth {
@@ -32,6 +34,7 @@ export interface ChatStreamRequest {
   chatId?: number;
   message: string;
   agentKey?: string;
+  thinkMode?: boolean | null;
 }
 
 export interface ChatAgentResponse {
@@ -379,11 +382,13 @@ export async function streamChatMessage(
   const body = request.chatId === undefined
     ? {
         message: request.message,
+        think_mode: request.thinkMode ?? null,
         ...(request.agentKey === undefined ? {} : { agent_key: request.agentKey }),
       }
     : {
         chat_id: request.chatId,
         message: request.message,
+        think_mode: request.thinkMode ?? null,
       };
 
   const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/chat`, {
@@ -559,11 +564,11 @@ export async function streamDialogResponse(
   await consumeChatStream(response, handlers);
 }
 
-export async function startAudioCall(chatId?: number): Promise<AudioCallStatus> {
+export async function startAudioCall(chatId?: number, thinkMode: boolean | null = null): Promise<AudioCallStatus> {
   const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/audio/call/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(chatId === undefined ? {} : { chat_id: chatId }),
+    body: JSON.stringify({ ...(chatId === undefined ? {} : { chat_id: chatId }), think_mode: thinkMode }),
   });
   if (!response.ok) throw new Error(`Audio call start failed with ${response.status}`);
   return response.json() as Promise<AudioCallStatus>;

@@ -1,6 +1,7 @@
 """Text-chat streaming endpoint."""
 
 import json
+from dataclasses import replace
 import logging
 from collections.abc import AsyncIterator
 
@@ -158,6 +159,7 @@ async def create_chat_response(
         raise
 
     call_status = get_audio_call_state().get_status()
+    turn = replace(turn, think_mode=request.think_mode)
     if call_status.active and call_status.chat_id == turn.chat_id:
         get_audio_call_state().set_turn_active(True)
 

@@ -455,7 +455,7 @@ export function useTransientChat(
     return true;
   }
 
-  async function send(agentKey?: string) {
+  async function send(agentKey?: string, thinkMode?: boolean | null) {
 
     const state = currentState.value;
 
@@ -501,10 +501,11 @@ export function useTransientChat(
     }
 
     const request: ChatStreamRequest = state.chatId === undefined
-      ? { message: prompt, agentKey }
+      ? { message: prompt, agentKey, ...(thinkMode === undefined ? {} : { thinkMode }) }
       : {
           chatId: state.chatId,
           message: prompt,
+          ...(thinkMode === undefined ? {} : { thinkMode }),
         };
 
     try {

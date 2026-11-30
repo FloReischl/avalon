@@ -64,7 +64,7 @@ async def start_audio_call(
             OllamaRuntime().warm_up(),
             service.warm_up_stt(),
         )
-        status_value = get_audio_call_state().start(request.chat_id)
+        status_value = get_audio_call_state().start(request.chat_id, request.think_mode)
         await service.set_audio_call_active(True)
     except AudioCallAlreadyActiveError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -133,12 +133,14 @@ async def stream_audio_response(
     service: AudioChatService,
     messages: list[dict[str, str]],
     chat_id: int | None = None,
+    think_mode: bool | None = None,
 ) -> AsyncIterator[str]:
     """Translate audio chat output into Avalon's SSE protocol."""
     try:
         async for event in service.stream_response_with_transcription(
             messages,
             chat_id,
+            **({"think_mode": think_mode} if think_mode is not None else {}),
         ):
             if event.kind == "chat":
                 yield format_sse_event("chat", {"id": event.text})
@@ -170,7 +172,11 @@ async def stop_audio_recording(
 
     messages = [message.model_dump() for message in request.messages]
     return StreamingResponse(
-        stream_audio_response(service, messages, request.chat_id),
+        stream_audio_response(
+            service, messages, request.chat_id,
+            get_audio_call_state().think_mode
+            if get_audio_call_state().get_status().active else request.think_mode,
+        ),
         media_type="text/event-stream",
     )
 
@@ -179,12 +185,14 @@ async def stream_dialog_response(
     service: AudioChatService,
     messages: list[dict[str, str]],
     chat_id: int | None = None,
+    think_mode: bool | None = None,
 ) -> AsyncIterator[str]:
     """Translate one automatic dialog turn into Avalon's SSE protocol."""
     try:
         async for event in service.stream_dialog_response_with_transcription(
             messages,
             chat_id,
+            **({"think_mode": think_mode} if think_mode is not None else {}),
         ):
             if event.kind == "processing":
                 if get_audio_call_state().get_status().active:
@@ -222,6 +230,10 @@ async def create_dialog_turn(
 
     messages = [message.model_dump() for message in request.messages]
     return StreamingResponse(
-        stream_dialog_response(service, messages, request.chat_id),
+        stream_dialog_response(
+            service, messages, request.chat_id,
+            get_audio_call_state().think_mode
+            if get_audio_call_state().get_status().active else request.think_mode,
+        ),
         media_type="text/event-stream",
     )

@@ -55,6 +55,7 @@ class ChatTurn:
     command_response: str | None = None
     command_request: CommandRequest | None = None
     authorization_source_label: str = "Chat: Unbenannt"
+    think_mode: bool | None = None
 
 
 class ChatService:
@@ -192,11 +193,14 @@ class ChatService:
             )
             assert agent_id is not None
             chunks = self._tool_runner.stream_response(
-                agent_id, turn.messages, turn.authorization_source_label, turn.chat_id
+                agent_id, turn.messages, turn.authorization_source_label, turn.chat_id,
+                **({"think_mode": turn.think_mode} if turn.think_mode is not None else {}),
             )
 
         else:
-            chunks = self._runtime.generate_text_stream(turn.messages)
+            chunks = self._runtime.generate_text_stream(
+                turn.messages, **({"think": turn.think_mode} if turn.think_mode is not None else {})
+            )
 
         async for chunk in chunks:
             response_chunks.append(chunk)

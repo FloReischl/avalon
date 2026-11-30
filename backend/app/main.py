@@ -24,6 +24,7 @@ from app.persistence.scheduled_task_repository import ScheduledTaskRepository
 from app.services.web_search import WebSearchService
 from app.services.web_content import WebContentService
 from app.state import get_avalon_state, initialize_avalon_state
+from app.runtime.ollama import OllamaRuntime
 from app.user_config import initialize_user_config
 from app.secrets_config import initialize_secrets_config
 from app.user_settings import initialize_user_settings
@@ -55,12 +56,13 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             models_config = initialize_models_config()
             agents_config = initialize_agents_config()
             initialize_workflows_config()
-            initialize_avalon_state(
+            state = initialize_avalon_state(
                 user_config,
                 avatars_config,
                 models_config,
                 agents_config,
             )
+            state.think_support = await OllamaRuntime().get_think_support(state.current_llm)
 
             run_migrations()
             engine = create_database_engine()

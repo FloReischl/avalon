@@ -43,7 +43,8 @@ class FakeState:
 
 
 class FakeRuntime:
-    pass
+    async def get_think_support(self, model):
+        return model.key == "optional"
 
 
 def optional_llm():
@@ -122,4 +123,20 @@ async def test_llm_command_switches_model() -> None:
 
     assert response == f"'{target.key}' ({target.model}) activated."
     assert state.current_llm is target
+    assert state.think_support is True
+    assert state.llm_switch_active is False
+
+
+@pytest.mark.asyncio
+async def test_failed_capability_lookup_preserves_active_model() -> None:
+    class FailingRuntime:
+        async def get_think_support(self, model):
+            raise RuntimeError("show failed")
+
+    state = FakeState()
+    state.think_support = True
+    with pytest.raises(RuntimeError, match="show failed"):
+        await LlmCommand(state, FailingRuntime()).switch("optional")
+    assert state.current_llm is MODELS[0]
+    assert state.think_support is True
     assert state.llm_switch_active is False

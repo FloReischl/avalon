@@ -35,6 +35,7 @@ class AvalonState:
             llm for llm in self._llm_models if llm.key == "default"
         )
         self._llm_inference_count = 0
+        self.think_support = False
         self._llm_switch_active = False
         self.active_mail_provider: str | None = None
 

@@ -29,6 +29,8 @@ def model_status() -> LlmStatusResponse:
     state = get_avalon_state()
     return LlmStatusResponse(
         active_model=state.current_llm.key,
+        think_support=state.think_support,
+        think_mode=state.current_llm.think_mode if state.think_support else None,
         models=[
             LlmModelResponse(key=model.key, model=model.model)
             for model in state.llms
@@ -76,7 +78,7 @@ async def generate_text(request: LlmTextRequest) -> LlmTextResponse:
     ]
 
     try:
-        content = await OllamaRuntime().generate_text_messages(messages)
+        content = await OllamaRuntime().generate_text_messages(messages, think_mode=request.think_mode)
     except RuntimeError as exc:
         logger.exception("[llm] text inference failed")
         raise HTTPException(

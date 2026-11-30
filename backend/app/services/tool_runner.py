@@ -25,7 +25,8 @@ class ToolRunner:
         self._repository = repository
 
     async def stream_response(
-        self, agent_id: int, messages: list[dict[str, str]], source_label: str, chat_id: int
+        self, agent_id: int, messages: list[dict[str, str]], source_label: str, chat_id: int,
+        *, think_mode: bool | None = None,
     ) -> AsyncIterator[str]:
         del source_label
         client = self._mcp_client_factory(agent_id, chat_id)
@@ -37,7 +38,8 @@ class ToolRunner:
             calls: list[object] = []
 
             async for response in self._runtime.generate_tool_response_stream(
-                tool_messages, tools
+                tool_messages, tools,
+                **({"think_mode": think_mode} if think_mode is not None else {}),
             ):
                 content = response.get("content")
                 if content is not None and not isinstance(content, str):

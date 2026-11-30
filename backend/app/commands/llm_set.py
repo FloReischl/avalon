@@ -52,10 +52,12 @@ class LlmCommand:
 
         self._state.begin_llm_switch()
         try:
+            think_support = await self._runtime.get_think_support(target)
             if not self._state.set_current_llm(target.key):
                 raise RuntimeError(
                     f"Failed to select configured LLM '{target.key}'."
                 )
+            self._state.think_support = think_support
             return f"'{target.key}' ({target.model}) activated."
         finally:
             self._state.end_llm_switch()
