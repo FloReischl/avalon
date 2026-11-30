@@ -114,10 +114,25 @@ class WorkflowExecutionManager:
 
 
     def run_workflow(self, callback: Callable[[], Coroutine[Any, Any, None]], agent: dict, execution_id: int, payload: list | dict | None = None, **kwargs):
+        self.prepare_client(agent, execution_id, payload, **kwargs)
+
+        print(f"🚀 Starte Workflow-Skript")
+        print(f"📡 Backend: {BACKEND_URL}")
+        print("=" * 60)
+
+        try:
+            asyncio.run(callback())
+
+            print("✅ Workflow erfolgreich beendet (Exit Code 0).")
+        except Exception as e:
+            print(f"❌ Fehler beim Ausführen des Skripts: {e}")
+
+
+    def prepare_client(self, agent: dict, execution_id: int, payload: list | dict | None = None, **kwargs):
         agent_name = agent["name"]
         agent_id = int(agent["agent_id"] if "agent_id" in agent else agent["id"])
         agent_config = self.get_agent_config(agent_name)
-        token = self.get_agent_token(agent_id)
+        token = kwargs.get("bearer_token", None) or self.get_agent_token(agent_id)
 
         def get_kwarg(key: str, default: object):
             return { key: kwargs.get(key, default) }
@@ -137,20 +152,5 @@ class WorkflowExecutionManager:
         }
 
         envelope_json = json.dumps(envelope)
-
-        print(f"🚀 Starte Workflow-Skript")
-        print(f"📡 Backend: {BACKEND_URL}")
-        print("=" * 60)
-
         fake_in = StringIO(envelope_json)
         sys.stdin = fake_in
-
-        try:
-            asyncio.run(callback())
-
-            print("✅ Workflow erfolgreich beendet (Exit Code 0).")
-        except Exception as e:
-            print(f"❌ Fehler beim Ausführen des Skripts: {e}")
-
-
-

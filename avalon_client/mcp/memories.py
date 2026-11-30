@@ -1,5 +1,6 @@
+from app.services.models import MemoryDeletionResponse, MemoryResponse, MemorySearchResponse
+
 from ._base import McpClientBase
-from .models import MemoryResponse, MemorySearchResponse
 
 class _UnsetCategory:
     pass
@@ -9,8 +10,8 @@ _UNSET_CATEGORY = _UnsetCategory()
 
 
 class MemoriesClient(McpClientBase):
-    async def forget_memory(self, id: int, *, timeout: float | None = None) -> dict[str, int | bool]:
-        return (await self._call("memories.forget_memory", {"id": id}, timeout=timeout))
+    async def forget_memory(self, id: int, *, timeout: float | None = None) -> MemoryDeletionResponse:
+        return await self._model(MemoryDeletionResponse, "memories.forget_memory", {"id": id}, timeout=timeout)
 
     async def save_memory(self, content: str, category: str | None = None, tags: list[str] | None = None, *, timeout: float | None = None) -> MemoryResponse:
         return await self._model(MemoryResponse, "memories.save_memory", {"content": content, "category": category, "tags": tags}, timeout=timeout)

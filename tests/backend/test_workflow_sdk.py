@@ -14,7 +14,9 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "workflows"))
 
 import avalon_workflows.client as client_module
 from avalon_client.api.models import LlmTextResponse
-from avalon_client.mcp.models import MailProviderStats, NullableStringResponse
+from avalon_client.mcp.models import MailProviderStats
+from app.mail.models import BatchCategoryItem as BackendBatchCategoryItem
+from app.services.models import NewsSearchResult
 from avalon_workflows import AvalonWorkflowClient, ConfirmationCancelled, ConfirmationTable
 
 
@@ -35,7 +37,8 @@ def install_avalon(monkeypatch) -> MagicMock:
     avalon.api.workflow_executions.create_agent_message = AsyncMock()
     avalon.mcp.mail.get_provider_stats = AsyncMock(return_value=MailProviderStats(all_messages_count=3, inbox_messages_count=2, inbox_unread_count=1, oldest_message_date=None, newest_message_date=None, oldest_inbox_message_date=None))
     avalon.mcp.mail.get_categories = AsyncMock(return_value=["Project"])
-    avalon.mcp.web.news_search = AsyncMock(return_value=[NullableStringResponse({"title": "News", "url": "https://example.test"})])
+    avalon.mcp.mail.set_categories_batch = AsyncMock()
+    avalon.mcp.web.news_search = AsyncMock(return_value=[NewsSearchResult(title="News", url="https://example.test", teaser="Text", published_date=None, score=1)])
     monkeypatch.setattr(client_module, "AvalonClient", MagicMock(return_value=avalon))
     return avalon
 
@@ -66,11 +69,30 @@ def test_delegates_generic_and_typed_mcp_calls(monkeypatch) -> None:
     assert asyncio.run(client.call_tool("custom.tool", {"value": 1})) == {"result": []}
     assert asyncio.run(client.get_mail_provider_stats())["all_messages_count"] == 3
     assert asyncio.run(client.get_mail_categories()) == ["Project"]
-    assert asyncio.run(client.web_news_search("topic")) == [{"title": "News", "url": "https://example.test"}]
+    result = asyncio.run(client.web_news_search("topic"))
+    assert result[0].title == "News"
+    assert result[0].url == "https://example.test"
     avalon.http.request_mcp_json.assert_awaited_once_with("call_tool", "custom.tool", {"value": 1}, timeout=3600)
     avalon.mcp.mail.get_provider_stats.assert_awaited_once_with(timeout=3600)
     avalon.mcp.mail.get_categories.assert_awaited_once_with(timeout=3600)
     avalon.mcp.web.news_search.assert_awaited_once_with("topic", 1, 5, timeout=3600)
+
+
+def test_batch_categories_uses_shared_mail_dto(monkeypatch) -> None:
+    avalon = install_avalon(monkeypatch)
+    client = workflow_client()
+
+    asyncio.run(client.set_mail_categories_batch([
+        client_module.MailCategoriesBatchItem("first", ["Project"], archive=True),
+        {"message_id": "second", "categories": ["Inbox"], "mark_unread": False},
+    ]))
+
+    items = avalon.mcp.mail.set_categories_batch.await_args.args[0]
+    assert all(isinstance(item, BackendBatchCategoryItem) for item in items)
+    assert items == [
+        BackendBatchCategoryItem("first", ["Project"], archive=True),
+        BackendBatchCategoryItem("second", ["Inbox"], mark_unread=False),
+    ]
 
 
 def test_llm_progress_and_agent_message_delegate_to_api(monkeypatch) -> None:

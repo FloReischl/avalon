@@ -2,11 +2,11 @@
 
 from typing import Any, TypeVar
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import TypeAdapter
 
 from avalon_client.http import AvalonHttpClient
 
-ModelT = TypeVar("ModelT", bound=BaseModel)
+ModelT = TypeVar("ModelT")
 
 
 class McpClientBase:
@@ -20,7 +20,13 @@ class McpClientBase:
     async def _model(
         self, model: type[ModelT], tool: str, arguments: dict[str, Any], *, timeout: float | None = None
     ) -> ModelT:
-        return model.model_validate(await self._call(tool, arguments, timeout=timeout))
+        return TypeAdapter(model).validate_python(await self._call(tool, arguments, timeout=timeout))
+
+    async def _models(
+        self, model: type[ModelT], tool: str, arguments: dict[str, Any], *, timeout: float | None = None
+    ) -> list[ModelT]:
+        result = await self._result(tool, arguments, timeout=timeout)
+        return TypeAdapter(list[model]).validate_python(result)
 
     async def _result(self, tool: str, arguments: dict[str, Any], *, timeout: float | None = None) -> Any:
         return (await self._call(tool, arguments, timeout=timeout))["result"]

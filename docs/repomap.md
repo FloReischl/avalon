@@ -21,7 +21,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   └── __init__.py
 │   ├── mcp
 │   │   ├── models
-│   │   │   └── __init__.py
+│   │   │   └── __init__.py (compatibility imports, including shared Mail DTOs)
 │   │   ├── _base.py
 │   │   ├── content.py, file.py, mail.py, memories.py, music.py, web.py, workflow.py
 │   │   └── __init__.py

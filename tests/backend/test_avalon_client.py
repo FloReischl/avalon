@@ -110,14 +110,16 @@ def test_mcp_path_json_and_resource_cleanup(monkeypatch):
         content = [type("Text", (), {"type": "text", "text": "{\"ok\": true}"})()]
 
     class FakeMcp:
-        def __init__(self, _, **__):
-            pass
+        def __init__(self, transport, **__):
+            self._transport = transport
 
         async def __aenter__(self):
+            await self._transport.__aenter__()
             return self
 
         async def __aexit__(self, *_):
             observed["mcp_closed"] = True
+            await self._transport.__aexit__(*_)
 
         async def call_tool(self, name, arguments):
             observed["call"] = (name, arguments)
@@ -158,14 +160,17 @@ def test_mcp_session_is_owned_by_worker_task_and_initialized_once(monkeypatch):
             observed["exited"].append(asyncio.current_task())
 
     class FakeMcp:
-        def __init__(self, _, **__):
+        def __init__(self, transport, **__):
+            self._transport = transport
             observed["created"] += 1
 
         async def __aenter__(self):
+            await self._transport.__aenter__()
             return self
 
         async def __aexit__(self, *_):
             observed["mcp_exited"] = asyncio.current_task()
+            await self._transport.__aexit__(*_)
 
         async def ping(self):
             return {"ok": True}
@@ -218,14 +223,15 @@ def test_mcp_json_results_and_timeouts(monkeypatch):
             return {"tools": []}
 
     class FakeMcp:
-        def __init__(self, _, **__):
-            pass
+        def __init__(self, transport, **__):
+            self._transport = transport
 
         async def __aenter__(self):
+            await self._transport.__aenter__()
             return self
 
-        async def __aexit__(self, *_):
-            pass
+        async def __aexit__(self, *args):
+            await self._transport.__aexit__(*args)
 
         async def call_tool(self, name):
             if name == "slow":

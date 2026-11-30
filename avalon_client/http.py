@@ -124,23 +124,24 @@ class AvalonHttpClient:
             self._mcp_transport = streamable_http_client(
                 f"{self.base_url}/mcp", http_client=self._mcp_http
             )
-            async with self._mcp_transport as streams:
-                async with Client(streams, read_timeout_seconds=self.timeout) as client:
-                    self._mcp_client = client
-                    ready.set_result(client)
-                    assert self._mcp_queue is not None
-                    while (command := await self._mcp_queue.get()) is not None:
-                        operation, args, kwargs, timeout, result = command
-                        try:
-                            value = await asyncio.wait_for(
-                                getattr(client, operation)(*args, **kwargs), timeout=timeout
-                            )
-                        except BaseException as error:
-                            if not result.done():
-                                result.set_exception(error)
-                        else:
-                            if not result.done():
-                                result.set_result(value)
+            async with Client(
+                self._mcp_transport, read_timeout_seconds=self.timeout
+            ) as client:
+                self._mcp_client = client
+                ready.set_result(client)
+                assert self._mcp_queue is not None
+                while (command := await self._mcp_queue.get()) is not None:
+                    operation, args, kwargs, timeout, result = command
+                    try:
+                        value = await asyncio.wait_for(
+                            getattr(client, operation)(*args, **kwargs), timeout=timeout
+                        )
+                    except BaseException as error:
+                        if not result.done():
+                            result.set_exception(error)
+                    else:
+                        if not result.done():
+                            result.set_result(value)
         except BaseException as error:
             if not ready.done():
                 ready.set_exception(error)
@@ -164,8 +165,9 @@ class AvalonHttpClient:
             result = await asyncio.shield(response)
             if getattr(result, "is_error", False):
                 raise MCPError(99, f"MCP operation '{operation}' failed: {result.content}")
-        except Exception:
+        except Exception as exc:
             LOGGER.error("MCP operation failed: %s (%.3fs)", operation, time.monotonic() - started)
+            LOGGER.error(exc)
             raise
         LOGGER.debug("MCP operation succeeded: %s (%.3fs)", operation, time.monotonic() - started)
         return result

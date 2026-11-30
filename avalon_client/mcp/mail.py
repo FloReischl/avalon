@@ -1,8 +1,10 @@
 from datetime import datetime
+from dataclasses import asdict
 from typing import Literal
 
+from app.mail.models import BatchCategoryItem, Mail, MailAttachmentResponse, MailMessage, MailProviderStats
+
 from ._base import McpClientBase
-from .models import BatchCategoryItem, Mail, MailAttachmentResponse, MailMessage, MailProviderStats
 
 
 class MailClient(McpClientBase):
@@ -19,12 +21,10 @@ class MailClient(McpClientBase):
         return await self._model(Mail, "mail.get_mail", {"message_id": message_id, "as_text": as_text}, timeout=timeout)
 
     async def get_messages(self, category: str, since: datetime | None = None, before: datetime | None = None, *, timeout: float | None = None) -> list[MailMessage]:
-        result = await self._result("mail.get_messages", {"category": category, "since": since, "before": before}, timeout=timeout)
-        return [MailMessage.model_validate(item) for item in result]
+        return await self._models(MailMessage, "mail.get_messages", {"category": category, "since": since, "before": before}, timeout=timeout)
 
     async def get_messages_by_thread(self, thread_id: str, *, timeout: float | None = None) -> list[MailMessage]:
-        result = await self._result("mail.get_messages_by_thread", {"thread_id": thread_id}, timeout=timeout)
-        return [MailMessage.model_validate(item) for item in result]
+        return await self._models(MailMessage, "mail.get_messages_by_thread", {"thread_id": thread_id}, timeout=timeout)
 
     async def get_provider_stats(self, *, timeout: float | None = None) -> MailProviderStats:
         return await self._model(MailProviderStats, "mail.get_provider_stats", {}, timeout=timeout)
@@ -33,7 +33,7 @@ class MailClient(McpClientBase):
         await self._empty("mail.set_categories", {"message_id": message_id, "categories": categories, "archive": archive, "mark_unread": mark_unread}, timeout=timeout)
 
     async def set_categories_batch(self, items: list[BatchCategoryItem], *, timeout: float | None = None) -> None:
-        await self._empty("mail.set_categories_batch", {"items": [item.model_dump(mode="json") for item in items]}, timeout=timeout)
+        await self._empty("mail.set_categories_batch", {"items": [asdict(item) for item in items]}, timeout=timeout)
 
     async def set_provider(self, provider: Literal["gmail", "mailbox"], *, timeout: float | None = None) -> None:
         await self._empty("mail.set_provider", {"provider": provider}, timeout=timeout)

@@ -13,6 +13,7 @@ from typing import Any, Literal, Optional
 sys.path.insert(0, str(Path(__file__).parents[2]))
 
 import httpx
+from pydantic import TypeAdapter
 
 from avalon_client import AvalonClient
 from avalon_client.api import AvalonApiClient
@@ -24,7 +25,8 @@ from avalon_client.api.models import (
     WorkflowConfirmationRequest,
     WorkflowRuntimeUpdateRequest,
 )
-from avalon_client.mcp.models import BatchCategoryItem
+from avalon_client.mcp.models import BatchCategoryItem, MailProviderStats
+from app.services.models import NewsContentResponse, NewsSearchResult
 
 from .confirmation import ConfirmationTable
 
@@ -127,9 +129,9 @@ class AvalonWorkflowClient:
         await self._avalon.mcp.mail.set_provider(provider, timeout=self._timeout)
 
     async def get_mail_provider_stats(self) -> dict[str, object]:
-        return (await self._avalon.mcp.mail.get_provider_stats(
-            timeout=self._timeout
-        )).model_dump(mode="json")
+        return TypeAdapter(MailProviderStats).dump_python(
+            await self._avalon.mcp.mail.get_provider_stats(timeout=self._timeout), mode="json"
+        )
 
     async def get_mail_messages(
         self,
@@ -196,7 +198,7 @@ class AvalonWorkflowClient:
         items: list[MailCategoriesBatchItem] | list[dict[str, Any]],
     ) -> None:
         serialized_items = [
-            BatchCategoryItem.model_validate(
+            BatchCategoryItem(**
                 item.to_dict() if isinstance(item, MailCategoriesBatchItem) else item
             )
             for item in items
@@ -270,23 +272,17 @@ class AvalonWorkflowClient:
             content, str(output_file), voice, timeout=self._timeout
         )
 
-    async def web_news_search(self, query: str, max_results: int = 5, days: int = 1) -> list[dict]:
-        """[ { 'title': '...', 'url': 'https://...', 'teaser': '...', 'published_date', '...' } ]"""
-
-        results = await self._avalon.mcp.web.news_search(
+    async def web_news_search(self, query: str, max_results: int = 5, days: int = 1) -> list[NewsSearchResult]:
+        return await self._avalon.mcp.web.news_search(
             query, days, max_results, timeout=self._timeout
         )
-        return [result.root for result in results]
 
-    async def web_news_get_content(self, urls: str | list[str], query: str = "") -> list[dict[str,str]]:
-        """[ { 'url': '...', 'content': '...' }]"""
-
+    async def web_news_get_content(self, urls: str | list[str], query: str = "") -> list[NewsContentResponse]:
         if isinstance(urls, str):
             urls = [urls]
-        results = await self._avalon.mcp.web.news_get_content(
+        return await self._avalon.mcp.web.news_get_content(
             urls, query, timeout=self._timeout
         )
-        return [result.root for result in results]
 
     async def add_agent_message(self, message: str) -> None:
         if not message:

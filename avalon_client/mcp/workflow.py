@@ -1,7 +1,8 @@
 from typing import Any
 
+from app.services.models import WorkflowExecutionResponse
+
 from ._base import McpClientBase
-from .models import WorkflowExecutionResponse
 
 
 class WorkflowClient(McpClientBase):
