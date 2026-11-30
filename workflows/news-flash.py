@@ -10,9 +10,8 @@ from platformdirs import user_music_path
 
 import httpx
 
-from app.api.schemas import LlmTextRequest
 from avalon_workflows import AvalonWorkflowClient
-from app.services.models import NewsSearchResult, NewsContentResponse
+from app.services.models import NewsContentResponse, NewsSearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -57,12 +56,11 @@ TOPICS = [
 
 
 async def web_news_search(workflow: AvalonWorkflowClient, query: str) -> list[NewsSearchResult]:
-    # return await workflow.web_news_search(query, max_results=5, days=1)
-    return await workflow.mcp.web.news_search(query, days=1, max_results=5)
+    return await workflow.web_news_search(query, max_results=5, days=1)
 
 
 async def web_news_get_content(workflow: AvalonWorkflowClient, url: str, query: str) -> list[NewsContentResponse]:
-    return await workflow.mcp.web.news_get_content([url], query)
+    return await workflow.web_news_get_content(url, query)
 
 news_search = web_news_search
 news_get_content = web_news_get_content
