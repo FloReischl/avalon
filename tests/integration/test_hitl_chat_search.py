@@ -7,7 +7,7 @@ Run manually with:
 
 import pytest
 
-from avalon_client import AvalonClient
+from hitl_client import HITLTestClient
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 
 
@@ -19,18 +19,20 @@ pytestmark = [
 
 @pytest.mark.asyncio
 async def test_chat_search_returns_a_valid_response() -> None:
-    async with AvalonClient(agent_key="default") as client:
-        response = await client.api.chats.search(q="Avalon")
+    async with HITLTestClient(agent_key="default") as client:
+        response = await client.get("/api/v1/chats/search", params={"q": "Avalon"})
 
-    print(response)
-    assert isinstance(response.total, int)
-    assert isinstance(response.results, list)
-    assert response.total == len(response.results)
-    for result in response.results:
-        assert isinstance(result.chat_id, int)
-        assert isinstance(result.title, str)
-        assert result.snippet is None or isinstance(result.snippet, str)
-        assert result.last_message_at is None or result.last_message_at.isoformat()
+    assert response.status_code == 200
+    body = response.json()
+    print(body)
+    assert isinstance(body["total"], int)
+    assert isinstance(body["results"], list)
+    assert body["total"] == len(body["results"])
+    for result in body["results"]:
+        assert isinstance(result["chat_id"], int)
+        assert isinstance(result["title"], str)
+        assert result["snippet"] is None or isinstance(result["snippet"], str)
+        assert result["last_message_at"] is None or isinstance(result["last_message_at"], str)
 
 
 if __name__ == "__main__":

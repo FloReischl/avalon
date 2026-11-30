@@ -7,7 +7,7 @@ import subprocess
 import sys
 from datetime import datetime
 import yaml
-from avalon_client import AvalonClient
+import httpx
 from avalon_workflows.execution_manager import WorkflowExecutionManager
 
 from pathlib import Path
@@ -35,11 +35,9 @@ def get_agent_config(name: str) -> dict :
 
 
 def get_agent_token(backend_url: str, agent_id: int) -> str:
-    async def get_token() -> str:
-        async with AvalonClient(base_url=backend_url) as client:
-            return (await client.api.ui.get_token(agent_id=agent_id)).agentBearerToken
-
-    return asyncio.run(get_token())
+    response = httpx.get(f"{backend_url}/api/v1/ui/token", params={"agent_id": agent_id})
+    response.raise_for_status()
+    return response.json()["agentBearerToken"]
 
 
 def run_workflow(script_path: str, avalon_args: dict | None = None, payload: list | dict | None = None) -> None:

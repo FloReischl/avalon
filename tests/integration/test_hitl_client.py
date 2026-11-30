@@ -2,7 +2,8 @@
 
 import pytest
 
-from avalon_client import AvalonClient
+import hitl_client
+from hitl_client import HITLTestClient, get_bearer_token
 from hitl_tests import activate_hitl_tests, is_hitl_tests_active
 
 
@@ -31,25 +32,59 @@ def test_activate_hitl_tests_sets_environment_variable(monkeypatch) -> None:
     assert is_hitl_tests_active()
 
 
-def test_client_rejects_combined_authentication() -> None:
-    with pytest.raises(ValueError, match="mutually exclusive"):
-        AvalonClient(agent_key="default", bearer_token="token")
+@pytest.mark.parametrize(
+    ("agent_id", "agent_key"), [(None, None), (1, "default")]
+)
+def test_client_rejects_invalid_agent_identity(
+    agent_id: int | None, agent_key: str | None
+) -> None:
+    with pytest.raises(ValueError, match="exactly one"):
+        HITLTestClient(agent_id=agent_id, agent_key=agent_key)
 
 
 @pytest.mark.asyncio
-async def test_client_context_closes_transport(monkeypatch) -> None:
-    client = AvalonClient(agent_key="default")
-    close_transport = client.http.close
+@pytest.mark.parametrize(
+    ("agent_id", "agent_key"), [(None, None), (1, "default")]
+)
+async def test_get_bearer_token_rejects_invalid_agent_identity(
+    agent_id: int | None, agent_key: str | None
+) -> None:
+    with pytest.raises(ValueError, match="exactly one"):
+        await get_bearer_token(agent_id=agent_id, agent_key=agent_key)
+
+
+@pytest.mark.asyncio
+async def test_client_closes_http_client_when_context_entry_fails(monkeypatch) -> None:
     closed = False
 
-    async def close() -> None:
-        nonlocal closed
-        closed = True
-        await close_transport()
+    class FakeAsyncClient:
+        async def aclose(self) -> None:
+            nonlocal closed
+            closed = True
 
-    monkeypatch.setattr(client.http, "close", close)
+    async def fail_token_lookup(*args, **kwargs) -> str:
+        raise RuntimeError("token lookup failed")
 
-    async with client as active_client:
-        assert active_client is client
+    monkeypatch.setattr(hitl_client.httpx, "AsyncClient", lambda **kwargs: FakeAsyncClient())
+    monkeypatch.setattr(hitl_client, "_get_bearer_token", fail_token_lookup)
+
+    with pytest.raises(RuntimeError, match="token lookup failed"):
+        async with HITLTestClient(agent_key="default"):
+            pass
 
     assert closed
+
+
+@pytest.mark.asyncio
+async def test_call_tool_json_awaits_the_mcp_call(monkeypatch) -> None:
+    client = HITLTestClient(agent_key="default")
+
+    class Result:
+        content = [type("Content", (), {"type": "text", "text": '{"value": 1}'})()]
+
+    async def call_tool(*args, **kwargs) -> Result:
+        return Result()
+
+    monkeypatch.setattr(client, "call_tool", call_tool)
+
+    assert await client.call_tool_json("test.tool") == {"value": 1}

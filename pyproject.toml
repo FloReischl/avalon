@@ -48,7 +48,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["backend", "."]
-include = ["app*", "avalon_client*"]
+include = ["app*"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

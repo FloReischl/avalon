@@ -14,8 +14,7 @@ import pytest
 
 from app.models_config import load_models_config
 from app.runtime.ollama import OllamaRuntime
-from avalon_client import AvalonClient
-from avalon_client.api.models import ChatRequest
+from hitl_client import HITLTestClient
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 
 
@@ -25,25 +24,24 @@ pytestmark = [
 ]
 
 
-async def _set_qwen(client: AvalonClient) -> None:
-    async for _ in client.api.chat.create_response(ChatRequest(message="/llm set qwen")):
-        pass
+async def _set_qwen(client: HITLTestClient) -> None:
+    await client.post("/api/v1/chat", json={"message": "/llm set qwen"})
 
 
 @pytest.mark.asyncio
 async def test_llm_set_qwen_uses_its_configured_server() -> None:
-    async with AvalonClient(agent_key="default") as client:
+    async with HITLTestClient(agent_key="default") as client:
         await _set_qwen(client)
-        status = await client.api.llm.get()
+        status = (await client.get("/api/v1/llm")).json()
         qwen = next(llm for llm in load_models_config().llm_models if llm.key == "qwen")
 
-        assert status.active_model == "qwen"
+        assert status["active_model"] == "qwen"
         assert qwen.base_url
 
 
 @pytest.mark.asyncio
 async def test_qwen_runtime_generates_with_its_configured_server() -> None:
-    async with AvalonClient(agent_key="default") as client:
+    async with HITLTestClient(agent_key="default") as client:
         await _set_qwen(client)
 
     qwen = next(llm for llm in load_models_config().llm_models if llm.key == "qwen")

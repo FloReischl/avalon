@@ -8,24 +8,12 @@ from pathlib import Path
 import sys
 from datetime import datetime
 from dataclasses import dataclass, field
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, cast
 
-sys.path.insert(0, str(Path(__file__).parents[2]))
+import httpx2
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
 
-import httpx
-from pydantic import TypeAdapter
-
-from avalon_client import AvalonClient
-from avalon_client.api import AvalonApiClient
-from avalon_client.mcp import AvalonMcpClient
-from avalon_client.api.models import (
-    LlmTextMessage,
-    LlmTextRequest,
-    WorkflowAgentMessageRequest,
-    WorkflowConfirmationRequest,
-    WorkflowRuntimeUpdateRequest,
-)
-from avalon_client.mcp.models import BatchCategoryItem, MailProviderStats
 from app.services.models import NewsContentResponse, NewsSearchResult
 
 from .confirmation import ConfirmationTable
@@ -79,22 +67,6 @@ class AvalonWorkflowClient:
 
         self._timeout = timeout
         self._progress_content: list[str] = []
-        avalon_kwargs: dict[str, Any] = {
-            "base_url": self.backend_url,
-            "bearer_token": self.bearer_token,
-            "timeout": timeout,
-        }
-        if self.non_interactive:
-            avalon_kwargs["default_headers"] = {"X-Avalon-Non-Interactive": "true"}
-        self._avalon = AvalonClient(**avalon_kwargs)
-
-    @property
-    def api(self) -> AvalonApiClient:
-        return self._avalon.api
-
-    @property
-    def mcp(self) -> AvalonMcpClient:
-        return self._avalon.mcp
 
     @classmethod
     def from_stdin(cls, *, timeout: float = 60 * 60) -> "AvalonWorkflowClient":
@@ -107,8 +79,7 @@ class AvalonWorkflowClient:
         print(f"[workflow] {message}", file=sys.stderr, flush=True)
 
     async def close(self) -> None:
-        """Release resources held by the internal Avalon client."""
-        await self._avalon.close()
+        """The transport is closed after each request."""
 
     async def __aenter__(self) -> "AvalonWorkflowClient":
         return self
@@ -116,21 +87,44 @@ class AvalonWorkflowClient:
     async def __aexit__(self, *_: object) -> None:
         await self.close()
 
+    def _headers(self) -> dict[str, str]:
+        headers = {"Authorization": f"Bearer {self.bearer_token}"}
+        if self.non_interactive:
+            headers["X-Avalon-Non-Interactive"] = "true"
+        return headers
+
     async def call_tool(
         self,
         name: str,
         arguments: dict[str, object],
     ) -> Any:
-        return await self._avalon.http.request_mcp_json(
-            "call_tool", name, arguments, timeout=self._timeout
-        )
+        async with httpx2.AsyncClient(
+            headers=self._headers(),
+            timeout=self._timeout,
+        ) as http:
+            transport = streamable_http_client(
+                f"{self.backend_url}/mcp",
+                http_client=http,
+            )
+            async with Client(transport) as client:
+                result = await client.call_tool(name, arguments)
+
+        if result.is_error:
+            try:
+                scontent = str(result.content)
+            except:
+                scontent = "<unknown content>"
+            raise RuntimeError(f"Error while MCP tool call '{name}':\nResponse content: {scontent}")
+
+        return self._tool_result(result)
 
     async def set_mail_provider(self, provider: Literal["gmail", "mailbox"]) -> None:
-        await self._avalon.mcp.mail.set_provider(provider, timeout=self._timeout)
+        await self.call_tool("mail.set_provider", {"provider": provider})
 
     async def get_mail_provider_stats(self) -> dict[str, object]:
-        return TypeAdapter(MailProviderStats).dump_python(
-            await self._avalon.mcp.mail.get_provider_stats(timeout=self._timeout), mode="json"
+        return cast(
+            dict[str, object],
+            await self.call_tool("mail.get_provider_stats", {}),
         )
 
     async def get_mail_messages(
@@ -140,19 +134,23 @@ class AvalonWorkflowClient:
         since: datetime | None = None,
         before: datetime | None = None,
     ) -> list[dict[str, object]]:
-        messages = await self._avalon.mcp.mail.get_messages(
-            category, since, before, timeout=self._timeout
+        return self._result_list(
+            await self.call_tool(
+                "mail.get_messages",
+                {"category": category, "since": since, "before": before},
+            )
         )
-        return [message.model_dump(mode="json") for message in messages]
 
     async def get_mail_messages_by_thread(
         self,
         thread_id: str,
     ) -> list[dict[str, object]]:
-        messages = await self._avalon.mcp.mail.get_messages_by_thread(
-            thread_id, timeout=self._timeout
+        return self._result_list(
+            await self.call_tool(
+                "mail.get_messages_by_thread",
+                {"thread_id": thread_id},
+            )
         )
-        return [message.model_dump(mode="json") for message in messages]
 
     async def get_mail(
         self,
@@ -160,26 +158,32 @@ class AvalonWorkflowClient:
         *,
         as_text: bool = True,
     ) -> dict[str, object]:
-        result = await self._avalon.mcp.mail.get_mail(
-            message_id, as_text, timeout=self._timeout
+        return cast(
+            dict[str, object],
+            await self.call_tool(
+                "mail.get_mail",
+                {"message_id": message_id, "as_text": as_text},
+            ),
         )
-        return result.model_dump(mode="json")
 
     async def get_mail_attachment(
         self,
         message_id: str,
         attachment_id: str,
     ) -> dict[str, str]:
-        result = await self._avalon.mcp.mail.get_attachment(
-            message_id, attachment_id, timeout=self._timeout
+        return cast(
+            dict[str, str],
+            await self.call_tool(
+                "mail.get_attachment",
+                {"message_id": message_id, "attachment_id": attachment_id},
+            ),
         )
-        return result.model_dump(mode="json")
 
     async def get_mail_categories(self) -> list[str]:
-        return await self._avalon.mcp.mail.get_categories(timeout=self._timeout)
+        return self._result_list(await self.call_tool("mail.get_categories", {}))
 
     async def create_mail_categories(self, categories: list[str]) -> None:
-        await self._avalon.mcp.mail.create_categories(categories, timeout=self._timeout)
+        await self.call_tool("mail.create_categories", {"categories": categories})
 
     async def set_mail_categories(
         self,
@@ -189,8 +193,14 @@ class AvalonWorkflowClient:
         archive: bool = False,
         mark_unread: bool | None = None,
     ) -> None:
-        await self._avalon.mcp.mail.set_categories(
-            message_id, categories, archive, mark_unread, timeout=self._timeout
+        await self.call_tool(
+            "mail.set_categories",
+            {
+                "message_id": message_id,
+                "categories": categories,
+                "archive": archive,
+                "mark_unread": mark_unread,
+            },
         )
 
     async def set_mail_categories_batch(
@@ -198,13 +208,12 @@ class AvalonWorkflowClient:
         items: list[MailCategoriesBatchItem] | list[dict[str, Any]],
     ) -> None:
         serialized_items = [
-            BatchCategoryItem(**
-                item.to_dict() if isinstance(item, MailCategoriesBatchItem) else item
-            )
+            item.to_dict() if isinstance(item, MailCategoriesBatchItem) else item
             for item in items
         ]
-        await self._avalon.mcp.mail.set_categories_batch(
-            serialized_items, timeout=self._timeout
+        return await self.call_tool(
+            "mail.set_categories_batch",
+            {"items": serialized_items},
         )
 
     async def unset_mail_categories(
@@ -212,8 +221,9 @@ class AvalonWorkflowClient:
         message_id: str,
         categories: list[str],
     ) -> None:
-        await self._avalon.mcp.mail.unset_categories(
-            message_id, categories, timeout=self._timeout
+        await self.call_tool(
+            "mail.unset_categories",
+            {"message_id": message_id, "categories": categories},
         )
 
     async def llm(
@@ -244,13 +254,21 @@ class AvalonWorkflowClient:
         self._append_system(messages, self.current_datetime)
         messages.append({"role": "user", "content": prompt})
 
-        response = await self._avalon.api.llm.generate_text(
-            LlmTextRequest(messages=[LlmTextMessage.model_validate(message) for message in messages]),
+        async with httpx2.AsyncClient(
+            headers=self._headers(),
             timeout=self._timeout,
-        )
-        if not response.content:
+        ) as http:
+            response = await http.post(
+                f"{self.backend_url}/api/v1/llm/text",
+                json={"messages": messages},
+            )
+            response.raise_for_status()
+            body = response.json()
+
+        content = body.get("content")
+        if not isinstance(content, str) or not content:
             raise RuntimeError("Avalon LLM returned no text content.")
-        return response.content
+        return content
 
     async def progress(self, message: str) -> None:
         if not message:
@@ -258,41 +276,73 @@ class AvalonWorkflowClient:
 
         self._progress_content.append(message)
 
-        await self._avalon.api.workflow_executions.update_runtime(
-            execution_id=self.workflow_execution_id,
-            request=WorkflowRuntimeUpdateRequest(progress_content=self._progress_content),
+        async with httpx2.AsyncClient(
+            headers=self._headers(),
             timeout=self._timeout,
-        )
+        ) as http:
+            response = await http.patch(
+                f"{self.backend_url}/api/v1/workflow-executions/"
+                f"{self.workflow_execution_id}/runtime",
+                json={"progress_content": self._progress_content},
+            )
+            response.raise_for_status()
 
     async def create_audio(self, content: str, output_file: Path, voice: Literal["default", "annett", "gabriele", "josie", "luise", "fast", "podcast", "erotic"] = "default"):
         if not content:
             raise ValueError("Content must not be empty.")
 
-        await self._avalon.mcp.content.create_audio(
-            content, str(output_file), voice, timeout=self._timeout
+        await self.call_tool(
+            "content.create-audio",
+            {
+                "content": content,
+                "output_file": str(output_file),
+                "voice": voice,
+            },
         )
 
     async def web_news_search(self, query: str, max_results: int = 5, days: int = 1) -> list[NewsSearchResult]:
-        return await self._avalon.mcp.web.news_search(
-            query, days, max_results, timeout=self._timeout
-        )
+        """[ { 'title': '...', 'url': 'https://...', 'teaser': '...', 'published_date', '...' } ]"""
+
+        return [NewsSearchResult.model_validate(item) for item in self._result_list(
+            await self.call_tool(
+                "web.news_search",
+                {
+                    "topic": query,
+                    "days": days,
+                    "max_results": max_results,
+                },
+            )
+        )]
 
     async def web_news_get_content(self, urls: str | list[str], query: str = "") -> list[NewsContentResponse]:
+        """[ { 'url': '...', 'content': '...' }]"""
+
         if isinstance(urls, str):
             urls = [urls]
-        return await self._avalon.mcp.web.news_get_content(
-            urls, query, timeout=self._timeout
-        )
+        return [NewsContentResponse.model_validate(item) for item in self._result_list(
+            await self.call_tool(
+                "web.news_get_content",
+                {
+                    "urls": urls,
+                    "topic": query
+                },
+            )
+         )]
 
     async def add_agent_message(self, message: str) -> None:
         if not message:
             raise ValueError("Progress message must not be empty.")
 
-        await self._avalon.api.workflow_executions.create_agent_message(
-            execution_id=self.workflow_execution_id,
-            request=WorkflowAgentMessageRequest(message=message),
+        async with httpx2.AsyncClient(
+            headers=self._headers(),
             timeout=self._timeout,
-        )
+        ) as http:
+            response = await http.post(
+                f"{self.backend_url}/api/v1/workflow-executions/"
+                f"{self.workflow_execution_id}/agent-message",
+                json={"message": message},
+            )
+            response.raise_for_status()
 
     async def confirm(
         self,
@@ -306,16 +356,27 @@ class AvalonWorkflowClient:
         else:
             raise TypeError("confirmation must be ConfirmationTable or dict.")
 
-        try:
-            return await self._avalon.api.workflow_executions.request_confirmation(
-                execution_id=self.workflow_execution_id,
-                request=WorkflowConfirmationRequest.model_validate(payload),
-                timeout=self._timeout,
+        async with httpx2.AsyncClient(
+            headers=self._headers(),
+            timeout=self._timeout,
+        ) as http:
+            response = await http.post(
+                f"{self.backend_url}/api/v1/workflow-executions/"
+                f"{self.workflow_execution_id}/confirmation",
+                json=payload,
             )
-        except httpx.HTTPStatusError as error:
-            if error.response.status_code == 409 and error.response.json().get("detail") == "workflow_confirmation_cancelled":
-                raise ConfirmationCancelled from error
-            raise
+
+
+        if response.status_code == 409:
+            body = response.json()
+            if isinstance(body, dict) and body.get("detail") == "workflow_confirmation_cancelled":
+                raise ConfirmationCancelled
+
+        response.raise_for_status()
+        result = response.json()
+        if not isinstance(result, list):
+            raise RuntimeError("Avalon confirmation returned invalid rows.")
+        return result
 
     def payload_as_list(self) -> list[Any]:
         payload = self.payload
@@ -367,6 +428,30 @@ class AvalonWorkflowClient:
             if role in {"system", "user", "assistant"} and isinstance(content, str) and content:
                 messages.append({"role": role, "content": content})
 
+    @staticmethod
+    def _tool_result(result: object) -> Any:
+        structured = getattr(result, "structured_content", None)
+        if structured is not None:
+            return structured
+
+        for item in getattr(result, "content", []):
+            text = getattr(item, "text", None)
+            if not isinstance(text, str):
+                continue
+            try:
+                return json.loads(text)
+            except json.JSONDecodeError:
+                return text
+
+        return None
+
+    @staticmethod
+    def _result_list(result: object) -> list[Any]:
+        if not isinstance(result, dict) or not isinstance(result.get("result"), list):
+            raise RuntimeError("MCP tool returned an invalid list result.")
+        return result["result"]
+
+
 def configure_logging() -> None:
     """Configure root logging to output all infos/errors to both stdout/stderr and log file."""
     log_path = Path(WORKFLOWS_LOG_FILE).expanduser()
@@ -389,5 +474,6 @@ def configure_logging() -> None:
 
     # adjust lib loggings
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 

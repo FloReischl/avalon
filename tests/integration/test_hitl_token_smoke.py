@@ -2,7 +2,7 @@
 
 import pytest
 
-from avalon_client import AvalonClient
+from hitl_client import get_bearer_token
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 
 
@@ -17,8 +17,7 @@ pytestmark = [
 
 @pytest.mark.asyncio
 async def test_default_agent_bearer_token_is_not_empty() -> None:
-    async with AvalonClient(agent_key="default") as client:
-        token = await client._get_bearer_token()
+    token = await get_bearer_token(agent_key="default")
 
     assert isinstance(token, str)
     assert token
