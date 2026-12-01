@@ -16,7 +16,7 @@ def register_content_tools(mcp: MCPServer, service: AudioCreationService) -> Non
     """Register content tools that delegate to AudioCreationService."""
 
     @mcp.tool(name="content.create-audio")
-    async def create_audio(content: str, output_file: str, voice: Literal["default", "annett", "gabriele", "josie", "luise", "fast", "podcast", "erotic"] = "default") -> None:
+    async def create_audio(content: str, output_file: str, voice: Literal["default", "annett", "gabriele", "josie", "luise", "fast", "podcast"] = "default") -> None:
         """Create MP3 audio from text content."""
         logger.info("tool=content.create-audio request=%s", {"output_file": output_file})
         await service.create_audio(content=content, output_file=output_file, voice=voice)

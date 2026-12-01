@@ -31,7 +31,6 @@ Create MP3 audio from text content.
         "luise",
         "fast",
         "podcast",
-        "erotic"
       ],
       "title": "Voice",
       "type": "string"

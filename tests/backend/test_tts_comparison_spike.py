@@ -16,9 +16,9 @@ def test_fixed_matrix_has_each_engine_for_each_text():
     texts = load_json(SPIKE_ROOT / "texts.json")
 
     assert {(engine, text["id"]) for engine, text in matrix(config, texts)} == {
-        ("piper", "news"), ("piper", "suspense"), ("piper", "erotic"), ("piper", "greeting"), ("piper", "longtext"), 
-        ("kokoro_victoria", "news"), ("kokoro_victoria", "suspense"), ("kokoro_victoria", "erotic"), ("kokoro_victoria", "greeting"), ("kokoro_victoria", "longtext"), 
-        ("kokoro_kerstin", "news"), ("kokoro_kerstin", "suspense"), ("kokoro_kerstin", "erotic"), ("kokoro_kerstin", "greeting"), ("kokoro_kerstin", "longtext"),
+        ("piper", "news"), ("piper", "suspense"), ("piper", "greeting"), ("piper", "longtext"), 
+        ("kokoro_victoria", "news"), ("kokoro_victoria", "suspense"), ("kokoro_victoria", "greeting"), ("kokoro_victoria", "longtext"), 
+        ("kokoro_kerstin", "news"), ("kokoro_kerstin", "suspense"), ("kokoro_kerstin", "greeting"), ("kokoro_kerstin", "longtext"),
     }
 
 

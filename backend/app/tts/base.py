@@ -6,13 +6,12 @@ DEFAULT_VOICE = "default"
 
 _MAPPINGS = {
     "default": { "tts": "audio8", "voice": "josie" },
-    "annett": { "tts": "audio8", "voice": "annett_moeller" },
-    "gabriele": { "tts": "audio8", "voice": "gabriele_pietermann" },
+    "annett": { "tts": "audio8", "voice": "annett" },
+    "gabriele": { "tts": "audio8", "voice": "gabriele" },
     "josie": { "tts": "audio8", "voice": "josie" },
-    "luise": { "tts": "audio8", "voice": "luise_helm" },
+    "luise": { "tts": "audio8", "voice": "luise" },
     "fast": { "tts": "kokoro", "voice": DEFAULT_VOICE },
     "podcast": { "tts": "audio8", "voice": "josie" },
-    "erotic": { "tts": "audio8", "voice": "annett_moeller" },
 }
 
 

@@ -287,7 +287,7 @@ class AvalonWorkflowClient:
             )
             response.raise_for_status()
 
-    async def create_audio(self, content: str, output_file: Path, voice: Literal["default", "annett", "gabriele", "josie", "luise", "fast", "podcast", "erotic"] = "default"):
+    async def create_audio(self, content: str, output_file: Path, voice: Literal["default", "annett", "gabriele", "josie", "luise", "fast", "podcast"] = "default"):
         if not content:
             raise ValueError("Content must not be empty.")
 
