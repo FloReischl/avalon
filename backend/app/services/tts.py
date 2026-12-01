@@ -37,7 +37,7 @@ class TtsService:
         self._active_playback_id: str | None = None
         self._idle_unload_task: asyncio.Task[None] | None = None
 
-    async def synthesize(self, text: str) -> TtsResult:
+    async def synthesize(self, text: str, voice: str) -> TtsResult:
         """Synthesize one response without queueing concurrent requests."""
         async with self._state_lock:
             if self._synthesis_active:
@@ -48,7 +48,7 @@ class TtsService:
             self._cancel_idle_unload()
 
         synthesis_task = asyncio.create_task(
-            self._engine.synthesize(text)
+            self._engine.synthesize(text, voice)
         )
 
         try:

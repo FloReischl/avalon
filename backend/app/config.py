@@ -37,7 +37,7 @@ class Settings:
     context_compression_chars_per_token: int = 3
     context_compression_protected_roundtrips: int = 2
     context_compression_max_attempts: int = 3
-    tts_engine: str = "kokoro"
+    tts_engine: str = "audio8" #"kokoro"
     tts_device: str = "auto"
 
     tts_chatterbox_reference_audio: str = "data/tts/chatterbox/frieda1.wav"

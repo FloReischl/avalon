@@ -12,6 +12,7 @@ from app.api.schemas import TtsPlaybackEndedRequest, TtsRequest
 from app.config import settings
 from app.services.tts import TtsBusyError, TtsService
 from app.tts.factory import create_tts_engine
+from app.tts.base import DEFAULT_VOICE
 
 
 PLAYBACK_ID_HEADER = "X-Avalon-TTS-Playback-ID"
@@ -36,7 +37,7 @@ async def synthesize_speech(
 ) -> Response:
     """Synthesize plain text and return one complete WAV response."""
     try:
-        result = await service.synthesize(request.text)
+        result = await service.synthesize(request.text, "josie")
     except TtsBusyError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
