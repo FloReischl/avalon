@@ -28,15 +28,11 @@ ollama_servers:
     think_mode: null
   - key: planner
     model: qwen3:14b-Q4_K_M # bonsai candidate
-    # delete, when MCP calls are proved with Qwen
-    # model: hf.co/bartowski/Qwen2.5-Coder-14B-Instruct-GGUF:Q4_K_M
-    # model: hf.co/yuxinlu1/gemma-4-12B-agentic-fable5-composer2.5-v2-3.5x-tau2-GGUF:latest
     num_ctx: 32768
     tool_support: true
     long_term_memory: true
     think_mode: true
   - key: qwen
-    # model: hf.co/bartowski/Qwen2.5-Coder-14B-Instruct-GGUF:Q4_K_M
     model: qwen3:14b-Q4_K_M
     num_ctx: 32768
     tool_support: true

@@ -37,11 +37,15 @@ data/code2prompt-adrs.md
 data/diff.txt
 data/patch.p2c
 data/agent-communication/
-data/blueprints/user.ingrid/
 data/tts/audio8/
 data/tts/models/
 data/tts/outputs/
 data/images/
+
+# deploy
+deploy/blueprints/images/
+deploy/blueprints/user.ingrid/
+deploy/blueprints/user.flo/
 
 # scripting
 
