@@ -165,10 +165,16 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       └── workflows_config.py
 ├── .clinerules
 ├── data
+├── deploy
+│   ├── audio8
+│   │   ├── app.py
+│   │   ├── Dockerfile
+│   │   ├── requirements.txt
+│   │   └── voice_profile.pt
 │   └── blueprints
 │       ├── desktop
 │       │   └── avalon.desktop
-│       └── user.flo
+│       └── user
 │           ├── agents
 │           │   ├── frieda
 │           │   │   └── portrait.png
@@ -181,13 +187,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │           │   └── unknown-portrait.png
 │           ├── avalon.sqlite
 │           ├── avatars
-│           │   ├── nsfw
-│           │   │   ├── bend-forward.png
-│           │   │   ├── greeting.wav
-│           │   │   ├── listening.png
-│           │   │   ├── speaking.png
-│           │   │   ├── standard.png
-│           │   │   └── thinking.png
 │           │   └── standard
 │           │       ├── bend-forward.png
 │           │       ├── greeting.wav
@@ -202,12 +201,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │           │   └── user-portrait.png
 │           ├── user-settings.yaml
 │           └── workflows.yaml
-├── deploy
-│   ├── audio8
-│   │   ├── app.py
-│   │   ├── Dockerfile
-│   │   ├── requirements.txt
-│   │   └── voice_profile.pt
 │   ├── build_audio8_container.sh
 │   └── install-desktop-entry.sh
 ├── docs
