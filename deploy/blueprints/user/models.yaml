@@ -8,36 +8,30 @@ ollama_servers:
     tool_support: true
     long_term_memory: true
     think_mode: false
-  - key: gemma
+  - key: gemma4:12b
     model: gemma4:12b
     num_ctx: 32768
     tool_support: true
     long_term_memory: true
     think_mode: false
-  - key: gemma-aliterated
+  - key: gemma4:12b-aliterated
     model: Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M:latest
     num_ctx: 32768
     tool_support: true
     long_term_memory: true
     think_mode: false
-  - key: gemma-small
+  - key: gemma4:e4b
     model: gemma4:e4b-it-q4_K_M
     num_ctx: 16384
     tool_support: true
     long_term_memory: true
     think_mode: null
-  - key: planner
+  - key: qwen3:14b
     model: qwen3:14b-Q4_K_M # bonsai candidate
     num_ctx: 32768
     tool_support: true
     long_term_memory: true
     think_mode: true
-  - key: qwen
-    model: qwen3:14b-Q4_K_M
-    num_ctx: 32768
-    tool_support: true
-    long_term_memory: true
-    think_mode: null
 - key: notebook
   base_url: http://192.168.178.60:11434
   models:
