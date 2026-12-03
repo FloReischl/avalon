@@ -1,4 +1,3 @@
-"""Schemas returned by Avalon's typed MCP tools."""
 
 from app.mail.models import (
     BatchCategoryItem,
@@ -13,6 +12,7 @@ from app.mail.models import (
 from app.services.models import (
     MemoryResponse,
     MemorySearchResponse,
+    MemoryDeletionResponse,
     NewsContentResponse,
     NewsSearchResult,
     WebContentResponse,
