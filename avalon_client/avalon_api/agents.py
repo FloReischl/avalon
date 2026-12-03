@@ -1,7 +1,5 @@
 from ._base import ApiClientBase
-# from .models import AgentResponse
-from app.api.schemas import AgentResponse
-
+from .schemas import AgentResponse
 
 class AgentsClient(ApiClientBase):
     async def get_all(self, *, timeout: float | None = None) -> list[AgentResponse]: 

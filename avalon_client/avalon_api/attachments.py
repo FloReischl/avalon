@@ -1,4 +1,4 @@
-from app.api.schemas import AttachmentResponse
+from .schemas import AttachmentResponse
 
 from ._base import ApiClientBase
 

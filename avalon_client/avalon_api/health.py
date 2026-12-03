@@ -1,4 +1,4 @@
-from app.api.schemas import HealthResponse
+from .schemas import HealthResponse
 
 from ._base import ApiClientBase
 

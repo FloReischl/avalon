@@ -1,4 +1,4 @@
-from app.api.schemas import AuthorizationDecisionRequest, PendingAuthorizationRequestResponse
+from .schemas import AuthorizationDecisionRequest, PendingAuthorizationRequestResponse
 
 from ._base import ApiClientBase
 

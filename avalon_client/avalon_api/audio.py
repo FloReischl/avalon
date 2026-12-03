@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 
-from app.api.schemas import (
+from .schemas import (
     AudioCallStartRequest,
     AudioCallStatusResponse,
     AudioResponseRequest,

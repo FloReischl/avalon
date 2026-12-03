@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 
-from app.api.schemas import ChatRequest
+from .schemas import ChatRequest
 
 from ._base import ApiClientBase
 

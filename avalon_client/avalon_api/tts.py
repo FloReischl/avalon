@@ -1,4 +1,4 @@
-from app.api.schemas import TtsPlaybackEndedRequest, TtsRequest
+from .schemas import TtsPlaybackEndedRequest, TtsRequest
 
 from ._base import ApiClientBase
 

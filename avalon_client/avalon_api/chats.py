@@ -1,4 +1,4 @@
-from app.api.schemas import (
+from .schemas import (
     ChatDetailResponse, ChatSearchResponse, ChatSummaryResponse,
     ProactivePermissionResponse, ProactivePermissionUpdateRequest,
     RenameChatRequest, SetChatAgentRequest, SetChatAgentResponse, SetChatPinnedRequest,

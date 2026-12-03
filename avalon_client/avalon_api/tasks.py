@@ -1,4 +1,4 @@
-from app.api.schemas import ScheduledTaskRequest, ScheduledTaskResponse
+from .schemas import ScheduledTaskRequest, ScheduledTaskResponse
 
 from ._base import ApiClientBase
 

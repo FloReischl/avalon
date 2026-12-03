@@ -1,4 +1,4 @@
-from app.api.schemas import AgentTokenResponse, UiConfigResponse, UserSettingsUpdateRequest
+from .schemas import AgentTokenResponse, UiConfigResponse, UserSettingsUpdateRequest
 
 from ._base import ApiClientBase
 
