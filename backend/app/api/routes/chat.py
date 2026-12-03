@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.api.schemas import ChatRequest
+from app.api.schemas import ChatRequest, ChatStreamingResponse
 from app.commands.factory import build_command_registry
 from app.persistence.chat_repository import ChatRepository
 from app.persistence.authorization_repository import AuthorizationRepository
@@ -33,20 +33,6 @@ from app.state import get_audio_call_state
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
-
-
-class ChatStreamingResponse(StreamingResponse):
-    """Release a chat operation even when ASGI stops the response early."""
-
-    def __init__(self, *args, operation: ChatOperation, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        self._operation = operation
-
-    async def __call__(self, scope, receive, send) -> None:
-        try:
-            await super().__call__(scope, receive, send)
-        finally:
-            self._operation.release()
 
 
 def get_chat_service():

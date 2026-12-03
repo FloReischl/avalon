@@ -59,6 +59,6 @@ class AvalonClient:
 
 
 if __name__ == "__main__":
-    client = AvalonClient(agent_key="default", base_url="http://127.0.0.1:8095")
+    client = AvalonClient(agent_key="default")
     agents = asyncio.run(client.api.agents.get_all())
     print("done")

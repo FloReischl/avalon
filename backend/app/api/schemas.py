@@ -3,7 +3,24 @@
 from datetime import datetime
 from typing import Literal, Self
 
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
+
+from app.services.chat_operations import ChatOperation
+
+
+class ChatStreamingResponse(StreamingResponse):
+    """Release a chat operation even when ASGI stops the response early."""
+
+    def __init__(self, *args, operation: ChatOperation, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._operation = operation
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._operation.release()
 
 
 class HealthResponse(BaseModel):
@@ -362,6 +379,10 @@ class TtsPlaybackEndedRequest(BaseModel):
 class WorkflowRuntimeUpdateRequest(BaseModel):
     state: Literal["running", "pending", "completed", "failed", "aborted"] | None = None
     progress_content: list[str] | None = None
+
+
+class WorkflowRuntimeUpdateResponse(BaseModel):
+    changed: bool
 
 
 class WorkflowConfirmationRequest(BaseModel):
