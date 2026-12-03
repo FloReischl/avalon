@@ -31,5 +31,11 @@ from app.api.schemas import (
     AgentTokenResponse, 
     UiConfigResponse, 
     UserSettingsUpdateRequest,
+    WorkflowAgentMessageRequest,
+    WorkflowConfirmationRequest,
+    WorkflowConfirmationResponse,
+    WorkflowConfirmationSubmitRequest,
+    WorkflowRuntimeUpdateRequest,
+    WorkflowRuntimeUpdateResponse,
 )
 
