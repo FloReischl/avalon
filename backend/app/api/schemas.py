@@ -13,6 +13,15 @@ class HealthResponse(BaseModel):
     service: str
 
 
+class LogRecord(BaseModel):
+    sequence: int
+    line: str
+
+
+class LogSnapshot(BaseModel):
+    records: list[LogRecord]
+    sequence: int
+
 class UiSpriteRegionResponse(BaseModel):
     """One rectangular sprite region exposed to the frontend."""
 

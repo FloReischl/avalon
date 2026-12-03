@@ -7,19 +7,9 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.config import log_buffer
+from app.api.schemas import LogSnapshot, LogRecord
 
 router = APIRouter(prefix="/admin", tags=["admin"])
-
-
-class LogRecord(BaseModel):
-    sequence: int
-    line: str
-
-
-class LogSnapshot(BaseModel):
-    records: list[LogRecord]
-    sequence: int
-
 
 @router.get("/logs", response_model=LogSnapshot)
 async def get_logs() -> LogSnapshot:
