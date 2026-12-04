@@ -121,7 +121,7 @@ def test_workflow_confirmation_contracts_and_agent_message():
         assert await client.api.workflow_executions.get_pending_confirmations() is None
         assert await client.api.workflow_executions.request_confirmation(
             execution_id=7,
-            request=WorkflowConfirmationRequest(confirmation_schema={"title": "Confirm"}, rows=[]),
+            request=WorkflowConfirmationRequest(schema={"title": "Confirm"}, rows=[]),
         ) == [{"approved": True}]
         assert (await client.api.workflow_executions.update_runtime(
             execution_id=7, request=WorkflowRuntimeUpdateRequest(state="completed")
