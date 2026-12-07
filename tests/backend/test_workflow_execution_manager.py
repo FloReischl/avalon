@@ -22,7 +22,7 @@ def local_execution_manager(monkeypatch, tmp_path: Path):
     engine = create_database_engine(database_path)
     factory = create_session_factory(engine)
     with factory.begin() as session:
-        podcast = Agent(key="podcast", name="Iris", icon="🦉")
+        podcast = Agent(key="podcast", name="Hedy", icon="🦉")
         session.add(podcast)
         session.flush()
         default = session.scalar(select(Agent).where(Agent.key == "default"))
@@ -38,12 +38,12 @@ def local_execution_manager(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(
         manager_module,
         "WORKFLOWS_CONFIG_PATH",
-        Path("data/blueprints/user.flo/workflows.yaml"),
+        Path("deploy/blueprints/user.flo/workflows.yaml"),
     )
     monkeypatch.setattr(
         manager_module,
         "AGENTS_CONFIG_PATH",
-        Path("data/blueprints/user.flo/agents.yaml"),
+        Path("deploy/blueprints/user.flo/agents.yaml"),
     )
     monkeypatch.setattr(manager_module, "create_database_engine", lambda: engine)
     try:
@@ -58,7 +58,7 @@ def test_creates_persistent_execution_for_latest_matching_chat(
     manager, factory = local_execution_manager
 
     execution_id = manager.create_execution(
-        "Debug chat", "create-podcast-list", "Iris"
+        "Debug chat", "create-podcast-list", "Hedy"
     )
 
     with factory() as session:
@@ -103,7 +103,7 @@ def test_rejects_invalid_debug_context_without_partial_records(
     arguments = {
         "chat_title": "Debug chat",
         "workflow_key": "create-podcast-list",
-        "agent_name": "Iris",
+        "agent_name": "Hedy",
     }
     arguments.update(kwargs)
 
@@ -123,9 +123,13 @@ def test_rejects_configured_agent_missing_from_database(
         session.query(Chat).delete()
         session.query(Agent).where(Agent.key == "podcast").delete()
 
-    with pytest.raises(LookupError, match="Agent 'Iris' is not persisted."):
-        manager.create_execution("Debug chat", "create-podcast-list", "Iris")
+    with pytest.raises(LookupError, match="Agent 'Hedy' is not persisted."):
+        manager.create_execution("Debug chat", "create-podcast-list", "Hedy")
 
     with factory() as session:
         assert session.scalar(select(func.count()).select_from(TechnicalMessage)) == 0
         assert session.scalar(select(func.count()).select_from(WorkflowExecution)) == 0
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v", "-s", "--capture=no"])

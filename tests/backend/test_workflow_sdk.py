@@ -170,12 +170,12 @@ def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> No
         "mail.set_categories_batch": None,
     }
 
-    async def fake_call_tool(name: str, arguments: dict[str, object]) -> object:
+    async def fake_call_tool(_operation: str, name: str, arguments: dict[str, object], **_kwargs) -> object:
         calls.append((name, arguments))
         return results.get(name)
 
     client = workflow_client()
-    monkeypatch.setattr(client, "call_tool", fake_call_tool)
+    monkeypatch.setattr(client._avalon.http, "request_mcp_json", fake_call_tool)
     timestamp = datetime(2026, 10, 1, tzinfo=timezone.utc)
 
     assert asyncio.run(client.set_mail_provider("gmail")) is None
@@ -231,11 +231,11 @@ def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> No
 
 
 def test_mail_methods_preserve_mcp_errors(monkeypatch) -> None:
-    async def failing_call_tool(_name: str, _arguments: dict[str, object]) -> object:
+    async def failing_call_tool(_operation: str, _name: str, _arguments: dict[str, object], **_kwargs) -> object:
         raise RuntimeError("MCP denied the call")
 
     client = workflow_client()
-    monkeypatch.setattr(client, "call_tool", failing_call_tool)
+    monkeypatch.setattr(client._avalon.http, "request_mcp_json", failing_call_tool)
 
     with pytest.raises(RuntimeError, match="MCP denied the call"):
         asyncio.run(client.get_mail_categories())
@@ -244,12 +244,12 @@ def test_mail_methods_preserve_mcp_errors(monkeypatch) -> None:
 def test_mail_method_optional_parameters_use_the_mcp_defaults(monkeypatch) -> None:
     calls: list[tuple[str, dict[str, object]]] = []
 
-    async def fake_call_tool(name: str, arguments: dict[str, object]) -> object:
+    async def fake_call_tool(_operation: str, name: str, arguments: dict[str, object], **_kwargs) -> object:
         calls.append((name, arguments))
         return {"result": []} if name == "mail.get_messages" else {}
 
     client = workflow_client()
-    monkeypatch.setattr(client, "call_tool", fake_call_tool)
+    monkeypatch.setattr(client._avalon.http, "request_mcp_json", fake_call_tool)
 
     assert asyncio.run(client.get_mail_messages("INBOX")) == []
     assert asyncio.run(client.get_mail("message-1")) == {}
@@ -301,10 +301,14 @@ def test_audio_voice_and_typed_news_are_preserved(monkeypatch) -> None:
 
     client = workflow_client()
     call = AsyncMock(side_effect=[None, {"result": [{"title": "News", "url": "https://example.test", "teaser": "Text", "published_date": None, "score": 1}]}, {"result": [{"url": "https://example.test", "content": "Article"}]}])
-    monkeypatch.setattr(client, "call_tool", call)
+    monkeypatch.setattr(client._avalon.http, "request_mcp_json", call)
     asyncio.run(client.create_audio("Hallo", Path("/tmp/test.mp3"), "luise"))
     news = asyncio.run(client.web_news_search("topic"))
     content = asyncio.run(client.web_news_get_content("https://example.test", "topic"))
-    assert call.await_args_list[0].args == ("content.create-audio", {"content": "Hallo", "output_file": "/tmp/test.mp3", "voice": "luise"})
+    assert call.await_args_list[0].args == ("call_tool", "content.create-audio", {"content": "Hallo", "output_file": "/tmp/test.mp3", "voice": "luise"})
     assert isinstance(news[0], NewsSearchResult)
     assert isinstance(content[0], NewsContentResponse)
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v", "-s", "--capture=no"])

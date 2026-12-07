@@ -16,16 +16,16 @@ import httpx
 from pydantic import TypeAdapter
 
 from avalon_client import AvalonClient
-from avalon_client.api import AvalonApiClient
-from avalon_client.mcp import AvalonMcpClient
-from avalon_client.api.models import (
+from avalon_client.avalon_api import AvalonApiClient
+from avalon_client.avalon_mcp import AvalonMcpClient
+from app.api.schemas import (
     LlmTextMessage,
     LlmTextRequest,
     WorkflowAgentMessageRequest,
     WorkflowConfirmationRequest,
     WorkflowRuntimeUpdateRequest,
 )
-from avalon_client.mcp.models import BatchCategoryItem, MailProviderStats
+from app.mcp import BatchCategoryItem, MailProviderStats 
 from app.services.models import NewsContentResponse, NewsSearchResult
 
 from .confirmation import ConfirmationTable

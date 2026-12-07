@@ -15,7 +15,7 @@ import pytest
 from app.models_config import load_models_config
 from app.runtime.ollama import OllamaRuntime
 from avalon_client import AvalonClient
-from avalon_client.api.models import ChatRequest
+from app.api.schemas import ChatRequest
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 
 

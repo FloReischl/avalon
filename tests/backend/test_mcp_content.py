@@ -40,7 +40,7 @@ def test_content_create_audio_permission_allows_paths_in_scope() -> None:
 
 def test_content_create_audio_permission_items_and_formatting() -> None:
     permission = ContentCreateAudioPermission()
-    args = {"content": "Lorem ipsum", "output_file": "/tmp/avalon/audio/lorem.mp3"}
+    args = {"content": "Lorem ipsum", "output_file": "/tmp/avalon/audio/lorem.mp3", "voice": "default"}
 
     items = permission.items(args)
     assert items == ["/tmp/avalon/audio/lorem.mp3"]
@@ -111,3 +111,6 @@ async def test_mcp_call_denies_audio_creation_outside_scope(monkeypatch) -> None
         assert service.calls == []
     finally:
         current_agent_id.reset(token)
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v", "-s", "--capture=no"])

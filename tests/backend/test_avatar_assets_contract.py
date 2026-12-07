@@ -19,7 +19,7 @@ from app.user_config import initialize_user_config
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 BLUEPRINT_CONFIG = (
     PROJECT_ROOT
-    / "data"
+    / "deploy"
     / "blueprints"
     / "user.flo"
     / "config.yaml"

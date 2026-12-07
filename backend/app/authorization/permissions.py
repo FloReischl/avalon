@@ -291,7 +291,7 @@ class ContentCreateAudioPermission:
             return None
         output_file = approved_items[0]
         assert isinstance(output_file, str)
-        return {"content": original_arguments["content"], "output_file": output_file, "voice": original_arguments["voice"]}
+        return {"content": original_arguments["content"], "output_file": output_file, "voice": original_arguments.get("voice", "default")}
 
 
 class FileCopyPermission:
