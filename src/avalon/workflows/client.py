@@ -24,8 +24,6 @@ from avalon.shared.api_schemas import (
     WorkflowConfirmationRequest,
     WorkflowRuntimeUpdateRequest,
 )
-from avalon.backend.mcp import BatchCategoryItem, MailProviderStats 
-from avalon.shared.mail_models import Mail, MailAttachmentResponse, MailMessage
 from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
 
 from .confirmation import ConfirmationTable
@@ -89,6 +87,10 @@ class AvalonWorkflowClient:
         self._avalon = AvalonClient(**avalon_kwargs)
 
     @property
+    def client(self) -> AvalonClient:
+        return self._avalon
+
+    @property
     def api(self) -> AvalonApiClient:
         return self._avalon.api
 
@@ -123,97 +125,6 @@ class AvalonWorkflowClient:
     ) -> Any:
         return await self._avalon.http.request_mcp_json(
             "call_tool", name, arguments, timeout=self._timeout
-        )
-
-    async def set_mail_provider(self, provider: Literal["gmail", "mailbox"]) -> None:
-        await self._avalon.mcp.mail.set_provider(provider, timeout=self._timeout)
-
-    async def get_mail_provider_stats(self) -> dict[str, object]:
-        return TypeAdapter(MailProviderStats).dump_python(
-            await self._avalon.mcp.mail.get_provider_stats(timeout=self._timeout), mode="json"
-        )
-
-    async def get_mail_messages(
-        self,
-        category: str,
-        *,
-        since: datetime | None = None,
-        before: datetime | None = None,
-    ) -> list[dict[str, object]]:
-        messages = await self._avalon.mcp.mail.get_messages(
-            category, since, before, timeout=self._timeout
-        )
-        return TypeAdapter(list[MailMessage]).dump_python(messages, mode="json")
-
-    async def get_mail_messages_by_thread(
-        self,
-        thread_id: str,
-    ) -> list[dict[str, object]]:
-        messages = await self._avalon.mcp.mail.get_messages_by_thread(
-            thread_id, timeout=self._timeout
-        )
-        return TypeAdapter(list[MailMessage]).dump_python(messages, mode="json")
-
-    async def get_mail(
-        self,
-        message_id: str,
-        *,
-        as_text: bool = True,
-    ) -> dict[str, object]:
-        result = await self._avalon.mcp.mail.get_mail(
-            message_id, as_text, timeout=self._timeout
-        )
-        return TypeAdapter(Mail).dump_python(result, mode="json")
-
-    async def get_mail_attachment(
-        self,
-        message_id: str,
-        attachment_id: str,
-    ) -> dict[str, str]:
-        result = await self._avalon.mcp.mail.get_attachment(
-            message_id, attachment_id, timeout=self._timeout
-        )
-        return TypeAdapter(MailAttachmentResponse).dump_python(result, mode="json")
-
-    async def get_mail_categories(self) -> list[str]:
-        return await self._avalon.mcp.mail.get_categories(timeout=self._timeout)
-
-    async def create_mail_categories(self, categories: list[str]) -> None:
-        await self._avalon.mcp.mail.create_categories(categories, timeout=self._timeout)
-
-    async def set_mail_categories(
-        self,
-        message_id: str,
-        categories: list[str],
-        *,
-        archive: bool = False,
-        mark_unread: bool | None = None,
-    ) -> None:
-        await self._avalon.mcp.mail.set_categories(
-            message_id, categories, archive, mark_unread, timeout=self._timeout
-        )
-
-    async def set_mail_categories_batch(
-        self,
-        items: list[MailCategoriesBatchItem] | list[dict[str, Any]],
-    ) -> None:
-        serialized_items = [
-            BatchCategoryItem(**
-                item.to_dict() if isinstance(item, MailCategoriesBatchItem) else item
-            )
-            for item in items
-        ]
-        await self._avalon.mcp.mail.set_categories_batch(
-            serialized_items, timeout=self._timeout
-        )
-
-    async def unset_mail_categories(
-        self,
-        message_id: str,
-        categories: list[str],
-    ) -> None:
-        await self._avalon.mcp.mail.unset_categories(
-            message_id, categories, timeout=self._timeout
         )
 
     async def llm(

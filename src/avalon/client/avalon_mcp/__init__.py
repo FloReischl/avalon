@@ -9,6 +9,16 @@ from .music import MusicClient
 from .web import WebClient
 from .workflow import WorkflowClient
 
+from avalon.shared.mail_models import (
+    MailMessage,
+    MailSender,
+    MailAttachment,
+    MailAttachmentContent,
+    MailAttachmentResponse,
+    Mail,
+    MailProviderStats,
+    BatchCategoryItem,
+)
 
 class AvalonMcpClient:
     """Namespace for Avalon's typed MCP tools."""
