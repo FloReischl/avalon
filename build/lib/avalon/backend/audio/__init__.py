@@ -1,2 +1,0 @@
-"""Native audio input boundaries."""
-

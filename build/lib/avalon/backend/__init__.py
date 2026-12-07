@@ -1,2 +1,0 @@
-"""Avalon backend package."""
-
