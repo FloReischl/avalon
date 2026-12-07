@@ -1,0 +1,217 @@
+"""HTTP adapter for the Audio8 Docker text-to-speech service."""
+
+from __future__ import annotations
+
+import asyncio
+from io import BytesIO
+import subprocess
+import time
+import wave
+
+import httpx
+
+from avalon.backend.tts.base import get_voice_name
+from avalon.backend.tts.kokoro import _remove_emojis
+from avalon.backend.user_config import get_user_config
+
+
+_CONTAINER_NAME = "avalon-audio8"
+_IMAGE_NAME = "avalon-audio8:latest"
+_CONTAINER_PORT = 8000
+_MAX_CHUNK_LENGTH = 600
+_READINESS_TIMEOUT_SECONDS = 60
+
+
+def _split_text(text: str, separator: str) -> list[str]:
+    return [part.strip() for part in text.split(separator) if part.strip()]
+
+
+def _split_at_boundary(text: str, separator: str) -> list[str]:
+    parts = text.split(separator)
+    boundaries = [f"{part}{separator}".strip() for part in parts[:-1]]
+    if parts[-1].strip():
+        boundaries.append(parts[-1].strip())
+    return [part for part in boundaries if part]
+
+
+def _split_long_part(text: str) -> list[str]:
+    """Split one oversized text part using the specified boundary priority."""
+    if len(text) <= _MAX_CHUNK_LENGTH:
+        return [text]
+
+    for separator in (". ", "! ", "? ", ", "):
+        parts = _split_at_boundary(text, separator)
+        if len(parts) > 1:
+            result: list[str] = []
+            for part in parts:
+                result.extend(_split_long_part(part))
+            return result
+
+    words = text.split()
+    chunks: list[str] = []
+    current = ""
+    for word in words:
+        if current and len(current) + 1 + len(word) > _MAX_CHUNK_LENGTH:
+            chunks.append(current)
+            current = word
+        elif current:
+            current = f"{current} {word}"
+        else:
+            current = word
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def split_into_chunks(text: str) -> list[str]:
+    """Return ordered Audio8 chunks, preferring paragraphs and sentences."""
+    parts: list[str] = []
+    for paragraph in _split_text(text, "\n\n"):
+        parts.extend(_split_long_part(paragraph))
+
+    chunks: list[str] = []
+    current = ""
+    for part in parts:
+        if current and len(current) + 1 + len(part) > _MAX_CHUNK_LENGTH:
+            chunks.append(current)
+            current = part
+        elif current:
+            current = f"{current} {part}"
+        else:
+            current = part
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _combine_wavs(wavs: list[bytes]) -> bytes:
+    if not wavs:
+        raise RuntimeError("Audio8 produced no audio.")
+
+    output = BytesIO()
+    parameters: tuple[int, int, int, str, str] | None = None
+    frames: list[bytes] = []
+    try:
+        for audio in wavs:
+            with wave.open(BytesIO(audio), "rb") as source:
+                current = source.getparams()
+                if parameters is None:
+                    parameters = current
+                elif current[:3] != parameters[:3]:
+                    raise RuntimeError("Audio8 WAV responses have incompatible formats.")
+                frames.append(source.readframes(source.getnframes()))
+
+        with wave.open(output, "wb") as target:
+            assert parameters is not None
+            target.setparams(parameters)
+            for chunk_frames in frames:
+                target.writeframes(chunk_frames)
+    except wave.Error as error:
+        raise RuntimeError("Audio8 returned invalid WAV audio.") from error
+    return output.getvalue()
+
+
+class Audio8TextToSpeech:
+    """Generate speech through the locally managed Audio8 container."""
+
+    def __init__(self, *, host: str | None = None, port: int | None = None) -> None:
+        self._host = host
+        self._port = port
+
+    async def synthesize(self, text: str, voice: str) -> bytes:
+        text = _remove_emojis(text)
+        if not text.strip():
+            raise ValueError("TTS text must not be empty.")
+
+        chunks = split_into_chunks(text)
+        if not chunks:
+            raise ValueError("TTS text must not be empty.")
+
+        voice_name = get_voice_name(voice)
+
+        await self._ensure_ready()
+        wavs = [await self._synthesize_chunk(chunk, voice_name) for chunk in chunks]
+        return _combine_wavs(wavs)
+
+    async def unload(self) -> None:
+        if await self._container_status() == "true":
+            await self._docker("docker", "stop", _CONTAINER_NAME)
+
+    async def _ensure_ready(self) -> None:
+        status = await self._container_status()
+        if status == "true":
+            pass
+        elif status == "false":
+            await self._docker("docker", "start", _CONTAINER_NAME)
+        else:
+            host, port = self._address()
+            await self._docker(
+                "docker", "run", "--detach", "--volume",
+                "/var/lib/models/Audio8-TTS-Realistic-0.6b:/opt/models/audio8:ro",
+                "--name", _CONTAINER_NAME, "--gpus", "all", "--publish",
+                f"{host}:{port}:{_CONTAINER_PORT}", _IMAGE_NAME,
+            )
+        await self._wait_until_ready()
+
+    async def _container_status(self) -> str | None:
+        try:
+            result = await asyncio.to_thread(
+                subprocess.run,
+                ["docker", "container", "inspect", "--format", "{{.State.Running}}", _CONTAINER_NAME],
+                capture_output=True,
+                text=True,
+            )
+        except FileNotFoundError as error:
+            raise RuntimeError("Docker CLI is unavailable.") from error
+        if result.returncode == 0:
+            return result.stdout.strip()
+        if "No such container" in result.stderr:
+            return None
+        raise RuntimeError(f"Unable to inspect Audio8 container: {result.stderr.strip()}")
+
+    async def _docker(self, *command: str) -> None:
+        try:
+            await asyncio.to_thread(
+                subprocess.run, list(command), check=True, capture_output=True, text=True
+            )
+        except FileNotFoundError as error:
+            raise RuntimeError("Docker CLI is unavailable.") from error
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(
+                f"Audio8 Docker command failed: {error.stderr.strip() or error.stdout.strip()}"
+            ) from error
+
+    def _address(self) -> tuple[str, int]:
+        if self._host is None or self._port is None:
+            config = get_user_config().tts.audio8
+            return config.host, config.port
+        return self._host, self._port
+
+    def _url(self, path: str) -> str:
+        host, port = self._address()
+        return f"http://{host}:{port}{path}"
+
+    async def _wait_until_ready(self) -> None:
+        deadline = time.monotonic() + _READINESS_TIMEOUT_SECONDS
+        async with httpx.AsyncClient() as client:
+            while time.monotonic() < deadline:
+                try:
+                    response = await client.get(self._url("/health"), timeout=1)
+                    if response.status_code == 200:
+                        return
+                except httpx.HTTPError:
+                    pass
+                await asyncio.sleep(1)
+        raise RuntimeError("Audio8 container did not become ready within 60 seconds.")
+
+    async def _synthesize_chunk(self, text: str, voice: str = "default") -> bytes:
+        async with httpx.AsyncClient(timeout=None) as client:
+            try:
+                # response = await client.post(self._url("/synthesize"), json={"text": text})
+                response = await client.post(self._url("/synthesize"), json={"text": text, "voice": voice})
+                response.raise_for_status()
+            except httpx.HTTPError as error:
+                raise RuntimeError(f"Audio8 synthesis request failed: {error}") from error
+        if not response.content:
+            raise RuntimeError("Audio8 returned empty audio.")
+        return response.content

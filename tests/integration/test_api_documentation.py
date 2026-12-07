@@ -219,3 +219,6 @@ async def test_generate_api_documentation() -> None:
         assert (API_DOCS_DIR / "mcp.md").stat().st_size > 0
     finally:
         application.state.workflow_engine.dispose()
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v", "-s", "--capture=no"])

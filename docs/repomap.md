@@ -9,199 +9,275 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ├── AGENTS.md
 ├── AIDER_INSTRUCTIONS.md
 ├── .aider.model.settings.yml
-├── alembic
-│   ├── env.py
-│   ├── script.py.mako
-│   └── versions
-│       ├── 0001_create_chat_schema.py
-│       ├── 0002_add_auto_title_attempted.py
-│       ├── 0003_add_chat_pinned.py
-│       ├── 0004_add_context_compression_state.py
-│       ├── 0005_add_authorization_schema.py
-│       ├── 0006_reconcile_agent_permission_identity.py
-│       ├── 0007_add_attachments.py
-│       ├── 0008_add_workflow_executions.py
-│       ├── 0009_generalize_conversation_messages.py
-│       ├── 0010_remove_workflow_runtime_token.py
-│       ├── 0011_add_agent_name.py
-│       ├── 0012_remove_principal_entity.py
-│       ├── 0013_add_agent_icon.py
-│       ├── 0014_add_message_agent_id.py
-│       ├── 0015_add_web_read_history.py
-│       ├── 0016_technical_messages.py
-│       ├── 0017_add_scheduled_tasks.py
-│       ├── 0018_add_task_message_sources.py
-│       ├── 0019_add_chat_task_unread_status.py
-│       ├── 0020_add_chat_search.py
-│       └── 0021_add_agent_memories.py
-├── backend
-│   └── app
-│       ├── agents_config.py
-│       ├── api
-│       │   ├── __init__.py
-│       │   ├── router.py
-│       │   ├── routes
-│       │   │   ├── agents.py
-│       │   │   ├── assets.py
-│       │   │   ├── attachments.py
-│       │   │   ├── audio.py
-│       │   │   ├── authorization.py
-│       │   │   ├── chat.py
-│       │   │   ├── chats.py
-│       │   │   ├── events.py
-│       │   │   ├── health.py
-│       │   │   ├── __init__.py
-│       │   │   ├── llm.py
-│       │   │   ├── runtime.py
-│       │   │   ├── tasks.py
-│       │   │   ├── tts.py
-│       │   │   ├── ui.py
-│       │   │   └── workflows.py
-│       │   └── schemas.py
-│       ├── application
-│       │   ├── chat_service.py
-│       │   └── __init__.py
-│       ├── audio
-│       │   ├── capture.py
-│       │   ├── __init__.py
-│       │   └── input.py
-│       ├── authorization
-│       │   ├── exceptions.py
-│       │   ├── guard.py
-│       │   ├── __init__.py
-│       │   ├── permissions.py
-│       │   ├── requests.py
-│       │   ├── runtime.py
-│       │   └── types.py
-│       ├── avatars_config.py
-│       ├── commands
-│       │   ├── agent.py
-│       │   ├── avatar_set.py
-│       │   ├── base.py
-│       │   ├── factory.py
-│       │   ├── help.py
-│       │   ├── __init__.py
-│       │   ├── llm_set.py
-│       │   ├── parser.py
-│       │   └── registry.py
-│       ├── config.py
-│       ├── __init__.py
-│       ├── mail
-│       │   ├── body.py
-│       │   ├── gmail.py
-│       │   ├── __init__.py
-│       │   ├── manager.py
-│       │   ├── models.py
-│       │   └── providers.py
-│       ├── main.py
-│       ├── mcp
-│       │   ├── client.py
-│       │   ├── content.py
-│       │   ├── file.py
-│       │   ├── __init__.py
-│       │   ├── mail.py
-│       │   ├── memories.py
-│       │   ├── music.py
-│       │   ├── security.py
-│       │   ├── server.py
-│       │   ├── web.py
-│       │   └── workflow.py
-│       ├── models_config.py
-│       ├── music
-│       │   ├── __init__.py
-│       │   ├── player.py
-│       │   └── playlist.py
-│       ├── persistence
-│       │   ├── attachment_repository.py
-│       │   ├── authorization_repository.py
-│       │   ├── chat_repository.py
-│       │   ├── database.py
-│       │   ├── migrations.py
-│       │   ├── models.py
-│       │   ├── memory_repository.py
-│       │   ├── music_repository.py
-│       │   ├── scheduled_task_repository.py
-│       │   └── workflow_execution_repository.py
-│       ├── runtime
-│       │   ├── base.py
-│       │   ├── __init__.py
-│       │   ├── llama_cpp.py
-│       │   └── ollama.py
-│       ├── services
-│       │   ├── attachments.py
-│       │   ├── chat_events.py
-│       │   ├── audio_call.py
-│       │   ├── audio_creation.py
-│       │   ├── audio_text_chat.py
-│       │   ├── chat.py
-│       │   ├── context_compression.py
-│       │   ├── file_copy.py
-│       │   ├── embeddings.py
-│       │   ├── memories.py
-│       │   ├── models.py
-│       │   ├── music.py
-│       │   ├── notification_hub.py
-│       │   ├── tool_runner.py
-│       │   ├── tavily_news.py
-│       │   ├── tts.py
-│       │   ├── web_content.py
-│       │   ├── web_search.py
-│       │   ├── workflow_events.py
-│       │   └── workflows.py
-│       ├── secrets_config.py
-│       ├── state.py
-│       ├── stt
-│       │   ├── __init__.py
-│       │   └── whisper.py
-│       ├── tts
-│       │   ├── base.py
-│       │   ├── chatterbox.py
-│       │   ├── factory.py
-│       │   ├── __init__.py
-│       │   └── kokoro.py
-│       ├── user_config.py
-│       ├── user_settings.py
-│       ├── workflow_confirmations.py
-│       └── workflows_config.py
+├── build
+│   └── lib
+│       └── avalon
+│           ├── alembic
+│           │   ├── env.py
+│           │   ├── script.py.mako
+│           │   └── versions
+│           │       ├── 0001_create_chat_schema.py
+│           │       ├── 0002_add_auto_title_attempted.py
+│           │       ├── 0003_add_chat_pinned.py
+│           │       ├── 0004_add_context_compression_state.py
+│           │       ├── 0005_add_authorization_schema.py
+│           │       ├── 0006_reconcile_agent_permission_identity.py
+│           │       ├── 0007_add_attachments.py
+│           │       ├── 0008_add_workflow_executions.py
+│           │       ├── 0009_generalize_conversation_messages.py
+│           │       ├── 0010_remove_workflow_runtime_token.py
+│           │       ├── 0011_add_agent_name.py
+│           │       ├── 0012_remove_principal_entity.py
+│           │       ├── 0013_add_agent_icon.py
+│           │       ├── 0014_add_message_agent_id.py
+│           │       ├── 0015_add_web_read_history.py
+│           │       ├── 0016_technical_messages.py
+│           │       ├── 0017_add_scheduled_tasks.py
+│           │       ├── 0018_add_task_message_sources.py
+│           │       ├── 0019_add_chat_task_unread_status.py
+│           │       ├── 0020_add_chat_search.py
+│           │       └── 0021_add_agent_memories.py
+│           ├── backend
+│           │   ├── agents_config.py
+│           │   ├── api
+│           │   │   ├── __init__.py
+│           │   │   ├── router.py
+│           │   │   ├── routes
+│           │   │   │   ├── admin.py
+│           │   │   │   ├── agents.py
+│           │   │   │   ├── assets.py
+│           │   │   │   ├── attachments.py
+│           │   │   │   ├── audio.py
+│           │   │   │   ├── authorization.py
+│           │   │   │   ├── chat.py
+│           │   │   │   ├── chats.py
+│           │   │   │   ├── events.py
+│           │   │   │   ├── health.py
+│           │   │   │   ├── __init__.py
+│           │   │   │   ├── llm.py
+│           │   │   │   ├── runtime.py
+│           │   │   │   ├── tasks.py
+│           │   │   │   ├── tts.py
+│           │   │   │   ├── ui.py
+│           │   │   │   └── workflows.py
+│           │   │   └── schemas.py
+│           │   ├── application
+│           │   │   ├── chat_service.py
+│           │   │   └── __init__.py
+│           │   ├── audio
+│           │   │   ├── capture.py
+│           │   │   ├── __init__.py
+│           │   │   └── input.py
+│           │   ├── authorization
+│           │   │   ├── exceptions.py
+│           │   │   ├── guard.py
+│           │   │   ├── __init__.py
+│           │   │   ├── permissions.py
+│           │   │   ├── requests.py
+│           │   │   ├── runtime.py
+│           │   │   └── types.py
+│           │   ├── avatars_config.py
+│           │   ├── commands
+│           │   │   ├── agent.py
+│           │   │   ├── avatar_set.py
+│           │   │   ├── base.py
+│           │   │   ├── factory.py
+│           │   │   ├── help.py
+│           │   │   ├── __init__.py
+│           │   │   ├── llm_set.py
+│           │   │   ├── parser.py
+│           │   │   └── registry.py
+│           │   ├── config.py
+│           │   ├── __init__.py
+│           │   ├── mail
+│           │   │   ├── body.py
+│           │   │   ├── gmail.py
+│           │   │   ├── __init__.py
+│           │   │   ├── manager.py
+│           │   │   ├── models.py
+│           │   │   └── providers.py
+│           │   ├── main.py
+│           │   ├── mcp
+│           │   │   ├── client.py
+│           │   │   ├── content.py
+│           │   │   ├── file.py
+│           │   │   ├── __init__.py
+│           │   │   ├── mail.py
+│           │   │   ├── memories.py
+│           │   │   ├── music.py
+│           │   │   ├── security.py
+│           │   │   ├── server.py
+│           │   │   ├── web.py
+│           │   │   └── workflow.py
+│           │   ├── models_config.py
+│           │   ├── music
+│           │   │   ├── __init__.py
+│           │   │   ├── player.py
+│           │   │   └── playlist.py
+│           │   ├── persistence
+│           │   │   ├── attachment_repository.py
+│           │   │   ├── authorization_repository.py
+│           │   │   ├── chat_repository.py
+│           │   │   ├── database.py
+│           │   │   ├── memory_repository.py
+│           │   │   ├── migrations.py
+│           │   │   ├── models.py
+│           │   │   ├── music_repository.py
+│           │   │   ├── scheduled_task_repository.py
+│           │   │   ├── web_read_history_repository.py
+│           │   │   └── workflow_execution_repository.py
+│           │   ├── runtime
+│           │   │   ├── base.py
+│           │   │   ├── __init__.py
+│           │   │   ├── llama_cpp.py
+│           │   │   └── ollama.py
+│           │   ├── secrets_config.py
+│           │   ├── services
+│           │   │   ├── agent_assignment.py
+│           │   │   ├── attachments.py
+│           │   │   ├── audio_call.py
+│           │   │   ├── audio_creation.py
+│           │   │   ├── audio_text_chat.py
+│           │   │   ├── avatar_events.py
+│           │   │   ├── chat_events.py
+│           │   │   ├── chat_operations.py
+│           │   │   ├── chat.py
+│           │   │   ├── context_compression.py
+│           │   │   ├── embeddings.py
+│           │   │   ├── file_copy.py
+│           │   │   ├── memories.py
+│           │   │   ├── models.py
+│           │   │   ├── music.py
+│           │   │   ├── notification_hub.py
+│           │   │   ├── scheduled_task_executor.py
+│           │   │   ├── scheduled_tasks.py
+│           │   │   ├── tavily_news.py
+│           │   │   ├── tool_runner.py
+│           │   │   ├── tts.py
+│           │   │   ├── web_content.py
+│           │   │   ├── web_search.py
+│           │   │   ├── workflow_events.py
+│           │   │   └── workflows.py
+│           │   ├── state.py
+│           │   ├── stt
+│           │   │   ├── __init__.py
+│           │   │   └── whisper.py
+│           │   ├── tts
+│           │   │   ├── audio8.py
+│           │   │   ├── base.py
+│           │   │   ├── chatterbox.py
+│           │   │   ├── factory.py
+│           │   │   ├── __init__.py
+│           │   │   └── kokoro.py
+│           │   ├── user_config.py
+│           │   ├── user_settings.py
+│           │   ├── workflow_confirmations.py
+│           │   └── workflows_config.py
+│           ├── client
+│           │   ├── avalon_api
+│           │   │   ├── admin.py
+│           │   │   ├── agents.py
+│           │   │   ├── assets.py
+│           │   │   ├── attachments.py
+│           │   │   ├── audio.py
+│           │   │   ├── authorization.py
+│           │   │   ├── _base.py
+│           │   │   ├── chat.py
+│           │   │   ├── chats.py
+│           │   │   ├── health.py
+│           │   │   ├── __init__.py
+│           │   │   ├── llm.py
+│           │   │   ├── runtime.py
+│           │   │   ├── schemas.py
+│           │   │   ├── tasks.py
+│           │   │   ├── tts.py
+│           │   │   ├── ui.py
+│           │   │   └── workflow_executions.py
+│           │   ├── avalon_mcp
+│           │   │   ├── _base.py
+│           │   │   ├── content.py
+│           │   │   ├── file.py
+│           │   │   ├── __init__.py
+│           │   │   ├── mail.py
+│           │   │   ├── memories.py
+│           │   │   ├── models.py
+│           │   │   ├── music.py
+│           │   │   ├── web.py
+│           │   │   └── workflow.py
+│           │   ├── client.py
+│           │   ├── http.py
+│           │   └── __init__.py
+│           ├── __init__.py
+│           ├── shared
+│           │   ├── api_schemas.py
+│           │   ├── config.py
+│           │   ├── __init__.py
+│           │   ├── mail_models.py
+│           │   └── service_models.py
+│           └── workflows
+│               ├── client.py
+│               ├── confirmation.py
+│               ├── confirmation-test.py
+│               ├── create-podcast-list.py
+│               ├── execution_manager.py
+│               ├── gmail-organizer.py
+│               ├── __init__.py
+│               ├── news-flash.py
+│               ├── run_workflow_local.py
+│               ├── test_mcp_create_audio.py
+│               └── test-workflow.py
 ├── .clinerules
-├── data
+├── .codex
+│   ├── avalon-coder.md
+│   └── avalon-reviewer.md
 ├── deploy
 │   ├── audio8
 │   │   ├── app.py
 │   │   ├── Dockerfile
 │   │   ├── requirements.txt
-│   │   └── voice_profile.pt
-│   └── blueprints
-│       ├── desktop
-│       │   └── avalon.desktop
-│       └── user
-│           ├── agents
-│           │   ├── frieda
-│           │   │   └── portrait.png
-│           │   ├── hedwig
-│           │   │   └── portrait.png
-│           │   └── mai-ling
-│           │       └── portrait.png
-│           ├── agents.yaml
-│           ├── assets
-│           │   └── unknown-portrait.png
-│           ├── avalon.sqlite
-│           ├── avatars
-│           │   └── standard
-│           │       ├── bend-forward.png
-│           │       ├── greeting.wav
-│           │       ├── listening.png
-│           │       ├── speaking.png
-│           │       ├── standard.png
-│           │       └── thinking.png
-│           ├── avatars.yaml
-│           ├── config.yaml
-│           ├── models.yaml
-│           ├── user
-│           │   └── user-portrait.png
-│           ├── user-settings.yaml
-│           └── workflows.yaml
+│   │   └── voices
+│   │       ├── annett.pt
+│   │       ├── default.pt
+│   │       ├── gabriele.pt
+│   │       ├── josie.pt
+│   │       └── luise.pt
+│   ├── blueprints
+│   │   ├── desktop
+│   │   │   └── avalon.desktop
+│   │   └── user
+│   │       ├── agents
+│   │       │   ├── christl
+│   │       │   │   └── portrait.png
+│   │       │   ├── dorothea
+│   │       │   │   └── portrait.png
+│   │       │   ├── frieda
+│   │       │   │   └── portrait.png
+│   │       │   ├── iris
+│   │       │   │   └── portrait.png
+│   │       │   └── kassandra
+│   │       │       └── portrait.png
+│   │       ├── agents.yaml
+│   │       ├── assets
+│   │       │   └── unknown-portrait.png
+│   │       ├── avalon.sqlite
+│   │       ├── avatars
+│   │       │   └── frieda
+│   │       │       ├── bend-forward.png
+│   │       │       ├── default.png
+│   │       │       ├── greeting.wav
+│   │       │       ├── listening.png
+│   │       │       ├── speaking.png
+│   │       │       └── thinking.png
+│   │       ├── avatars.yaml
+│   │       ├── config.yaml
+│   │       ├── models.yaml
+│   │       ├── user
+│   │       │   └── user-portrait.png
+│   │       ├── user-settings.yaml
+│   │       └── workflows.yaml
 │   ├── build_audio8_container.sh
+│   ├── dev
+│   │   └── install-editable-avalon.sh
 │   └── install-desktop-entry.sh
 ├── docs
 │   ├── adrs
@@ -227,6 +303,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   ├── p2c-how-to.md
 │   ├── pm
 │   │   └── way-of-working.md
+│   ├── readme
+│   │   └── screenshot1.png
 │   ├── repomap.md
 │   └── req
 │       ├── authorization-model.ods
@@ -247,19 +325,20 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── assets
 │   │   │   └── watermark.png
 │   │   ├── ChatWindow.vue
-│   │   ├── ManagementWindow.vue
 │   │   ├── components
 │   │   │   ├── confirmationGridModel.ts
 │   │   │   ├── ConfirmationGrid.vue
 │   │   │   ├── MarkdownComposerEditor.vue
 │   │   │   ├── MarkdownComposer.vue
 │   │   │   ├── MarkdownMessage.vue
+│   │   │   ├── TaskEditor.vue
+│   │   │   ├── TasksView.vue
 │   │   │   └── WorkflowDecorator.vue
 │   │   ├── composables
 │   │   │   └── useTransientChat.ts
-│   │   ├── ConfirmationWindow.vue
 │   │   ├── env.d.ts
 │   │   ├── main.ts
+│   │   ├── ManagementWindow.vue
 │   │   ├── services
 │   │   │   ├── agents.ts
 │   │   │   ├── appLifecycle.ts
@@ -292,6 +371,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ├── playwright.config.ts
 ├── pyproject.toml
 ├── README.md
+├── .rgignore
 ├── scripts
 │   ├── aider
 │   │   ├── gemini-lite.sh
@@ -316,18 +396,38 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   ├── others
 │   │   ├── adrs.sh
 │   │   ├── all-code.sh
-│   │   ├── config_overwrite.sh
+│   │   ├── config_flo.sh
+│   │   ├── lines-of-code.sh
 │   │   ├── start-backend.sh
-│   │   └── start-frontend.sh
+│   │   ├── start-frontend.sh
+│   │   └── x_config_ingrid.sh
 │   ├── p2c.py
 │   ├── patch.sh
 │   ├── repomap-file-tree.sh
+│   ├── run-coder.sh
+│   ├── run-fix-findings.sh
+│   ├── run-init.sh
+│   ├── run-reviewer.sh
 │   └── start-tauri.sh
+├── .serena
+│   ├── memories
+│   │   └── memory_maintenance.md
+│   └── project.yml
 ├── spikes
 │   ├── audio8
+│   │   ├── annett_moeller.pt
+│   │   ├── annett_moeller.txt
+│   │   ├── annett_moeller.wav
+│   │   ├── gabriele_pietermann.pt
+│   │   ├── gabriele_pietermann.txt
+│   │   ├── gabriele_pietermann.wav
+│   │   ├── josie.pt
+│   │   ├── josie.txt
+│   │   ├── josie.wav
+│   │   ├── luise_helm.pt
+│   │   ├── luise_helm.txt
+│   │   ├── luise_helm.wav
 │   │   ├── README.md
-│   │   ├── reference1.txt
-│   │   ├── reference1.wav
 │   │   ├── requirements.txt
 │   │   └── run.py
 │   ├── imaplib
@@ -335,6 +435,10 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── spike-results.md
 │   │   ├── test_gmail_read.py
 │   │   └── test_mailbox_read.py
+│   ├── tavily
+│   │   ├── README.md
+│   │   ├── results.txt
+│   │   └── tavily_news_extract_spike.py
 │   ├── tts_comparison
 │   │   ├── config.json
 │   │   ├── __init__.py
@@ -346,6 +450,220 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── requirements.txt
 │       ├── test_transcribe.py
 │       └── transcribe.py
+├── src
+│   └── avalon
+│       ├── alembic
+│       │   ├── env.py
+│       │   ├── script.py.mako
+│       │   └── versions
+│       │       ├── 0001_create_chat_schema.py
+│       │       ├── 0002_add_auto_title_attempted.py
+│       │       ├── 0003_add_chat_pinned.py
+│       │       ├── 0004_add_context_compression_state.py
+│       │       ├── 0005_add_authorization_schema.py
+│       │       ├── 0006_reconcile_agent_permission_identity.py
+│       │       ├── 0007_add_attachments.py
+│       │       ├── 0008_add_workflow_executions.py
+│       │       ├── 0009_generalize_conversation_messages.py
+│       │       ├── 0010_remove_workflow_runtime_token.py
+│       │       ├── 0011_add_agent_name.py
+│       │       ├── 0012_remove_principal_entity.py
+│       │       ├── 0013_add_agent_icon.py
+│       │       ├── 0014_add_message_agent_id.py
+│       │       ├── 0015_add_web_read_history.py
+│       │       ├── 0016_technical_messages.py
+│       │       ├── 0017_add_scheduled_tasks.py
+│       │       ├── 0018_add_task_message_sources.py
+│       │       ├── 0019_add_chat_task_unread_status.py
+│       │       ├── 0020_add_chat_search.py
+│       │       └── 0021_add_agent_memories.py
+│       ├── backend
+│       │   ├── agents_config.py
+│       │   ├── api
+│       │   │   ├── __init__.py
+│       │   │   ├── router.py
+│       │   │   ├── routes
+│       │   │   │   ├── admin.py
+│       │   │   │   ├── agents.py
+│       │   │   │   ├── assets.py
+│       │   │   │   ├── attachments.py
+│       │   │   │   ├── audio.py
+│       │   │   │   ├── authorization.py
+│       │   │   │   ├── chat.py
+│       │   │   │   ├── chats.py
+│       │   │   │   ├── events.py
+│       │   │   │   ├── health.py
+│       │   │   │   ├── __init__.py
+│       │   │   │   ├── llm.py
+│       │   │   │   ├── runtime.py
+│       │   │   │   ├── tasks.py
+│       │   │   │   ├── tts.py
+│       │   │   │   ├── ui.py
+│       │   │   │   └── workflows.py
+│       │   │   └── schemas.py
+│       │   ├── application
+│       │   │   ├── chat_service.py
+│       │   │   └── __init__.py
+│       │   ├── audio
+│       │   │   ├── capture.py
+│       │   │   ├── __init__.py
+│       │   │   └── input.py
+│       │   ├── authorization
+│       │   │   ├── exceptions.py
+│       │   │   ├── guard.py
+│       │   │   ├── __init__.py
+│       │   │   ├── permissions.py
+│       │   │   ├── requests.py
+│       │   │   ├── runtime.py
+│       │   │   └── types.py
+│       │   ├── avatars_config.py
+│       │   ├── commands
+│       │   │   ├── agent.py
+│       │   │   ├── avatar_set.py
+│       │   │   ├── base.py
+│       │   │   ├── factory.py
+│       │   │   ├── help.py
+│       │   │   ├── __init__.py
+│       │   │   ├── llm_set.py
+│       │   │   ├── parser.py
+│       │   │   └── registry.py
+│       │   ├── config.py
+│       │   ├── __init__.py
+│       │   ├── mail
+│       │   │   ├── body.py
+│       │   │   ├── gmail.py
+│       │   │   ├── __init__.py
+│       │   │   ├── manager.py
+│       │   │   └── providers.py
+│       │   ├── main.py
+│       │   ├── mcp
+│       │   │   ├── client.py
+│       │   │   ├── content.py
+│       │   │   ├── file.py
+│       │   │   ├── __init__.py
+│       │   │   ├── mail.py
+│       │   │   ├── memories.py
+│       │   │   ├── music.py
+│       │   │   ├── security.py
+│       │   │   ├── server.py
+│       │   │   ├── web.py
+│       │   │   └── workflow.py
+│       │   ├── models_config.py
+│       │   ├── music
+│       │   │   ├── __init__.py
+│       │   │   ├── player.py
+│       │   │   └── playlist.py
+│       │   ├── persistence
+│       │   │   ├── attachment_repository.py
+│       │   │   ├── authorization_repository.py
+│       │   │   ├── chat_repository.py
+│       │   │   ├── database.py
+│       │   │   ├── memory_repository.py
+│       │   │   ├── migrations.py
+│       │   │   ├── models.py
+│       │   │   ├── music_repository.py
+│       │   │   ├── scheduled_task_repository.py
+│       │   │   ├── web_read_history_repository.py
+│       │   │   └── workflow_execution_repository.py
+│       │   ├── runtime
+│       │   │   ├── base.py
+│       │   │   ├── __init__.py
+│       │   │   ├── llama_cpp.py
+│       │   │   └── ollama.py
+│       │   ├── secrets_config.py
+│       │   ├── services
+│       │   │   ├── agent_assignment.py
+│       │   │   ├── attachments.py
+│       │   │   ├── audio_call.py
+│       │   │   ├── audio_creation.py
+│       │   │   ├── audio_text_chat.py
+│       │   │   ├── avatar_events.py
+│       │   │   ├── chat_events.py
+│       │   │   ├── chat_operations.py
+│       │   │   ├── chat.py
+│       │   │   ├── context_compression.py
+│       │   │   ├── embeddings.py
+│       │   │   ├── file_copy.py
+│       │   │   ├── memories.py
+│       │   │   ├── music.py
+│       │   │   ├── notification_hub.py
+│       │   │   ├── scheduled_task_executor.py
+│       │   │   ├── scheduled_tasks.py
+│       │   │   ├── tavily_news.py
+│       │   │   ├── tool_runner.py
+│       │   │   ├── tts.py
+│       │   │   ├── web_content.py
+│       │   │   ├── web_search.py
+│       │   │   ├── workflow_events.py
+│       │   │   └── workflows.py
+│       │   ├── state.py
+│       │   ├── stt
+│       │   │   ├── __init__.py
+│       │   │   └── whisper.py
+│       │   ├── tts
+│       │   │   ├── audio8.py
+│       │   │   ├── base.py
+│       │   │   ├── chatterbox.py
+│       │   │   ├── factory.py
+│       │   │   ├── __init__.py
+│       │   │   └── kokoro.py
+│       │   ├── user_config.py
+│       │   ├── user_settings.py
+│       │   ├── workflow_confirmations.py
+│       │   └── workflows_config.py
+│       ├── client
+│       │   ├── avalon_api
+│       │   │   ├── admin.py
+│       │   │   ├── agents.py
+│       │   │   ├── assets.py
+│       │   │   ├── attachments.py
+│       │   │   ├── audio.py
+│       │   │   ├── authorization.py
+│       │   │   ├── _base.py
+│       │   │   ├── chat.py
+│       │   │   ├── chats.py
+│       │   │   ├── health.py
+│       │   │   ├── __init__.py
+│       │   │   ├── llm.py
+│       │   │   ├── runtime.py
+│       │   │   ├── schemas.py
+│       │   │   ├── tasks.py
+│       │   │   ├── tts.py
+│       │   │   ├── ui.py
+│       │   │   └── workflow_executions.py
+│       │   ├── avalon_mcp
+│       │   │   ├── _base.py
+│       │   │   ├── content.py
+│       │   │   ├── file.py
+│       │   │   ├── __init__.py
+│       │   │   ├── mail.py
+│       │   │   ├── memories.py
+│       │   │   ├── models.py
+│       │   │   ├── music.py
+│       │   │   ├── web.py
+│       │   │   └── workflow.py
+│       │   ├── client.py
+│       │   ├── http.py
+│       │   └── __init__.py
+│       ├── __init__.py
+│       ├── shared
+│       │   ├── api_schemas.py
+│       │   ├── config.py
+│       │   ├── __init__.py
+│       │   ├── mail_models.py
+│       │   └── service_models.py
+│       └── workflows
+│           ├── client.py
+│           ├── confirmation.py
+│           ├── confirmation-test.py
+│           ├── create-podcast-list.py
+│           ├── execution_manager.py
+│           ├── gmail-organizer.py
+│           ├── __init__.py
+│           ├── news-flash.py
+│           ├── run_workflow_local.py
+│           ├── test_mcp_create_audio.py
+│           └── test-workflow.py
 ├── src-tauri
 │   ├── build.rs
 │   ├── capabilities
@@ -364,17 +682,17 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── backend.rs
 │   │   ├── input_shape.rs
 │   │   └── main.rs
-│   ├── target
-│   │   └── CACHEDIR.TAG
 │   └── tauri.conf.json
 ├── tests
 │   ├── backend
+│   │   ├── test_admin_logs.py
 │   │   ├── test_agent_command.py
 │   │   ├── test_agent_permission_reconcile.py
 │   │   ├── test_agents_api.py
 │   │   ├── test_agents_config.py
 │   │   ├── test_agent_security.py
 │   │   ├── test_attachments.py
+│   │   ├── test_audio8_app.py
 │   │   ├── test_audio_call.py
 │   │   ├── test_audio_capture.py
 │   │   ├── test_audio_chat_contract.py
@@ -382,13 +700,18 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_audio_dialog.py
 │   │   ├── test_audio_text_chat.py
 │   │   ├── test_authorization.py
+│   │   ├── test_avalon_api_client.py
+│   │   ├── test_avalon_client.py
+│   │   ├── test_avalon_mcp_client.py
 │   │   ├── test_avatar_assets_contract.py
 │   │   ├── test_avatar_command.py
 │   │   ├── test_avatars_config.py
+│   │   ├── test_build_audio8_container.py
 │   │   ├── test_chat_contract.py
 │   │   ├── test_chat_permission_reconcile.py
 │   │   ├── test_chat_repository.py
 │   │   ├── test_chats_contract.py
+│   │   ├── test_chat_search.py
 │   │   ├── test_chat_service.py
 │   │   ├── test_commands.py
 │   │   ├── test_config.py
@@ -405,9 +728,11 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_main_startup.py
 │   │   ├── test_mcp_client.py
 │   │   ├── test_mcp_content.py
+│   │   ├── test_mcp_memories.py
 │   │   ├── test_mcp_music.py
 │   │   ├── test_mcp_web.py
 │   │   ├── test_mcp_workflow.py
+│   │   ├── test_memories.py
 │   │   ├── test_message_agent_migration.py
 │   │   ├── test_models_config.py
 │   │   ├── test_music_adapters.py
@@ -419,9 +744,17 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_portrait_assets_contract.py
 │   │   ├── test_proactive_permissions.py
 │   │   ├── test_runtime_blueprint.py
+│   │   ├── test_scheduled_task_executor.py
 │   │   ├── test_scheduled_task_repository.py
+│   │   ├── test_scheduled_tasks.py
+│   │   ├── test_secrets_config.py
 │   │   ├── test_state.py
+│   │   ├── test_tasks_api.py
+│   │   ├── test_tavily_news_service.py
+│   │   ├── test_technical_messages.py
+│   │   ├── test_think_mode.py
 │   │   ├── test_tool_runner.py
+│   │   ├── test_tts_audio8.py
 │   │   ├── test_tts_blueprint.py
 │   │   ├── test_tts_comparison_spike.py
 │   │   ├── test_tts_contract.py
@@ -431,8 +764,10 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_ui_config_contract.py
 │   │   ├── test_user_config.py
 │   │   ├── test_user_settings.py
-│   │   ├── test_tavily_news_service.py
+│   │   ├── test_web_content_history.py
 │   │   ├── test_web_content_service.py
+│   │   ├── test_web_history_mcp_integration.py
+│   │   ├── test_web_read_history_repository.py
 │   │   ├── test_web_search_service.py
 │   │   ├── test_whisper_stt.py
 │   │   ├── test_workflow_confirmations.py
@@ -457,27 +792,32 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── chatExport.spec.ts
 │   │   ├── ChatWindow.spec.ts
 │   │   ├── ConfirmationGrid.spec.ts
-│   │   ├── ConfirmationWindow.spec.ts
 │   │   ├── eventBroker.spec.ts
 │   │   ├── externalLinks.spec.ts
+│   │   ├── ManagementWindow.spec.ts
 │   │   ├── MarkdownComposer.spec.ts
 │   │   ├── MarkdownMessage.spec.ts
 │   │   ├── messageTime.spec.ts
 │   │   ├── runtimeWarmup.spec.ts
+│   │   ├── tasks_view.spec.ts
 │   │   ├── uiConfig.spec.ts
 │   │   ├── useTransientChat.dialog.spec.ts
 │   │   ├── useTransientChat.spec.ts
 │   │   └── WorkflowDecorator.spec.ts
 │   └── integration
+│       ├── hitl_client.py
 │       ├── hitl_tests.py
 │       ├── test_api_documentation.py
+│       ├── test_audio8_tts_integration.py
 │       ├── test_audio_capture_integration.py
 │       ├── test_chatterbox_tts_integration.py
+│       ├── test_ddgs_web_search_integration.py
+│       ├── test_hitl_chat_search.py
 │       ├── test_hitl_client.py
 │       ├── test_hitl_llm_switch.py
+│       ├── test_hitl_mcp_content.py
 │       ├── test_hitl_memories.py
 │       ├── test_hitl_token_smoke.py
-│       ├── test_serena_mcp.py
 │       ├── test_kokoro_tts_integration.py
 │       ├── test_mcp_mail.py
 │       ├── test_mcp_ollama_tool_calling_spike.py
@@ -485,22 +825,12 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── test_ollama_audio_input_streaming_spike.py
 │       ├── test_ollama_integration.py
 │       ├── test_ollama_tool_calling_integration.py
+│       ├── test_serena_mcp.py
+│       ├── test_tavily_news_integration.py
 │       └── test_text_chat_blueprint.py
-├── uv.lock
-└── workflows
-    ├── avalon_workflows
-    │   ├── client.py
-    │   ├── confirmation.py
-    │   ├── execution_manager.py
-    │   └── __init__.py
-    ├── confirmation-test.py
-    ├── create-podcast-list.py
-    ├── gmail-inbox-organizer.py
-    ├── gmail-organizer.py
-    ├── run_workflow_local.py
-    └── test-workflow.py
+└── uv.lock
 
-72 directories, 392 files
+109 directories, 715 files
 ```
 
 ## System
