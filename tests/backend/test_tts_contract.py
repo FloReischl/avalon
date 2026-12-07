@@ -13,11 +13,13 @@ from app.services.tts import TtsBusyError, TtsResult
 class FakeTtsService:
     def __init__(self) -> None:
         self.received_text: str | None = None
+        self.received_voice: str | None = None
         self.ended_playback_id: str | None = None
         self.error: Exception | None = None
 
-    async def synthesize(self, text: str) -> TtsResult:
+    async def synthesize(self, text: str, voice: str) -> TtsResult:
         self.received_text = text
+        self.received_voice = voice
         if self.error is not None:
             raise self.error
 
@@ -72,6 +74,7 @@ def test_tts_returns_wav_and_playback_id() -> None:
     )
     assert response.content == b"RIFFfake-WAVE"
     assert service.received_text == "Hallo Flo"
+    assert service.received_voice == "josie"
 
 
 def test_playback_end_is_forwarded_to_service() -> None:

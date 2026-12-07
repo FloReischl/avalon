@@ -468,6 +468,7 @@ describe("useTransientChat", () => {
     await sending;
     resolveStream?.();
 
+    expect(chat.errorMessage.value).toBeUndefined();
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       "[chat] failed to refresh selected chat",
       expect.any(Error),

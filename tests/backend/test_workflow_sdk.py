@@ -1,6 +1,9 @@
 """Focused contracts for the workflow micro-SDK confirmation call."""
 
 import asyncio
+import json
+
+import httpx
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +30,16 @@ RESULT = [{"title": "Edited", "avalon_confirmation": "approved"}]
 
 
 
+STATS = {"all_messages_count": 3, "inbox_messages_count": 2, "inbox_unread_count": 1,
+         "oldest_message_date": None, "newest_message_date": None, "oldest_inbox_message_date": None}
+MESSAGE = {"message_id": "message-1", "thread_id": "thread-1", "internal_date": "2026-10-01T00:00:00Z",
+           "subject": "Hello", "sender": "sender@example.test", "is_read": False}
+MAIL = {"message_id": "message-1", "is_read": False, "internal_date": "2026-10-01T00:00:00Z",
+        "subject": "Hello", "sender": {"name": "Sender", "email_address": "sender@example.test"},
+        "thread_id": "thread-1", "body_mime_type": "text/plain", "body_content": "Hello", "attachments": []}
+ATTACHMENT = {"file_name": "file.txt", "mime_type": "text/plain", "content_base64": "Ynl0ZXM="}
+
+
 def workflow_client() -> AvalonWorkflowClient:
     return AvalonWorkflowClient(
         {
@@ -42,36 +55,20 @@ def workflow_client() -> AvalonWorkflowClient:
 class FakeResponse:
     def __init__(self, status_code: int, body: object) -> None:
         self.status_code = status_code
-        self._body = body
-        self.raise_called = False
-
-    def json(self) -> object:
-        return self._body
-
-    def raise_for_status(self) -> None:
-        self.raise_called = True
-        if self.status_code >= 400:
-            raise RuntimeError(f"HTTP {self.status_code}")
+        self.body = body
 
 
 def install_fake_http(monkeypatch, response: FakeResponse) -> list[dict[str, object]]:
     calls: list[dict[str, object]] = []
+    real_client = httpx.AsyncClient
 
-    class FakeHttpClient:
-        def __init__(self, **kwargs) -> None:
-            calls.append({"client": kwargs})
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append({"url": str(request.url), "json": json.loads(request.content),
+                      "authorization": request.headers.get("authorization"),
+                      "timeout": request.extensions["timeout"]["read"]})
+        return httpx.Response(response.status_code, json=response.body)
 
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *_):
-            return None
-
-        async def post(self, url: str, *, json: object) -> FakeResponse:
-            calls.append({"url": url, "json": json})
-            return response
-
-    monkeypatch.setattr(client_module.httpx2, "AsyncClient", FakeHttpClient)
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs))
     return calls
 
 
@@ -80,14 +77,12 @@ def test_confirm_posts_unmodified_input_with_runtime_auth_and_returns_rows(monke
 
     assert asyncio.run(workflow_client().confirm(CONFIRMATION)
 ) == RESULT
-    assert calls == [
-        {"client": {"headers": {"Authorization": "Bearer parent-agent-token"}, "timeout": 3600}},
-        {
-            "url": "http://192.168.178.60:8095/api/v1/workflow-executions/42/confirmation",
-            "json": CONFIRMATION,
-
-        },
-    ]
+    assert calls == [{
+        "url": "http://192.168.178.60:8095/api/v1/workflow-executions/42/confirmation",
+        "json": CONFIRMATION,
+        "authorization": "Bearer parent-agent-token",
+        "timeout": 3600,
+    }]
 
 
 def test_confirm_accepts_confirmation_table(monkeypatch) -> None:
@@ -100,7 +95,7 @@ def test_confirm_accepts_confirmation_table(monkeypatch) -> None:
     table.rows.add(["Original", True])
 
     assert asyncio.run(workflow_client().confirm(table)) == RESULT
-    assert calls[1]["json"] == table.to_dict()
+    assert calls[0]["json"] == table.to_dict()
 
 
 def test_confirm_maps_only_the_explicit_cancel_response(monkeypatch) -> None:
@@ -116,41 +111,31 @@ def test_confirm_keeps_validation_and_other_runtime_errors(monkeypatch) -> None:
     response = FakeResponse(400, {"detail": "invalid confirmation input"})
     install_fake_http(monkeypatch, response)
 
-    with pytest.raises(RuntimeError, match="HTTP 400"):
+    with pytest.raises(httpx.HTTPStatusError, match="400"):
         asyncio.run(workflow_client().confirm(CONFIRMATION)
 )
-    assert response.raise_called
 
 
 def test_confirm_does_not_treat_other_conflicts_as_cancel(monkeypatch) -> None:
     response = FakeResponse(409, {"detail": "Workflow execution is not running."})
     install_fake_http(monkeypatch, response)
 
-    with pytest.raises(RuntimeError, match="HTTP 409"):
+    with pytest.raises(httpx.HTTPStatusError, match="409"):
         asyncio.run(workflow_client().confirm(CONFIRMATION)
 )
-    assert response.raise_called
 
 
 def test_confirm_propagates_transport_errors_without_retry(monkeypatch) -> None:
     attempts = 0
 
-    class FakeHttpClient:
-        def __init__(self, **_kwargs) -> None:
-            pass
+    real_client = httpx.AsyncClient
 
-        async def __aenter__(self):
-            return self
+    def fail(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        raise OSError("connection lost")
 
-        async def __aexit__(self, *_):
-            return None
-
-        async def post(self, *_args, **_kwargs) -> None:
-            nonlocal attempts
-            attempts += 1
-            raise OSError("connection lost")
-
-    monkeypatch.setattr(client_module.httpx2, "AsyncClient", FakeHttpClient)
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: real_client(transport=httpx.MockTransport(fail), **kwargs))
 
     with pytest.raises(OSError, match="connection lost"):
         asyncio.run(workflow_client().confirm(CONFIRMATION)
@@ -161,11 +146,11 @@ def test_confirm_propagates_transport_errors_without_retry(monkeypatch) -> None:
 def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> None:
     calls: list[tuple[str, dict[str, object]]] = []
     results: dict[str, object] = {
-        "mail.get_provider_stats": {"all_messages_count": 3},
-        "mail.get_messages": {"result": [{"message_id": "message-1"}]},
-        "mail.get_messages_by_thread": {"result": [{"message_id": "message-1"}]},
-        "mail.get_mail": {"message_id": "message-1"},
-        "mail.get_attachment": {"content_base64": "Ynl0ZXM="},
+        "mail.get_provider_stats": STATS,
+        "mail.get_messages": {"result": [MESSAGE]},
+        "mail.get_messages_by_thread": {"result": [MESSAGE]},
+        "mail.get_mail": MAIL,
+        "mail.get_attachment": ATTACHMENT,
         "mail.get_categories": {"result": ["Project"]},
         "mail.set_categories_batch": None,
     }
@@ -179,19 +164,13 @@ def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> No
     timestamp = datetime(2026, 10, 1, tzinfo=timezone.utc)
 
     assert asyncio.run(client.set_mail_provider("gmail")) is None
-    assert asyncio.run(client.get_mail_provider_stats()) == {"all_messages_count": 3}
+    assert asyncio.run(client.get_mail_provider_stats()) == STATS
     assert asyncio.run(
         client.get_mail_messages("INBOX", since=timestamp, before=None)
-    ) == [{"message_id": "message-1"}]
-    assert asyncio.run(client.get_mail_messages_by_thread("thread-1")) == [
-        {"message_id": "message-1"}
-    ]
-    assert asyncio.run(client.get_mail("message-1", as_text=False)) == {
-        "message_id": "message-1"
-    }
-    assert asyncio.run(client.get_mail_attachment("message-1", "attachment-1")) == {
-        "content_base64": "Ynl0ZXM="
-    }
+    ) == [MESSAGE]
+    assert asyncio.run(client.get_mail_messages_by_thread("thread-1")) == [MESSAGE]
+    assert asyncio.run(client.get_mail("message-1", as_text=False)) == MAIL
+    assert asyncio.run(client.get_mail_attachment("message-1", "attachment-1")) == ATTACHMENT
     assert asyncio.run(client.get_mail_categories()) == ["Project"]
     assert asyncio.run(client.create_mail_categories(["Project"])) is None
     assert asyncio.run(
@@ -205,7 +184,7 @@ def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> No
     assert calls == [
         ("mail.set_provider", {"provider": "gmail"}),
         ("mail.get_provider_stats", {}),
-        ("mail.get_messages", {"category": "INBOX", "since": timestamp, "before": None}),
+        ("mail.get_messages", {"category": "INBOX", "since": "2026-10-01T00:00:00Z", "before": None}),
         ("mail.get_messages_by_thread", {"thread_id": "thread-1"}),
         ("mail.get_mail", {"message_id": "message-1", "as_text": False}),
         ("mail.get_attachment", {"message_id": "message-1", "attachment_id": "attachment-1"}),
@@ -223,7 +202,7 @@ def test_mail_methods_delegate_to_the_matching_mcp_capability(monkeypatch) -> No
         (
             "mail.set_categories_batch",
             {
-                "items": [{"message_id": "message-1", "categories": ["Project"]}],
+                "items": [{"message_id": "message-1", "categories": ["Project"], "archive": False, "mark_unread": None}],
             },
         ),
         ("mail.unset_categories", {"message_id": "message-1", "categories": ["Project"]}),
@@ -246,13 +225,13 @@ def test_mail_method_optional_parameters_use_the_mcp_defaults(monkeypatch) -> No
 
     async def fake_call_tool(_operation: str, name: str, arguments: dict[str, object], **_kwargs) -> object:
         calls.append((name, arguments))
-        return {"result": []} if name == "mail.get_messages" else {}
+        return {"result": []} if name == "mail.get_messages" else MAIL
 
     client = workflow_client()
     monkeypatch.setattr(client._avalon.http, "request_mcp_json", fake_call_tool)
 
     assert asyncio.run(client.get_mail_messages("INBOX")) == []
-    assert asyncio.run(client.get_mail("message-1")) == {}
+    assert asyncio.run(client.get_mail("message-1")) == MAIL
     assert asyncio.run(client.set_mail_categories("message-1", ["Project"])) is None
 
     assert calls == [

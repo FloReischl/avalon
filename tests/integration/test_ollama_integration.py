@@ -12,7 +12,7 @@ async def test_ollama_runtime_integration():
     default = next(
         llm
         for llm in load_models_config(
-            Path(__file__).resolve().parents[2] / "data/blueprints/user.flo/models.yaml"
+            Path(__file__).resolve().parents[2] / "deploy/blueprints/user.flo/models.yaml"
         ).llm_models
         if llm.key == "default"
     )

@@ -10,10 +10,12 @@ from app.services.tts import TtsBusyError, TtsService
 class FakeTextToSpeech:
     def __init__(self) -> None:
         self.synthesized: list[str] = []
+        self.voices: list[str] = []
         self.unload_count = 0
 
-    async def synthesize(self, text: str) -> bytes:
+    async def synthesize(self, text: str, voice: str) -> bytes:
         self.synthesized.append(text)
+        self.voices.append(voice)
         return b"RIFFfake-WAVE"
 
     async def unload(self) -> None:
@@ -25,13 +27,14 @@ async def test_synthesize_returns_audio_and_unique_playback_ids() -> None:
     engine = FakeTextToSpeech()
     service = TtsService(engine)
 
-    first = await service.synthesize("Hallo")
-    second = await service.synthesize("Nochmal")
+    first = await service.synthesize("Hallo", "luise")
+    second = await service.synthesize("Nochmal", "luise")
 
     assert first.audio == b"RIFFfake-WAVE"
     assert second.audio == b"RIFFfake-WAVE"
     assert first.playback_id != second.playback_id
     assert engine.synthesized == ["Hallo", "Nochmal"]
+    assert engine.voices == ["luise", "luise"]
 
 
 @pytest.mark.asyncio
@@ -42,7 +45,7 @@ async def test_playback_end_unloads_after_idle_timeout() -> None:
         idle_unload_seconds=0.01,
     )
 
-    result = await service.synthesize("Hallo")
+    result = await service.synthesize("Hallo", "luise")
     await service.playback_ended(result.playback_id)
 
     assert engine.unload_count == 0
@@ -60,8 +63,8 @@ async def test_stale_playback_end_does_not_start_unload_timer() -> None:
         idle_unload_seconds=0.01,
     )
 
-    first = await service.synthesize("Erste Nachricht")
-    second = await service.synthesize("Zweite Nachricht")
+    first = await service.synthesize("Erste Nachricht", "luise")
+    second = await service.synthesize("Zweite Nachricht", "luise")
 
     await service.playback_ended(first.playback_id)
     await asyncio.sleep(0.03)
@@ -82,11 +85,11 @@ async def test_new_synthesis_cancels_pending_idle_unload() -> None:
         idle_unload_seconds=0.03,
     )
 
-    first = await service.synthesize("Erste Nachricht")
+    first = await service.synthesize("Erste Nachricht", "luise")
     await service.playback_ended(first.playback_id)
 
     await asyncio.sleep(0.01)
-    second = await service.synthesize("Zweite Nachricht")
+    second = await service.synthesize("Zweite Nachricht", "luise")
 
     await asyncio.sleep(0.04)
 
@@ -104,7 +107,7 @@ async def test_concurrent_synthesis_is_rejected_instead_of_queued() -> None:
     release = asyncio.Event()
 
     class BlockingTextToSpeech(FakeTextToSpeech):
-        async def synthesize(self, text: str) -> bytes:
+        async def synthesize(self, text: str, voice: str) -> bytes:
             self.synthesized.append(text)
             started.set()
             await release.wait()
@@ -113,11 +116,11 @@ async def test_concurrent_synthesis_is_rejected_instead_of_queued() -> None:
     engine = BlockingTextToSpeech()
     service = TtsService(engine)
 
-    first_task = asyncio.create_task(service.synthesize("Erste Nachricht"))
+    first_task = asyncio.create_task(service.synthesize("Erste Nachricht", "luise"))
     await started.wait()
 
     with pytest.raises(TtsBusyError, match="already active"):
-        await service.synthesize("Zweite Nachricht")
+        await service.synthesize("Zweite Nachricht", "luise")
 
     release.set()
     first = await first_task
@@ -132,7 +135,7 @@ async def test_cancelled_request_keeps_synthesis_busy_until_engine_finishes() ->
     release = asyncio.Event()
 
     class BlockingTextToSpeech(FakeTextToSpeech):
-        async def synthesize(self, text: str) -> bytes:
+        async def synthesize(self, text: str, voice: str) -> bytes:
             self.synthesized.append(text)
             started.set()
             await release.wait()
@@ -142,7 +145,7 @@ async def test_cancelled_request_keeps_synthesis_busy_until_engine_finishes() ->
     service = TtsService(engine)
 
     cancelled_request = asyncio.create_task(
-        service.synthesize("Erste Nachricht")
+        service.synthesize("Erste Nachricht", "luise")
     )
     await started.wait()
 
@@ -150,14 +153,14 @@ async def test_cancelled_request_keeps_synthesis_busy_until_engine_finishes() ->
     await asyncio.sleep(0)
 
     with pytest.raises(TtsBusyError, match="already active"):
-        await service.synthesize("Zweite Nachricht")
+        await service.synthesize("Zweite Nachricht", "luise")
 
     release.set()
 
     with pytest.raises(asyncio.CancelledError):
         await cancelled_request
 
-    result = await service.synthesize("Dritte Nachricht")
+    result = await service.synthesize("Dritte Nachricht", "luise")
 
     assert result.audio == b"RIFFfake-WAVE"
     assert engine.synthesized == [

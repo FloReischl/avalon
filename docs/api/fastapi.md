@@ -2569,6 +2569,17 @@ Start Avalon's one avatar audio call, optionally bound to a chat.
         }
       ],
       "title": "Chat Id"
+    },
+    "think_mode": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Think Mode"
     }
   },
   "title": "AudioCallStartRequest",
@@ -2651,6 +2662,17 @@ Conversation context accompanying a completed audio turn.
       },
       "title": "Messages",
       "type": "array"
+    },
+    "think_mode": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Think Mode"
     }
   },
   "title": "AudioResponseRequest",
@@ -2862,6 +2884,17 @@ One new text-chat turn.
       "minLength": 1,
       "title": "Message",
       "type": "string"
+    },
+    "think_mode": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Think Mode"
     }
   },
   "required": [
@@ -3160,11 +3193,28 @@ The active process-local LLM and the configured catalog.
       },
       "title": "Models",
       "type": "array"
+    },
+    "think_mode": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Think Mode"
+    },
+    "think_support": {
+      "title": "Think Support",
+      "type": "boolean"
     }
   },
   "required": [
     "active_model",
-    "models"
+    "models",
+    "think_support",
+    "think_mode"
   ],
   "title": "LlmStatusResponse",
   "type": "object"
@@ -3218,6 +3268,17 @@ Stateless non-streaming text inference request.
       "minItems": 1,
       "title": "Messages",
       "type": "array"
+    },
+    "think_mode": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Think Mode"
     }
   },
   "required": [

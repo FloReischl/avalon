@@ -26,6 +26,7 @@ from app.api.schemas import (
     WorkflowRuntimeUpdateRequest,
 )
 from app.mcp import BatchCategoryItem, MailProviderStats 
+from app.mail.models import Mail, MailAttachmentResponse, MailMessage
 from app.services.models import NewsContentResponse, NewsSearchResult
 
 from .confirmation import ConfirmationTable
@@ -143,7 +144,7 @@ class AvalonWorkflowClient:
         messages = await self._avalon.mcp.mail.get_messages(
             category, since, before, timeout=self._timeout
         )
-        return [message.model_dump(mode="json") for message in messages]
+        return TypeAdapter(list[MailMessage]).dump_python(messages, mode="json")
 
     async def get_mail_messages_by_thread(
         self,
@@ -152,7 +153,7 @@ class AvalonWorkflowClient:
         messages = await self._avalon.mcp.mail.get_messages_by_thread(
             thread_id, timeout=self._timeout
         )
-        return [message.model_dump(mode="json") for message in messages]
+        return TypeAdapter(list[MailMessage]).dump_python(messages, mode="json")
 
     async def get_mail(
         self,
@@ -163,7 +164,7 @@ class AvalonWorkflowClient:
         result = await self._avalon.mcp.mail.get_mail(
             message_id, as_text, timeout=self._timeout
         )
-        return result.model_dump(mode="json")
+        return TypeAdapter(Mail).dump_python(result, mode="json")
 
     async def get_mail_attachment(
         self,
@@ -173,7 +174,7 @@ class AvalonWorkflowClient:
         result = await self._avalon.mcp.mail.get_attachment(
             message_id, attachment_id, timeout=self._timeout
         )
-        return result.model_dump(mode="json")
+        return TypeAdapter(MailAttachmentResponse).dump_python(result, mode="json")
 
     async def get_mail_categories(self) -> list[str]:
         return await self._avalon.mcp.mail.get_categories(timeout=self._timeout)

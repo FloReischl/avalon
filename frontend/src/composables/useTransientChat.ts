@@ -289,7 +289,6 @@ export function useTransientChat(
       detail = await chatManagement.getChat(chatId);
     } catch (error) {
       console.error("[chat] failed to refresh selected chat", error);
-      state.errorMessage = "Chat konnte nicht geladen werden.";
       return false;
     }
 
