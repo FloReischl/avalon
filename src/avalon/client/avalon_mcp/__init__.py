@@ -1,6 +1,6 @@
 """Typed Avalon MCP namespaces."""
 
-from avalon_client.http import AvalonHttpClient
+from avalon.client.http import AvalonHttpClient
 from .content import ContentClient
 from .file import FileClient
 from .mail import MailClient

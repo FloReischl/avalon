@@ -1,5 +1,5 @@
 
-from app.mail.models import (
+from avalon.shared.mail_models import (
     BatchCategoryItem,
     Mail,
     MailAttachment,
@@ -9,7 +9,7 @@ from app.mail.models import (
     MailSender,
 )
 
-from app.services.models import (
+from avalon.shared.service_models import (
     MemoryResponse,
     MemorySearchResponse,
     MemoryDeletionResponse,

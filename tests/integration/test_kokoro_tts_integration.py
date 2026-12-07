@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 import torch
 
-from app.config import settings
-from app.tts.kokoro import KokoroTextToSpeech
+from avalon.backend.config import settings
+from avalon.backend.tts.kokoro import KokoroTextToSpeech
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

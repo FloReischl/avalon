@@ -6,9 +6,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parents[2] / "workflows"))
 
-from avalon_workflows import ConfirmationTable
+from avalon.workflows import ConfirmationTable
 
 
 def test_confirmation_table_builds_expected_payload_with_defaults() -> None:

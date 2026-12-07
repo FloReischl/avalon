@@ -1,6 +1,6 @@
 import sqlite3
 
-from app.persistence.music_repository import MusicRepository
+from avalon.backend.persistence.music_repository import MusicRepository
 
 
 def test_resolve_track_paths_preserves_input_order_and_skips_unknown_ids(tmp_path):

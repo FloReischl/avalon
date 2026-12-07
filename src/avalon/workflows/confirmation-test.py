@@ -5,7 +5,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from avalon_workflows import AvalonWorkflowClient, ConfirmationTable
+from avalon.workflows import AvalonWorkflowClient, ConfirmationTable
 
 
 OUTPUT_FILE = Path("/tmp/avalon/confirmation-test.json")

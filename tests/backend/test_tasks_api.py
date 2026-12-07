@@ -9,13 +9,13 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from app.api.routes import tasks as task_routes
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent
-from app.persistence.scheduled_task_repository import ScheduledTaskRepository
-from app.services.scheduled_tasks import ScheduledTaskScheduler
+from avalon.backend.api.routes import tasks as task_routes
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent
+from avalon.backend.persistence.scheduled_task_repository import ScheduledTaskRepository
+from avalon.backend.services.scheduled_tasks import ScheduledTaskScheduler
 
 
 @pytest_asyncio.fixture

@@ -1,4 +1,4 @@
-from app.api.schemas import (
+from avalon.shared.api_schemas import (
     WorkflowAgentMessageRequest,
     WorkflowConfirmationRequest,
     WorkflowConfirmationResponse,

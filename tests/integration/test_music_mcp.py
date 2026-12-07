@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from app.config import settings
-from app.music.playlist import PLAYLIST_PATH
+from avalon.backend.config import settings
+from avalon.backend.music.playlist import PLAYLIST_PATH
 
 
 MCP_URL = f"http://{settings.api_host}:{settings.api_port}/mcp"

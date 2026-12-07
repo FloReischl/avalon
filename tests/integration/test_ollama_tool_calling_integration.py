@@ -12,9 +12,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app.models_config import load_models_config
-from app.runtime.ollama import OllamaRuntime
-from app.services.tool_runner import ToolRunner
+from avalon.backend.models_config import load_models_config
+from avalon.backend.runtime.ollama import OllamaRuntime
+from avalon.backend.services.tool_runner import ToolRunner
 
 
 pytestmark = pytest.mark.integration

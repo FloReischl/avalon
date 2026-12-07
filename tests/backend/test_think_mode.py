@@ -3,12 +3,12 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from app.api.schemas import AudioCallStartRequest, AudioResponseRequest, ChatRequest, LlmTextRequest
-from app.config import LlmConfig
-from app.models_config import ModelConfig
-from app.runtime.ollama import OllamaRuntime
-from app.services.audio_call import AudioCallState
-from app.services.audio_text_chat import AudioStreamEvent
+from avalon.shared.api_schemas import AudioCallStartRequest, AudioResponseRequest, ChatRequest, LlmTextRequest
+from avalon.backend.config import LlmConfig
+from avalon.backend.models_config import ModelConfig
+from avalon.backend.runtime.ollama import OllamaRuntime
+from avalon.backend.services.audio_call import AudioCallState
+from avalon.backend.services.audio_text_chat import AudioStreamEvent
 
 
 @pytest.mark.parametrize("value", [True, False, None])
@@ -101,7 +101,7 @@ def test_call_preserves_mode_until_end():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("dialog", [False, True])
 async def test_audio_stream_passes_request_mode(dialog):
-    from app.api.routes.audio import stream_audio_response, stream_dialog_response
+    from avalon.backend.api.routes.audio import stream_audio_response, stream_dialog_response
 
     class Service:
         async def stream_response_with_transcription(self, messages, chat_id, *, think_mode):
@@ -117,7 +117,7 @@ async def test_audio_stream_passes_request_mode(dialog):
 
 @pytest.mark.asyncio
 async def test_chat_service_passes_mode_to_runtime():
-    from app.services.chat import ChatService, ChatTurn
+    from avalon.backend.services.chat import ChatService, ChatTurn
 
     class Runtime:
         async def generate_text_stream(self, messages, *, think):
@@ -141,7 +141,7 @@ async def test_chat_service_passes_mode_to_runtime():
 
 @pytest.mark.asyncio
 async def test_call_start_captures_mode(monkeypatch):
-    from app.api.routes import audio
+    from avalon.backend.api.routes import audio
 
     state = AudioCallState()
     monkeypatch.setattr(audio, "get_audio_call_state", lambda: state)
@@ -163,7 +163,7 @@ async def test_call_start_captures_mode(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_tool_runner_passes_mode_to_runtime():
-    from app.services.tool_runner import ToolRunner
+    from avalon.backend.services.tool_runner import ToolRunner
 
     class Runtime:
         async def generate_tool_response_stream(self, messages, tools, *, think_mode):

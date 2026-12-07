@@ -12,12 +12,12 @@ from pathlib import Path
 
 import pytest
 
-from app.authorization.permissions import FileCopyPermission
-from app.mcp.security import current_agent_id
-from app.mcp.server import create_mcp_server
-import app.mcp.server as mcp_server_module
-from app.persistence.models import PermissionSet
-from app.services.file_copy import FileCopyScope, FileCopyService
+from avalon.backend.authorization.permissions import FileCopyPermission
+from avalon.backend.mcp.security import current_agent_id
+from avalon.backend.mcp.server import create_mcp_server
+import avalon.backend.mcp.server as mcp_server_module
+from avalon.backend.persistence.models import PermissionSet
+from avalon.backend.services.file_copy import FileCopyScope, FileCopyService
 
 
 def _scope(source: Path, destination: Path) -> PermissionSet:

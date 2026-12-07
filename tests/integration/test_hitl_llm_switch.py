@@ -12,10 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.models_config import load_models_config
-from app.runtime.ollama import OllamaRuntime
-from avalon_client import AvalonClient
-from app.api.schemas import ChatRequest
+from avalon.backend.models_config import load_models_config
+from avalon.backend.runtime.ollama import OllamaRuntime
+from avalon.client import AvalonClient
+from avalon.shared.api_schemas import ChatRequest
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 
 

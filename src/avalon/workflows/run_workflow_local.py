@@ -7,8 +7,8 @@ import subprocess
 import sys
 from datetime import datetime
 import yaml
-from avalon_client import AvalonClient
-from avalon_workflows.execution_manager import WorkflowExecutionManager
+from avalon.client import AvalonClient
+from avalon.workflows.execution_manager import WorkflowExecutionManager
 
 from pathlib import Path
 
@@ -19,7 +19,7 @@ DEFAULT_AGENT_ID = 1  # Standard Agent ID in Avalon
 
 def get_agent_config(name: str) -> dict :
     # blueprint file
-    agents_yaml = Path(Path(__file__).parent, "../data/blueprints/user.flo/agents.yaml")
+    agents_yaml = Path(__file__).resolve().parents[3] / "deploy/blueprints/user.flo/agents.yaml"
     with agents_yaml.open("r") as fs:
         y = yaml.safe_load(fs)
 
@@ -100,7 +100,7 @@ if __name__ == "__main__":
     config = get_agent_config("Cortana")
     config["workflow_execution_id"] = wfe_id
     config["bearer_token"] = get_agent_token(BACKEND_URL, 4)
-    run_workflow("workflows/gmail-organizer.py", config, [ "2025-08-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z" ])
+    run_workflow("src/avalon/workflows/gmail-organizer.py", config, [ "2025-08-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z" ])
 
     # run_workflow(args.script)
 

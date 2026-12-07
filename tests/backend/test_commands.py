@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from app.commands import CommandContext, CommandRegistry, CommandRequest, parse_command
+from avalon.backend.commands import CommandContext, CommandRegistry, CommandRequest, parse_command
 
 
 

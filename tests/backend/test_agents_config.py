@@ -4,8 +4,8 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-import app.agents_config as agents_config_module
-from app.agents_config import (
+import avalon.backend.agents_config as agents_config_module
+from avalon.backend.agents_config import (
     PROJECT_ROOT,
     get_agents_config,
     initialize_agents_config,

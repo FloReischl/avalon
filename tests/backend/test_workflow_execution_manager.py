@@ -6,13 +6,12 @@ import sys
 import pytest
 from sqlalchemy import func, select
 
-sys.path.insert(0, str(Path(__file__).parents[2] / "workflows"))
 
-import avalon_workflows.execution_manager as manager_module
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent, Chat, TechnicalMessage, WorkflowExecution
-from avalon_workflows.execution_manager import WorkflowExecutionManager
+import avalon.workflows.execution_manager as manager_module
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent, Chat, TechnicalMessage, WorkflowExecution
+from avalon.workflows.execution_manager import WorkflowExecutionManager
 
 
 @pytest.fixture

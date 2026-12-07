@@ -5,17 +5,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.workflows import WorkflowExecutionError, WorkflowService
-from app.workflows_config import WorkflowsConfig
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
-from app.mcp.security import agent_from_authorization
-import app.user_config as user_config_mod
+from avalon.backend.services.workflows import WorkflowExecutionError, WorkflowService
+from avalon.backend.workflows_config import WorkflowsConfig
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.workflow_execution_repository import WorkflowExecutionRepository
+from avalon.backend.mcp.security import agent_from_authorization
+import avalon.backend.user_config as user_config_mod
 
 
-WORKFLOW_FILE = Path(__file__).resolve().parents[2] / "workflows" / "test-workflow.py"
+WORKFLOW_FILE = Path(__file__).resolve().parents[2] / "src" / "avalon" / "workflows" / "test-workflow.py"
 OUTPUT_FILE = Path("/tmp/avalon/test-output.txt")
 
 
@@ -31,7 +31,7 @@ def configured_avatar_state(monkeypatch: pytest.MonkeyPatch) -> None:
         persona="Test Persona", instructions="Test Instructions"
     )
     monkeypatch.setattr(
-        "app.services.workflows.get_avalon_state",
+        "avalon.backend.services.workflows.get_avalon_state",
         lambda: SimpleNamespace(
             current_avatar=agent,
             get_agent=lambda key: agent if key == "default" else None,
@@ -101,7 +101,7 @@ async def test_unknown_workflow_does_not_start_a_process(monkeypatch) -> None:
         started = True
         raise AssertionError("must not start")
 
-    monkeypatch.setattr("app.services.workflows.asyncio.create_subprocess_exec", create_process)
+    monkeypatch.setattr("avalon.backend.services.workflows.asyncio.create_subprocess_exec", create_process)
 
     with pytest.raises(WorkflowExecutionError, match="Unknown workflow"):
         await WorkflowService(workflow_config()).execute(
@@ -123,7 +123,7 @@ async def test_missing_parent_agent_fails_before_workflow_resolution_or_start(
         started = True
         raise AssertionError("must not start")
 
-    monkeypatch.setattr("app.services.workflows.asyncio.create_subprocess_exec", create_process)
+    monkeypatch.setattr("avalon.backend.services.workflows.asyncio.create_subprocess_exec", create_process)
 
     with pytest.raises(WorkflowExecutionError, match="parent agent"):
         await WorkflowService(workflow_config()).execute(

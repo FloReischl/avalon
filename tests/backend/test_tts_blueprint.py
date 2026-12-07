@@ -4,7 +4,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from app.tts.chatterbox import ChatterboxTextToSpeech
+from avalon.backend.tts.chatterbox import ChatterboxTextToSpeech
 
 
 class FakeTensor:

@@ -2,7 +2,7 @@
 
 from array import array
 
-from app.audio.capture import _DialogTurnBuffer
+from avalon.backend.audio.capture import _DialogTurnBuffer
 
 
 def pcm(amplitude: int, samples: int) -> bytes:

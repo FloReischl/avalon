@@ -6,9 +6,9 @@ import pytest
 from fastapi import Depends, FastAPI, HTTPException, Request
 from httpx import ASGITransport, AsyncClient
 
-from app.main import AgentBearerMiddleware, require_api_agent
-from app.api.routes import workflows
-from app.mcp.security import (
+from avalon.backend.main import AgentBearerMiddleware, require_api_agent
+from avalon.backend.api.routes import workflows
+from avalon.backend.mcp.security import (
     bearer_token_for_agent,
     agent_from_authorization,
 )

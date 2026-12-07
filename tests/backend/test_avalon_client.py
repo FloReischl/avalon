@@ -5,9 +5,9 @@ from contextlib import asynccontextmanager
 import httpx
 import pytest
 
-import avalon_client.http as http_module
-from avalon_client import AvalonClient
-from avalon_client.http import AvalonHttpClient
+import avalon.client.http as http_module
+from avalon.client import AvalonClient
+from avalon.client.http import AvalonHttpClient
 
 
 def run(coroutine):

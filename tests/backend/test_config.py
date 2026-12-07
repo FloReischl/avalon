@@ -1,4 +1,4 @@
-from app.config import settings
+from avalon.backend.config import settings
 import logging
 from pathlib import Path
 import pytest
@@ -20,7 +20,7 @@ def test_chatterbox_tts_settings_are_recorded() -> None:
 
 
 def test_configure_logging() -> None:
-    from app.config import configure_logging
+    from avalon.backend.config import configure_logging
     configure_logging()
     
     root_logger = logging.getLogger()

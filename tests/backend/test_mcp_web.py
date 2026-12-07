@@ -5,12 +5,12 @@ import logging
 import pytest
 from mcp.server import MCPServer
 
-from app.authorization.exceptions import PermissionDenied
-from app.mcp.server import create_mcp_server
-from app.mcp.web import register_web_tools
-from app.mcp.security import current_agent_id
-from app.services.tavily_news import TavilyNewsService
-import app.mcp.server as mcp_server_module
+from avalon.backend.authorization.exceptions import PermissionDenied
+from avalon.backend.mcp.server import create_mcp_server
+from avalon.backend.mcp.web import register_web_tools
+from avalon.backend.mcp.security import current_agent_id
+from avalon.backend.services.tavily_news import TavilyNewsService
+import avalon.backend.mcp.server as mcp_server_module
 
 
 class FakeMusicService:
@@ -365,7 +365,7 @@ def test_web_tool_logs_full_query_and_delegates(caplog):
     service = FakeWebSearchService()
     register_web_tools(mcp, service, FakeWebContentService())  # type: ignore[arg-type]
 
-    with caplog.at_level(logging.INFO, logger="app.mcp.web"):
+    with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
         asyncio.run(mcp.call_tool("web.search", {"query": "Avalon local AI"}))
 
     assert service.queries == ["Avalon local AI"]
@@ -382,7 +382,7 @@ def test_web_tool_logs_query_before_provider_error(caplog):
     service = FakeWebSearchService(ConnectionError("provider unavailable"))
     register_web_tools(mcp, service, FakeWebContentService())  # type: ignore[arg-type]
 
-    with caplog.at_level(logging.INFO, logger="app.mcp.web"):
+    with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
         with pytest.raises(Exception, match="Error executing tool web.search"):
             asyncio.run(mcp.call_tool("web.search", {"query": "Avalon local AI"}))
 
@@ -395,7 +395,7 @@ def test_web_get_content_tool_logs_url_and_delegates(caplog):
     service = FakeWebContentService()
     register_web_tools(mcp, FakeWebSearchService(), service)  # type: ignore[arg-type]
 
-    with caplog.at_level(logging.INFO, logger="app.mcp.web"):
+    with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
         asyncio.run(mcp.call_tool("web.get_content", {"url": "https://example.test"}))
 
     assert service.urls == ["https://example.test"]
@@ -418,7 +418,7 @@ def test_search_rejects_invalid_mcp_parameters(arguments):
 
 
 def test_search_mcp_result_and_parameters():
-    from app.services.web_search import WebSearchService
+    from avalon.backend.services.web_search import WebSearchService
 
     calls = []
     def provider(query, mode, timelimit):
@@ -451,7 +451,7 @@ def test_news_tools_log_parameters_and_delegate(caplog):
 
     mcp = MCPServer("Test")
     register_web_tools(mcp, FakeWebSearchService(), FakeWebContentService(), TavilyNewsService(FakeTavilyClient()))
-    with caplog.at_level(logging.INFO, logger="app.mcp.web"):
+    with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
         assert asyncio.run(mcp.call_tool("web.news_search", {"topic": "Avalon", "days": 2, "max_results": 3})).structured_content == {
             "result": [{
                 "title": "Avalon", "url": "https://example.test", "teaser": "Teaser",

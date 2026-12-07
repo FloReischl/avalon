@@ -5,10 +5,10 @@ import asyncio
 import pytest
 from fastapi import HTTPException
 
-from app.api.routes import audio as audio_routes
-import app.state as state_module
-from app.api.schemas import AudioCallStartRequest
-from app.services.audio_call import AudioCallAlreadyActiveError, AudioCallState
+from avalon.backend.api.routes import audio as audio_routes
+import avalon.backend.state as state_module
+from avalon.shared.api_schemas import AudioCallStartRequest
+from avalon.backend.services.audio_call import AudioCallAlreadyActiveError, AudioCallState
 
 
 class FakeAudioCallService:

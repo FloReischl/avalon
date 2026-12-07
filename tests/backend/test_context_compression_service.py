@@ -9,11 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.config import settings
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.services.context_compression import (
+from avalon.backend.config import settings
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.services.context_compression import (
     COMPRESSED_CONTEXT_PREFIX,
     ContextCompressionService,
     _available_compression_chars,
@@ -63,7 +63,7 @@ def repository(tmp_path: Path):
 
 @pytest.fixture
 def compression_settings(monkeypatch):
-    import app.services.context_compression as compression_module
+    import avalon.backend.services.context_compression as compression_module
 
     configured = replace(
         settings,
@@ -160,7 +160,7 @@ async def test_tool_result_inside_protected_roundtrip_uses_contiguous_suffix(
     repository: ChatRepository,
     monkeypatch,
 ) -> None:
-    import app.services.context_compression as compression_module
+    import avalon.backend.services.context_compression as compression_module
 
     monkeypatch.setattr(
         compression_module,
@@ -225,7 +225,7 @@ async def test_compressor_receives_recalculated_budget_after_protected_retry(
     repository: ChatRepository,
     monkeypatch,
 ) -> None:
-    import app.services.context_compression as compression_module
+    import avalon.backend.services.context_compression as compression_module
 
     monkeypatch.setattr(
         compression_module,
@@ -263,7 +263,7 @@ async def test_context_at_or_below_trigger_does_not_call_compressor(
     repository: ChatRepository,
     monkeypatch,
 ) -> None:
-    import app.services.context_compression as compression_module
+    import avalon.backend.services.context_compression as compression_module
 
     monkeypatch.setattr(
         compression_module,
@@ -316,7 +316,7 @@ async def test_unfulfillable_star_budget_sets_terminal_error(
     repository: ChatRepository,
     monkeypatch,
 ) -> None:
-    import app.services.context_compression as compression_module
+    import avalon.backend.services.context_compression as compression_module
 
     monkeypatch.setattr(
         compression_module,

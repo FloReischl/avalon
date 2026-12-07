@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 from sqlalchemy import event, text
 
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.memory_repository import MemoryNotFoundError, MemoryRepository
-from app.persistence.migrations import run_migrations
-from app.services.memories import MemoryService
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.memory_repository import MemoryNotFoundError, MemoryRepository
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.services.memories import MemoryService
 
 
 def vector(value: float, alternate: float = 0.0) -> list[float]:

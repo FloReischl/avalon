@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.audio_creation import AudioCreationService
+from avalon.backend.services.audio_creation import AudioCreationService
 
 
 class FakeTTS:

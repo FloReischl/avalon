@@ -4,13 +4,13 @@ import pytest
 from mcp.server import MCPServer
 from sqlalchemy import select
 
-from app.mcp.web import register_web_tools
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import WebReadHistory
-from app.persistence.web_read_history_repository import WebReadHistoryRepository
-from app.services.web_content import WebContentService
-from app.services.web_search import WebSearchService
+from avalon.backend.mcp.web import register_web_tools
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import WebReadHistory
+from avalon.backend.persistence.web_read_history_repository import WebReadHistoryRepository
+from avalon.backend.services.web_content import WebContentService
+from avalon.backend.services.web_search import WebSearchService
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ def test_failed_fetch_does_not_mark_read(history, httpx_mock, failure, monkeypat
         httpx_mock.add_response(url=url, status_code=500)
     else:
         httpx_mock.add_response(url=url, headers={"content-type": "text/html"}, text="<html></html>")
-        monkeypatch.setattr("app.services.web_content.trafilatura.extract", lambda *args, **kwargs: None)
+        monkeypatch.setattr("avalon.backend.services.web_content.trafilatura.extract", lambda *args, **kwargs: None)
     with pytest.raises(Exception, match="Error executing tool web.get_content"):
         call_tool(repo, url)
     assert not repo.is_read(url)

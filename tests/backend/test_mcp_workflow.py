@@ -7,11 +7,11 @@ from types import SimpleNamespace
 from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
 
-from app.mcp.workflow import register_workflow_tools
-from app.mcp.security import current_agent_id, current_non_interactive
-from app.mcp.server import create_mcp_server
-from app.services.models import WorkflowExecutionResponse
-import app.mcp.server as mcp_server_module
+from avalon.backend.mcp.workflow import register_workflow_tools
+from avalon.backend.mcp.security import current_agent_id, current_non_interactive
+from avalon.backend.mcp.server import create_mcp_server
+from avalon.shared.service_models import WorkflowExecutionResponse
+import avalon.backend.mcp.server as mcp_server_module
 
 
 class FakeWorkflowService:
@@ -29,7 +29,7 @@ def test_workflow_tool_logs_and_delegates_json_payload(caplog) -> None:
     register_workflow_tools(mcp, service)  # type: ignore[arg-type]
     payload = {"values": ["a", 2, False]}
 
-    with caplog.at_level(logging.INFO, logger="app.mcp.workflow"):
+    with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.workflow"):
         context = Context(request_context=SimpleNamespace(meta={"avalon/execution_context": {"chat_id": 42, "invocation_id": "turn-1"}}))
         asyncio.run(mcp.call_tool("workflow.execute", {"workflow_key": "test-workflow", "payload": payload}, context))
 

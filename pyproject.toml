@@ -46,12 +46,12 @@ dev = [
     "debugpy>=1.8.22,<2",
 ]
 
-[tool.setuptools]
-packages = ["app", "avalon_client"] # oder weiterhin über packages.find mit include
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true
 
-[tool.setuptools.package-dir]
-app = "backend/app"
-avalon_client = "avalon_client"
+[tool.setuptools.package-data]
+"avalon" = ["alembic/script.py.mako", "alembic/versions/*.py"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

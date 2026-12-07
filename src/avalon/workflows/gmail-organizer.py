@@ -11,7 +11,7 @@ from typing import Tuple
 from dateutil.relativedelta import relativedelta
 from pathlib import Path
 
-from avalon_workflows import AvalonWorkflowClient, MailCategoriesBatchItem, configure_logging
+from avalon.workflows import AvalonWorkflowClient, MailCategoriesBatchItem, configure_logging
 
 # ------------------------------------------------------------------------------
 # Workflow Header Configuration
@@ -301,7 +301,7 @@ async def create_gmail_labels() -> None:
 
 
 if __name__ == "__main__":
-    from avalon_workflows.execution_manager import WorkflowExecutionManager
+    from avalon.workflows.execution_manager import WorkflowExecutionManager
 
     agent = {
         "agent_id": 4,

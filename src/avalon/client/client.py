@@ -3,11 +3,11 @@
 import asyncio
 from typing import Any
 
-from app.config import settings
+from avalon.shared.config import settings
 
-from avalon_client.avalon_api import AvalonApiClient
-from avalon_client.http import AvalonHttpClient
-from avalon_client.avalon_mcp import AvalonMcpClient
+from avalon.client.avalon_api import AvalonApiClient
+from avalon.client.http import AvalonHttpClient
+from avalon.client.avalon_mcp import AvalonMcpClient
 
 
 class AvalonClient:

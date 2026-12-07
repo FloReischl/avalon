@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.models import WorkflowExecutionResponse
+from avalon.shared.service_models import WorkflowExecutionResponse
 
-from app.authorization.exceptions import PermissionDenied
-from app.services.scheduled_task_executor import ScheduledTaskExecutor
+from avalon.backend.authorization.exceptions import PermissionDenied
+from avalon.backend.services.scheduled_task_executor import ScheduledTaskExecutor
 
 
 @pytest.mark.asyncio
@@ -64,9 +64,9 @@ async def test_workflow_task_passes_task_source_and_empty_context(monkeypatch):
             assert now is not None
             return SimpleNamespace()
 
-    monkeypatch.setattr("app.services.scheduled_task_executor.WorkflowExecutionRepository", Executions)
+    monkeypatch.setattr("avalon.backend.services.scheduled_task_executor.WorkflowExecutionRepository", Executions)
     monkeypatch.setattr(
-        "app.services.scheduled_task_executor.AuthorizationRepository",
+        "avalon.backend.services.scheduled_task_executor.AuthorizationRepository",
         AuthorizationRepository,
     )
     task = SimpleNamespace(
@@ -111,7 +111,7 @@ async def test_permission_preflight_blocks_prompt_before_chat_execution(monkeypa
             raise AssertionError("must not execute")
 
     monkeypatch.setattr(
-        "app.services.scheduled_task_executor.AuthorizationRepository",
+        "avalon.backend.services.scheduled_task_executor.AuthorizationRepository",
         AuthorizationRepository,
     )
     task = SimpleNamespace(
@@ -148,7 +148,7 @@ async def test_permission_preflight_allows_prompt_when_all_grants_are_active(mon
             calls.append((args, kwargs))
 
     monkeypatch.setattr(
-        "app.services.scheduled_task_executor.AuthorizationRepository",
+        "avalon.backend.services.scheduled_task_executor.AuthorizationRepository",
         AuthorizationRepository,
     )
     task = SimpleNamespace(

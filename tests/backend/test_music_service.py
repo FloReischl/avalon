@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.music import MusicService
+from avalon.backend.services.music import MusicService
 
 
 class FakeMusicRepository:

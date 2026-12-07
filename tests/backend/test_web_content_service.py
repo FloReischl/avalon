@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
-from app.services.web_content import WebContentService
+from avalon.backend.services.web_content import WebContentService
 
 
 def test_html_is_extracted_as_markdown(httpx_mock):

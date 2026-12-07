@@ -1,11 +1,11 @@
 workflows:
 - key: test-workflow
-  file_path: /home/flo/dev/avalon/workflows/test-workflow.py
+  file_path: /home/flo/dev/avalon/src/avalon/workflows/test-workflow.py
 - key: create-podcast-list
-  file_path: /home/flo/dev/avalon/workflows/create-podcast-list.py
+  file_path: /home/flo/dev/avalon/src/avalon/workflows/create-podcast-list.py
 - key: confirmation-test
-  file_path: /home/flo/dev/avalon/workflows/confirmation-test.py
+  file_path: /home/flo/dev/avalon/src/avalon/workflows/confirmation-test.py
 - key: gmail-organizer
-  file_path: /home/flo/dev/avalon/workflows/gmail-organizer.py
+  file_path: /home/flo/dev/avalon/src/avalon/workflows/gmail-organizer.py
 - key: news-flash
-  file_path: /home/flo/dev/avalon/workflows/news-flash.py
+  file_path: /home/flo/dev/avalon/src/avalon/workflows/news-flash.py

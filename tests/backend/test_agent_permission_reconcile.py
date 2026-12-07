@@ -3,11 +3,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.agents_config import AgentsConfig
-from app.persistence.authorization_repository import AuthorizationRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent, PermissionCatalog, PermissionSet
+from avalon.backend.agents_config import AgentsConfig
+from avalon.backend.persistence.authorization_repository import AuthorizationRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent, PermissionCatalog, PermissionSet
 
 
 def _config(permissions: list[dict]) -> AgentsConfig:

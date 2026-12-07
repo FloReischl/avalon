@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from app.persistence.authorization_repository import AuthorizationRepository
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent
+from avalon.backend.persistence.authorization_repository import AuthorizationRepository
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent
 
 
 @pytest.fixture

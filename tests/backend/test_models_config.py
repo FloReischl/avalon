@@ -4,9 +4,9 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.config import settings
-import app.models_config as models_config_module
-from app.models_config import ModelsConfig, get_models_config, initialize_models_config, load_models_config
+from avalon.backend.config import settings
+import avalon.backend.models_config as models_config_module
+from avalon.backend.models_config import ModelsConfig, get_models_config, initialize_models_config, load_models_config
 
 
 def write_models(path: Path, content: str) -> Path:

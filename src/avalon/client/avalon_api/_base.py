@@ -5,7 +5,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from avalon_client.http import AvalonHttpClient
+from avalon.client.http import AvalonHttpClient
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 

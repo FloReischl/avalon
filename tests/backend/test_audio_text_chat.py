@@ -6,13 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.audio.capture import CapturedAudio
-from app.services.audio_text_chat import (
+from avalon.backend.audio.capture import CapturedAudio
+from avalon.backend.services.audio_text_chat import (
     AudioTextChatService,
     AudioTurnError,
     _StreamingTranscription,
 )
-from app.stt.whisper import AudioChunk
+from avalon.backend.stt.whisper import AudioChunk
 
 
 class FakeStt:
@@ -178,7 +178,7 @@ async def test_finish_times_out_when_the_queue_cannot_drain(monkeypatch) -> None
     await transcription.enqueue(chunk("blocked.wav"))
     await stt.entered.wait()
     monkeypatch.setattr(
-        "app.services.audio_text_chat.STT_COMPLETION_TIMEOUT_SECONDS",
+        "avalon.backend.services.audio_text_chat.STT_COMPLETION_TIMEOUT_SECONDS",
         0.01,
     )
 

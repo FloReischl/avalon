@@ -1,4 +1,4 @@
-import app.main as main
+import avalon.backend.main as main
 
 
 def test_startup_does_not_validate_configured_ollama_models() -> None:

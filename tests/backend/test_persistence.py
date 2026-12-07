@@ -6,12 +6,12 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect, text
 
-from app.persistence.database import (
+from avalon.backend.persistence.database import (
     create_database_engine,
     database_url,
     database_path,
 )
-from app.persistence.migrations import migration_script_location, run_migrations
+from avalon.backend.persistence.migrations import migration_script_location, run_migrations
 
 
 def test_database_path_is_per_user(monkeypatch, tmp_path: Path) -> None:

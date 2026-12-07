@@ -10,8 +10,8 @@ from platformdirs import user_music_path
 
 import httpx
 
-from avalon_workflows import AvalonWorkflowClient
-from app.services.models import NewsContentResponse, NewsSearchResult
+from avalon.workflows import AvalonWorkflowClient
+from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +154,7 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    from avalon_workflows.execution_manager import WorkflowExecutionManager
+    from avalon.workflows.execution_manager import WorkflowExecutionManager
 
     agent = {
         "agent_id": 6,

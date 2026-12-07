@@ -7,7 +7,7 @@ import wave
 import httpx
 import pytest
 
-from app.tts.audio8 import Audio8TextToSpeech, _combine_wavs, split_into_chunks
+from avalon.backend.tts.audio8 import Audio8TextToSpeech, _combine_wavs, split_into_chunks
 
 
 def _wav(frames: bytes) -> bytes:
@@ -97,7 +97,7 @@ async def test_synthesize_chunk_disables_http_timeout(
             request = httpx.Request("POST", "http://127.0.0.1:8000/synthesize")
             return httpx.Response(200, content=b"audio", request=request)
 
-    monkeypatch.setattr("app.tts.audio8.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("avalon.backend.tts.audio8.httpx.AsyncClient", FakeClient)
 
     assert await Audio8TextToSpeech(host="127.0.0.1", port=8000)._synthesize_chunk("Hallo") == b"audio"
     assert client_options == [{"timeout": None}]
@@ -121,7 +121,7 @@ async def test_synthesize_chunk_still_fails_for_http_errors(
             request = httpx.Request("POST", "http://127.0.0.1:8000/synthesize")
             return httpx.Response(500, request=request)
 
-    monkeypatch.setattr("app.tts.audio8.httpx.AsyncClient", FakeClient)
+    monkeypatch.setattr("avalon.backend.tts.audio8.httpx.AsyncClient", FakeClient)
 
     with pytest.raises(RuntimeError, match="Audio8 synthesis request failed"):
         await Audio8TextToSpeech(host="127.0.0.1", port=8000)._synthesize_chunk("Hallo")

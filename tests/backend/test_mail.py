@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.mail.gmail import GmailMailProvider
-import app.mail.gmail as gmail_module
-from app.mail.body import looks_like_html, render_body, select_preferred_body
-from app.mail.manager import MailProviderManager
-from app.mail.models import (
+from avalon.backend.mail.gmail import GmailMailProvider
+import avalon.backend.mail.gmail as gmail_module
+from avalon.backend.mail.body import looks_like_html, render_body, select_preferred_body
+from avalon.backend.mail.manager import MailProviderManager
+from avalon.shared.mail_models import (
     BatchCategoryItem,
     Mail,
     MailAttachmentContent,
@@ -20,15 +20,15 @@ from app.mail.models import (
     MailProviderStats,
     MailSender,
 )
-from app.mail.providers import MailAuthenticationError, MailConnectionError, MailProtocolError, NoActiveMailProviderError, UnsupportedMailProviderError
-from app.mcp.mail import register_mail_tools
-import app.mcp.mail as mcp_mail_module
-from app.mcp.server import AuthorizedMcpServer
+from avalon.backend.mail.providers import MailAuthenticationError, MailConnectionError, MailProtocolError, NoActiveMailProviderError, UnsupportedMailProviderError
+from avalon.backend.mcp.mail import register_mail_tools
+import avalon.backend.mcp.mail as mcp_mail_module
+from avalon.backend.mcp.server import AuthorizedMcpServer
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from app.authorization.guard import PermissionGuard
-from app.authorization.permissions import build_permission_registry
-from app.authorization.requests import AuthorizationRequestManager
+from avalon.backend.authorization.guard import PermissionGuard
+from avalon.backend.authorization.permissions import build_permission_registry
+from avalon.backend.authorization.requests import AuthorizationRequestManager
 
 
 @pytest.fixture(autouse=True)
@@ -456,7 +456,7 @@ def test_mail_body_conversion_error_keeps_the_original_content(monkeypatch):
     def broken_handle(_, __):
         raise RuntimeError("converter failed")
 
-    monkeypatch.setattr("app.mail.body.html2text.HTML2Text.handle", broken_handle)
+    monkeypatch.setattr("avalon.backend.mail.body.html2text.HTML2Text.handle", broken_handle)
 
     assert render_body("text/html", "<p>Original</p>", True) == ("text/html", "<p>Original</p>")
 

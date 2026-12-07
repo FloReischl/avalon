@@ -18,9 +18,9 @@ from typing import Any
 import pytest
 from mcp import Client
 
-import app.runtime.ollama as ollama_module
-from app.config import settings
-from app.runtime.ollama import OllamaRuntime
+import avalon.backend.runtime.ollama as ollama_module
+from avalon.backend.config import settings
+from avalon.backend.runtime.ollama import OllamaRuntime
 
 
 pytestmark = [pytest.mark.integration, pytest.mark.mcp_spike]

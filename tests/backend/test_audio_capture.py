@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from app.audio.capture import CaptureError, PipeWireRecorder
-from app.config import settings
+from avalon.backend.audio.capture import CaptureError, PipeWireRecorder
+from avalon.backend.config import settings
 
 
 class FakePcmStream:
@@ -55,7 +55,7 @@ def fake_pw_record(monkeypatch: pytest.MonkeyPatch):
         return process
 
     monkeypatch.setattr(
-        "app.audio.capture.asyncio.create_subprocess_exec",
+        "avalon.backend.audio.capture.asyncio.create_subprocess_exec",
         create_subprocess_exec,
     )
     return processes, commands
@@ -122,7 +122,7 @@ async def test_full_pcm_window_is_streamed_before_stop(
         chunks.append(chunk)
 
     monkeypatch.setattr(
-        "app.audio.capture.asyncio.create_subprocess_exec",
+        "avalon.backend.audio.capture.asyncio.create_subprocess_exec",
         create_subprocess_exec,
     )
     recorder = PipeWireRecorder(output_directory=tmp_path)
@@ -163,7 +163,7 @@ async def test_stop_accepts_pw_record_sigint_exit_code_one(
         )
 
     monkeypatch.setattr(
-        "app.audio.capture.asyncio.create_subprocess_exec",
+        "avalon.backend.audio.capture.asyncio.create_subprocess_exec",
         create_subprocess_exec,
     )
     recorder = PipeWireRecorder(output_directory=tmp_path)
@@ -235,7 +235,7 @@ async def test_missing_pw_record_is_reported_and_temp_file_is_removed(
         raise FileNotFoundError("pw-record")
 
     monkeypatch.setattr(
-        "app.audio.capture.asyncio.create_subprocess_exec",
+        "avalon.backend.audio.capture.asyncio.create_subprocess_exec",
         missing_pw_record,
     )
     recorder = PipeWireRecorder(output_directory=tmp_path)
@@ -263,7 +263,7 @@ async def test_incomplete_pcm_is_rejected_and_removed(
         return IncompletePcmProcess()
 
     monkeypatch.setattr(
-        "app.audio.capture.asyncio.create_subprocess_exec",
+        "avalon.backend.audio.capture.asyncio.create_subprocess_exec",
         create_subprocess_exec,
     )
     recorder = PipeWireRecorder(output_directory=tmp_path)

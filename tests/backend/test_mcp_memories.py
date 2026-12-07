@@ -7,15 +7,15 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.authorization.exceptions import PermissionDenied
-from app.authorization.permissions import MemoriesManagePermission
-from app.mcp.memories import register_memory_tools
-from app.mcp.security import current_agent_id, current_non_interactive
-from app.mcp.server import create_mcp_server
-import app.mcp.server as mcp_server_module
-from app.persistence.models import Memory, PermissionGrant, PermissionSet
-from app.persistence.memory_repository import MemoryNotFoundError, _UNSET
-from app.services.models import MemoryResponse, MemorySearchResponse, MemorySearchResult
+from avalon.backend.authorization.exceptions import PermissionDenied
+from avalon.backend.authorization.permissions import MemoriesManagePermission
+from avalon.backend.mcp.memories import register_memory_tools
+from avalon.backend.mcp.security import current_agent_id, current_non_interactive
+from avalon.backend.mcp.server import create_mcp_server
+import avalon.backend.mcp.server as mcp_server_module
+from avalon.backend.persistence.models import Memory, PermissionGrant, PermissionSet
+from avalon.backend.persistence.memory_repository import MemoryNotFoundError, _UNSET
+from avalon.shared.service_models import MemoryResponse, MemorySearchResponse, MemorySearchResult
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 

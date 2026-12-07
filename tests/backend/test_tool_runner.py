@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import TechnicalMessage
-from app.services.tool_runner import ToolRunner
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import TechnicalMessage
+from avalon.backend.services.tool_runner import ToolRunner
 
 
 TOOL_CALL = {

@@ -11,10 +11,9 @@ from pathlib import Path
 import pytest
 from mcp import types as mcp_types
 
-sys.path.insert(0, str(Path(__file__).parents[2] / "workflows"))
 
-import avalon_workflows.client as client_module
-from avalon_workflows import (
+import avalon.workflows.client as client_module
+from avalon.workflows import (
     AvalonWorkflowClient,
     ConfirmationCancelled,
     ConfirmationTable,
@@ -276,7 +275,7 @@ def test_mcp_serializes_mail_message_datetime_arguments_as_json() -> None:
 
 def test_audio_voice_and_typed_news_are_preserved(monkeypatch) -> None:
     from unittest.mock import AsyncMock
-    from app.services.models import NewsContentResponse, NewsSearchResult
+    from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
 
     client = workflow_client()
     call = AsyncMock(side_effect=[None, {"result": [{"title": "News", "url": "https://example.test", "teaser": "Text", "published_date": None, "score": 1}]}, {"result": [{"url": "https://example.test", "content": "Article"}]}])

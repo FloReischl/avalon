@@ -3,11 +3,11 @@ from collections.abc import AsyncIterator
 
 from httpx import ASGITransport, AsyncClient
 
-from app.api.routes.audio import get_audio_chat_service
-from app.audio.capture import CaptureError
-from app.main import create_app
-from app.mcp.security import bearer_token_for_agent
-from app.services.audio_text_chat import AudioStreamEvent
+from avalon.backend.api.routes.audio import get_audio_chat_service
+from avalon.backend.audio.capture import CaptureError
+from avalon.backend.main import create_app
+from avalon.backend.mcp.security import bearer_token_for_agent
+from avalon.backend.services.audio_text_chat import AudioStreamEvent
 
 
 class FakeAudioChatService:

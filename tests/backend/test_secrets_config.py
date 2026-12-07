@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.main as main_module
-import app.secrets_config as secrets_config_module
-from app.secrets_config import (
+import avalon.backend.main as main_module
+import avalon.backend.secrets_config as secrets_config_module
+from avalon.backend.secrets_config import (
     get_secrets_config,
     initialize_secrets_config,
     load_secrets_config,
@@ -131,7 +131,7 @@ def test_startup_logs_invalid_secrets_without_api_key(
         async with main_module.lifespan(application):
             pass
 
-    with caplog.at_level(logging.ERROR, logger="app.main"):
+    with caplog.at_level(logging.ERROR, logger="avalon.backend.main"):
         with pytest.raises(ValueError, match="api-key"):
             asyncio.run(start())
 

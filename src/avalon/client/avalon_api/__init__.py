@@ -1,5 +1,5 @@
 """Typed REST API namespaces."""
-from avalon_client.http import AvalonHttpClient
+from avalon.client.http import AvalonHttpClient
 from .admin import AdminClient
 from .agents import AgentsClient
 from .assets import AssetsClient

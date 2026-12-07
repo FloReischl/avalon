@@ -4,10 +4,10 @@ import asyncio
 
 from httpx import ASGITransport, AsyncClient
 
-from app.api.routes.tts import get_tts_service
-from app.main import create_app
-from app.mcp.security import bearer_token_for_agent
-from app.services.tts import TtsBusyError, TtsResult
+from avalon.backend.api.routes.tts import get_tts_service
+from avalon.backend.main import create_app
+from avalon.backend.mcp.security import bearer_token_for_agent
+from avalon.backend.services.tts import TtsBusyError, TtsResult
 
 
 class FakeTtsService:

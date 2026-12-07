@@ -5,10 +5,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-import app.user_config as user_config_mod
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+import avalon.backend.user_config as user_config_mod
 
 
 @pytest.fixture
@@ -88,7 +88,7 @@ def test_search_sorts_title_matches_by_relevance_and_last_message_time(repositor
     with repository.session_factory() as session:
         from datetime import datetime, timezone
         from sqlalchemy import update
-        from app.persistence.models import Message
+        from avalon.backend.persistence.models import Message
 
         session.execute(update(Message).where(Message.chat_id == title_match.id).values(created_at=datetime(2026, 1, 1, tzinfo=timezone.utc)))
         session.execute(update(Message).where(Message.chat_id == message_match.id).values(created_at=datetime(2026, 2, 1, tzinfo=timezone.utc)))
@@ -106,7 +106,7 @@ def test_migration_indexes_chats_that_existed_before_fts_migration(
 ) -> None:
     from alembic import command
     from alembic.config import Config
-    from app.persistence.migrations import migration_script_location
+    from avalon.backend.persistence.migrations import migration_script_location
 
     path = tmp_path / "preexisting.sqlite"
     config = Config()

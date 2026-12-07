@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.models_config import load_models_config
-from app.runtime.ollama import OllamaRuntime
+from avalon.backend.models_config import load_models_config
+from avalon.backend.runtime.ollama import OllamaRuntime
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 
 

@@ -5,8 +5,8 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api.routes.admin import log_events, router
-from app.config import LogBufferHandler, log_buffer
+from avalon.backend.api.routes.admin import log_events, router
+from avalon.backend.config import LogBufferHandler, log_buffer
 
 
 def add(handler, message):
@@ -45,7 +45,7 @@ def test_stream_replays_then_waits_and_releases_subscriber():
         add(handler, 'snapshot')
         _, sequence = handler.snapshot()
         add(handler, 'between')
-        with patch('app.api.routes.admin.log_buffer', handler):
+        with patch('avalon.backend.api.routes.admin.log_buffer', handler):
             stream = log_events(sequence)
             assert 'between' in await anext(stream)
             pending = asyncio.create_task(anext(stream))
@@ -64,8 +64,8 @@ def test_stream_replays_then_waits_and_releases_subscriber():
 
 def test_snapshot_and_stream_require_bearer():
     from fastapi import Depends
-    from app.main import AgentBearerMiddleware, require_api_agent
-    from app.mcp.security import bearer_token_for_agent
+    from avalon.backend.main import AgentBearerMiddleware, require_api_agent
+    from avalon.backend.mcp.security import bearer_token_for_agent
 
     app = FastAPI(dependencies=[Depends(require_api_agent)])
     app.include_router(router, prefix='/api/v1')

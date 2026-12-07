@@ -5,14 +5,14 @@ from types import SimpleNamespace
 
 from fastapi import HTTPException
 
-from app.api.routes.workflows import create_agent_message, update_runtime
-from app.api.schemas import WorkflowAgentMessageRequest, WorkflowRuntimeUpdateRequest
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
-from app.services.workflow_events import get_workflow_event_manager
-from app.services.chat_events import get_chat_event_manager
+from avalon.backend.api.routes.workflows import create_agent_message, update_runtime
+from avalon.shared.api_schemas import WorkflowAgentMessageRequest, WorkflowRuntimeUpdateRequest
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.workflow_execution_repository import WorkflowExecutionRepository
+from avalon.backend.services.workflow_events import get_workflow_event_manager
+from avalon.backend.services.chat_events import get_chat_event_manager
 
 
 def test_agent_updates_own_workflow_progress_and_publishes_only_real_change(tmp_path) -> None:

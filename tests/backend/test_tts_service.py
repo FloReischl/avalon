@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from app.services.tts import TtsBusyError, TtsService
+from avalon.backend.services.tts import TtsBusyError, TtsService
 
 
 class FakeTextToSpeech:

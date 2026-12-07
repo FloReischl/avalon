@@ -5,12 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
-from app.persistence.scheduled_task_repository import ScheduledTaskRepository
-from app.services.workflows import WorkflowService
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.workflow_execution_repository import WorkflowExecutionRepository
+from avalon.backend.persistence.scheduled_task_repository import ScheduledTaskRepository
+from avalon.backend.services.workflows import WorkflowService
 
 
 @pytest.fixture
@@ -128,9 +128,9 @@ async def test_start_failure_appends_clear_system_progress(monkeypatch, reposito
     async def fail_to_start(*_args, **_kwargs):
         raise OSError("permission denied")
 
-    monkeypatch.setattr("app.services.workflows.asyncio.create_subprocess_exec", fail_to_start)
+    monkeypatch.setattr("avalon.backend.services.workflows.asyncio.create_subprocess_exec", fail_to_start)
     monkeypatch.setattr(
-        "app.services.workflows.get_avalon_state",
+        "avalon.backend.services.workflows.get_avalon_state",
         lambda: SimpleNamespace(
             current_avatar=SimpleNamespace(persona="Test", instructions="Test"),
             get_agent=lambda key: (

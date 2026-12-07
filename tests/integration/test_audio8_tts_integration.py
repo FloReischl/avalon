@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 
-from app.tts.audio8 import Audio8TextToSpeech
-from app.user_config import initialize_user_config
+from avalon.backend.tts.audio8 import Audio8TextToSpeech
+from avalon.backend.user_config import initialize_user_config
 
 
 @pytest.mark.integration

@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from app.models_config import ModelsConfig
-from app.state import AvalonState
-from app.avatars_config import load_avatars_config
-from app.user_config import load_user_config
+from avalon.backend.models_config import ModelsConfig
+from avalon.backend.state import AvalonState
+from avalon.backend.avatars_config import load_avatars_config
+from avalon.backend.user_config import load_user_config
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

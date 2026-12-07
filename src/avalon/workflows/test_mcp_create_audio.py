@@ -25,11 +25,11 @@
 # from platformdirs import user_music_path
 
 
-# from avalon_workflows import AvalonWorkflowClient
+# from avalon.workflows import AvalonWorkflowClient
 
 # @pytest.mark.asyncio
 # async def test_chat_search_returns_a_valid_response() -> None:
-#     from avalon_workflows.execution_manager import WorkflowExecutionManager
+#     from avalon.workflows.execution_manager import WorkflowExecutionManager
 
 #     agent = {
 #         "agent_id": 6,

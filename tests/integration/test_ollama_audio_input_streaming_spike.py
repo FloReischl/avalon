@@ -12,8 +12,8 @@ from urllib.parse import urlparse
 
 import pytest
 
-from app.models_config import load_models_config
-from app.runtime.ollama import OllamaRuntime
+from avalon.backend.models_config import load_models_config
+from avalon.backend.runtime.ollama import OllamaRuntime
 
 
 STANDARD_LLM = next(

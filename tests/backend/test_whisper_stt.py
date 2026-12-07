@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app.stt.whisper import (
+from avalon.backend.stt.whisper import (
     FasterWhisperSttService,
     StreamingPcmChunker,
     create_audio_chunks,

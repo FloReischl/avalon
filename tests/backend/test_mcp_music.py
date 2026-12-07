@@ -7,11 +7,11 @@ from types import SimpleNamespace
 from httpx import ASGITransport, AsyncClient
 from mcp.server import MCPServer
 
-from app.config import settings
-import app.main as main_module
-from app.mcp.security import bearer_token_for_agent
-from app.mcp.music import register_music_tools
-from app.mcp.server import create_mcp_server
+from avalon.backend.config import settings
+import avalon.backend.main as main_module
+from avalon.backend.mcp.security import bearer_token_for_agent
+from avalon.backend.mcp.music import register_music_tools
+from avalon.backend.mcp.server import create_mcp_server
 
 
 class FakeMusicService:
@@ -55,7 +55,7 @@ def test_music_tool_logs_request_and_delegates_to_service(caplog):
     service = FakeMusicService()
     register_music_tools(mcp, service)  # type: ignore[arg-type]
 
-    with caplog.at_level(logging.INFO, logger="app.mcp.music"):
+    with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.music"):
         asyncio.run(mcp.call_tool("music.play_tracks", {"track_ids": [2, 999, 1]}))
 
     assert service.track_ids == [2, 999, 1]

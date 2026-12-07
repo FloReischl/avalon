@@ -5,10 +5,10 @@ from datetime import datetime
 
 from httpx import ASGITransport, AsyncClient
 
-from app.api.routes.chats import get_chat, get_chat_repository
-from app.main import create_app
-from app.mcp.security import bearer_token_for_agent
-from app.persistence.models import Chat, TechnicalMessage, TextMessage, WorkflowExecution
+from avalon.backend.api.routes.chats import get_chat, get_chat_repository
+from avalon.backend.main import create_app
+from avalon.backend.mcp.security import bearer_token_for_agent
+from avalon.backend.persistence.models import Chat, TechnicalMessage, TextMessage, WorkflowExecution
 
 
 class FakeChatRepository:
@@ -319,7 +319,7 @@ def test_delete_unknown_chat_returns_404() -> None:
 
 
 def test_chat_summary_includes_agent_display_metadata_or_none() -> None:
-    from app.persistence.models import Agent
+    from avalon.backend.persistence.models import Agent
 
     class AgentChatRepository(FakeChatRepository):
         def __init__(self):
@@ -359,7 +359,7 @@ def test_chat_summary_includes_agent_display_metadata_or_none() -> None:
 
 
 def test_get_chat_includes_agent_metadata() -> None:
-    from app.persistence.models import Agent
+    from avalon.backend.persistence.models import Agent
 
     class AgentChatRepository(FakeChatRepository):
         def __init__(self):

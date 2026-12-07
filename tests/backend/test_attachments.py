@@ -6,12 +6,12 @@ import pytest
 from fastapi import UploadFile
 from sqlalchemy import func, select
 
-from app.persistence.attachment_repository import AttachmentRepository
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent, Attachment
-from app.services.attachments import (
+from avalon.backend.persistence.attachment_repository import AttachmentRepository
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent, Attachment
+from avalon.backend.services.attachments import (
     FALLBACK_MIME_TYPE,
     AttachmentService,
     AttachmentTooLargeError,
@@ -84,7 +84,7 @@ async def test_upload_keeps_only_client_basename(attachment_service) -> None:
 
 
 def test_mime_detection_falls_back_when_file_utility_fails(monkeypatch, tmp_path: Path) -> None:
-    import app.services.attachments as attachments_module
+    import avalon.backend.services.attachments as attachments_module
 
     def fail(*args, **kwargs):
         raise OSError("file is unavailable")

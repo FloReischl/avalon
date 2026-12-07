@@ -4,8 +4,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 
-from app.persistence.database import create_database_engine, database_url
-from app.persistence.migrations import migration_script_location
+from avalon.backend.persistence.database import create_database_engine, database_url
+from avalon.backend.persistence.migrations import migration_script_location
 
 
 def test_0009_ports_text_history_and_discards_workflow_placeholders(tmp_path) -> None:

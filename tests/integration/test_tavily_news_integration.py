@@ -12,8 +12,8 @@ Run manually with:
 import pytest
 from tavily import TavilyClient
 
-from app.secrets_config import load_secrets_config
-from app.services.tavily_news import TavilyNewsService
+from avalon.backend.secrets_config import load_secrets_config
+from avalon.backend.services.tavily_news import TavilyNewsService
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 
 

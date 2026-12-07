@@ -4,8 +4,8 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-import app.user_config as user_config_module
-from app.user_config import initialize_user_config, load_user_config
+import avalon.backend.user_config as user_config_module
+from avalon.backend.user_config import initialize_user_config, load_user_config
 
 
 def _valid_config(tmp_path: Path) -> tuple[dict, Path]:

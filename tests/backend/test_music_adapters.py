@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app.music import player, playlist
+from avalon.backend.music import player, playlist
 
 
 def test_write_playlist_preserves_track_order(tmp_path, monkeypatch):

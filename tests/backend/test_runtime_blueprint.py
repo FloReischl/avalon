@@ -1,6 +1,6 @@
 import pytest
 
-from app.runtime.llama_cpp import LlamaCppRuntime
+from avalon.backend.runtime.llama_cpp import LlamaCppRuntime
 
 
 @pytest.mark.anyio

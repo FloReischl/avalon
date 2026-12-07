@@ -5,11 +5,11 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory, database_url
-from app.persistence.migrations import migration_script_location
-from app.persistence.models import Agent
-from app.persistence.scheduled_task_repository import ScheduledTaskRepository
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory, database_url
+from avalon.backend.persistence.migrations import migration_script_location
+from avalon.backend.persistence.models import Agent
+from avalon.backend.persistence.scheduled_task_repository import ScheduledTaskRepository
 
 
 @pytest.mark.parametrize("with_progress", [False, True])
@@ -42,7 +42,7 @@ def test_migrates_existing_progress_and_workflow(tmp_path, with_progress):
 
 def test_technical_messages_roundtrip_in_shared_sequence(tmp_path):
     path = tmp_path / "db.sqlite"
-    from app.persistence.migrations import run_migrations
+    from avalon.backend.persistence.migrations import run_migrations
     run_migrations(path)
     engine = create_database_engine(path)
     repo = ChatRepository(create_session_factory(engine))
@@ -63,7 +63,7 @@ def test_technical_messages_roundtrip_in_shared_sequence(tmp_path):
 
 def test_task_sources_are_persisted_for_chat_messages(tmp_path):
     path = tmp_path / "db.sqlite"
-    from app.persistence.migrations import run_migrations
+    from avalon.backend.persistence.migrations import run_migrations
     run_migrations(path)
     engine = create_database_engine(path)
     factory = create_session_factory(engine)

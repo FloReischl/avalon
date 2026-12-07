@@ -6,15 +6,15 @@ from urllib.parse import parse_qs, urlsplit
 
 from httpx import ASGITransport, AsyncClient
 
-import app.state as state_module
-import app.avatars_config as avatars_config_module
-import app.user_config as user_config_module
-from app.main import create_app
-from app.models_config import load_models_config
-from app.state import initialize_avalon_state
-from app.avatars_config import initialize_avatars_config
-from app.user_config import initialize_user_config
-from app.mcp.security import agent_from_authorization
+import avalon.backend.state as state_module
+import avalon.backend.avatars_config as avatars_config_module
+import avalon.backend.user_config as user_config_module
+from avalon.backend.main import create_app
+from avalon.backend.models_config import load_models_config
+from avalon.backend.state import initialize_avalon_state
+from avalon.backend.avatars_config import initialize_avatars_config
+from avalon.backend.user_config import initialize_user_config
+from avalon.backend.mcp.security import agent_from_authorization
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

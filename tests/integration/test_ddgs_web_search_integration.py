@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.services.web_search import WebSearchService
+from avalon.backend.services.web_search import WebSearchService
 
 pytestmark = [
     pytest.mark.integration,

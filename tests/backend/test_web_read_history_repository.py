@@ -5,10 +5,10 @@ import sqlite3
 import pytest
 from sqlalchemy import select
 
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import WebReadHistory
-from app.persistence.web_read_history_repository import WebReadHistoryRepository, normalize_url
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import WebReadHistory
+from avalon.backend.persistence.web_read_history_repository import WebReadHistoryRepository, normalize_url
 
 
 @pytest.mark.parametrize(

@@ -7,18 +7,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.commands import CommandContext, CommandRegistry
-from app.commands.agent import AgentInviteCommand
+from avalon.backend.commands import CommandContext, CommandRegistry
+from avalon.backend.commands.agent import AgentInviteCommand
 
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import (
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import (
     create_database_engine,
     create_session_factory,
 )
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent, Chat
-from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
-from app.services.chat import (
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent, Chat
+from avalon.backend.persistence.workflow_execution_repository import WorkflowExecutionRepository
+from avalon.backend.services.chat import (
     ChatBusyError,
     ChatCompressionFailedError,
     ChatMessageDeletionError,
@@ -697,11 +697,11 @@ if __name__ == "__main__":
 
 
 def test_start_turn_creates_new_chat_with_explicit_agent_key(tmp_path) -> None:
-    from app.persistence.database import create_database_engine, create_session_factory
-    from app.persistence.migrations import run_migrations
-    from app.persistence.models import Agent
-    from app.persistence.chat_repository import ChatRepository
-    from app.services.chat import ChatService
+    from avalon.backend.persistence.database import create_database_engine, create_session_factory
+    from avalon.backend.persistence.migrations import run_migrations
+    from avalon.backend.persistence.models import Agent
+    from avalon.backend.persistence.chat_repository import ChatRepository
+    from avalon.backend.services.chat import ChatService
 
     database = tmp_path / "avalon.sqlite"
     run_migrations(database)
@@ -723,11 +723,11 @@ def test_start_turn_creates_new_chat_with_explicit_agent_key(tmp_path) -> None:
 
 
 def test_start_turn_ignores_agent_key_for_existing_chat(tmp_path) -> None:
-    from app.persistence.database import create_database_engine, create_session_factory
-    from app.persistence.migrations import run_migrations
-    from app.persistence.models import Agent
-    from app.persistence.chat_repository import ChatRepository
-    from app.services.chat import ChatService
+    from avalon.backend.persistence.database import create_database_engine, create_session_factory
+    from avalon.backend.persistence.migrations import run_migrations
+    from avalon.backend.persistence.models import Agent
+    from avalon.backend.persistence.chat_repository import ChatRepository
+    from avalon.backend.services.chat import ChatService
 
     database = tmp_path / "avalon.sqlite"
     run_migrations(database)

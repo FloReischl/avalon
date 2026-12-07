@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse
 
-from avalon_workflows import AvalonWorkflowClient
+from avalon.workflows import AvalonWorkflowClient
 
 
 OUTPUT_DIR = Path("/tmp/avalon/audio")

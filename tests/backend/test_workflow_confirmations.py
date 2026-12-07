@@ -6,19 +6,19 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from app.api.routes import workflows
-from app.api.schemas import WorkflowConfirmationRequest, WorkflowConfirmationSubmitRequest
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent
-from app.persistence.workflow_execution_repository import WorkflowExecutionRepository
-from app.workflow_confirmations import (
+from avalon.backend.api.routes import workflows
+from avalon.shared.api_schemas import WorkflowConfirmationRequest, WorkflowConfirmationSubmitRequest
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent
+from avalon.backend.persistence.workflow_execution_repository import WorkflowExecutionRepository
+from avalon.backend.workflow_confirmations import (
     ConfirmationCancelled,
     ConfirmationValidationError,
     WorkflowConfirmationManager,
 )
-from app.mcp.security import current_non_interactive
+from avalon.backend.mcp.security import current_non_interactive
 
 
 SCHEMA = {

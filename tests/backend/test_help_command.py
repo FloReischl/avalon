@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.commands import CommandContext, CommandRegistry, parse_command
-from app.commands.factory import build_command_registry
-from app.commands.help import HelpCommand
+from avalon.backend.commands import CommandContext, CommandRegistry, parse_command
+from avalon.backend.commands.factory import build_command_registry
+from avalon.backend.commands.help import HelpCommand
 
 
 class StubCommand:

@@ -6,12 +6,12 @@ from pathlib import Path
 from httpx import ASGITransport, AsyncClient
 import pytest
 
-from app.api.routes.chats import get_chat_repository
-from app.main import create_app
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent
+from avalon.backend.api.routes.chats import get_chat_repository
+from avalon.backend.main import create_app
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent
 
 
 class FakeChatRepository:

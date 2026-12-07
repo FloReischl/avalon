@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from app.tts.kokoro import KokoroTextToSpeech
+from avalon.backend.tts.kokoro import KokoroTextToSpeech
 
 
 class FakePipeline:

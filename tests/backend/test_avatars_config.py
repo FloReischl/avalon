@@ -5,8 +5,8 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-import app.avatars_config as avatars_config_module
-from app.avatars_config import initialize_avatars_config, load_avatars_config
+import avalon.backend.avatars_config as avatars_config_module
+from avalon.backend.avatars_config import initialize_avatars_config, load_avatars_config
 
 
 def valid_avatars(tmp_path: Path) -> dict:

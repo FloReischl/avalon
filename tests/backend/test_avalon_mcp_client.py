@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from avalon_client.avalon_mcp import AvalonMcpClient
-from avalon_client.avalon_mcp.models import (
+from avalon.client.avalon_mcp import AvalonMcpClient
+from avalon.client.avalon_mcp.models import (
     BatchCategoryItem,
     Mail,
     MailAttachmentResponse,

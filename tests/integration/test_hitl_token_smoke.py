@@ -2,7 +2,7 @@
 
 import pytest
 
-from avalon_client import AvalonClient
+from avalon.client import AvalonClient
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 
 

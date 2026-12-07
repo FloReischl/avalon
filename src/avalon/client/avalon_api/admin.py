@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 from ._base import ApiClientBase
-from app.api.schemas import LogSnapshot
+from avalon.shared.api_schemas import LogSnapshot
 
 class AdminClient(ApiClientBase):
     async def get_logs(self, *, timeout: float | None = None) -> LogSnapshot:

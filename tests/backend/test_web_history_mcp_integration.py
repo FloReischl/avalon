@@ -5,13 +5,13 @@ import asyncio
 from mcp import Client
 from sqlalchemy import select, text
 
-from app.mcp.server import create_mcp_server
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import WebReadHistory
-from app.persistence.web_read_history_repository import WebReadHistoryRepository
-from app.services.web_content import WebContentService
-from app.services.web_search import WebSearchService
+from avalon.backend.mcp.server import create_mcp_server
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import WebReadHistory
+from avalon.backend.persistence.web_read_history_repository import WebReadHistoryRepository
+from avalon.backend.services.web_content import WebContentService
+from avalon.backend.services.web_search import WebSearchService
 
 
 def test_web_history_round_trip_over_mcp(tmp_path, httpx_mock):

@@ -4,10 +4,10 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from app.workflows_config import load_workflows_config
+from avalon.backend.workflows_config import load_workflows_config
 
 
-WORKFLOW_FILE = Path(__file__).resolve().parents[2] / "workflows" / "test-workflow.py"
+WORKFLOW_FILE = Path(__file__).resolve().parents[2] / "src" / "avalon" / "workflows" / "test-workflow.py"
 
 
 def write_config(path: Path, workflows: list[dict[str, str]]) -> Path:
@@ -57,7 +57,7 @@ def test_missing_workflow_file_is_invalid(tmp_path: Path) -> None:
 
 def test_loads_registered_workflow_with_relative_path(tmp_path: Path) -> None:
     config = load_workflows_config(
-        write_config(tmp_path / "workflows.yaml", [{"key": "test-workflow", "file_path": "workflows/test-workflow.py"}])
+        write_config(tmp_path / "workflows.yaml", [{"key": "test-workflow", "file_path": "src/avalon/workflows/test-workflow.py"}])
     )
 
     assert config.get("test-workflow").file_path == WORKFLOW_FILE.resolve()

@@ -8,12 +8,12 @@ import asyncio
 import json
 import pytest
 
-from app.authorization.permissions import ContentCreateAudioPermission
-from app.authorization.exceptions import PermissionDenied
-from app.mcp.server import create_mcp_server
-from app.mcp.security import current_agent_id
-import app.mcp.server as mcp_server_module
-from app.persistence.models import PermissionSet
+from avalon.backend.authorization.permissions import ContentCreateAudioPermission
+from avalon.backend.authorization.exceptions import PermissionDenied
+from avalon.backend.mcp.server import create_mcp_server
+from avalon.backend.mcp.security import current_agent_id
+import avalon.backend.mcp.server as mcp_server_module
+from avalon.backend.persistence.models import PermissionSet
 
 
 class FakeAudioCreationService:

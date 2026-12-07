@@ -8,12 +8,12 @@ from unittest.mock import MagicMock
 from httpx import ASGITransport, AsyncClient
 import pytest
 
-from app.api.routes import assets as assets_route_module
-import app.user_config as user_config_module
-import app.user_settings as user_settings_module
-from app.main import create_app
-from app.agents_config import AgentConfig, AgentsConfig
-from app.user_settings import UserSettings
+from avalon.backend.api.routes import assets as assets_route_module
+import avalon.backend.user_config as user_config_module
+import avalon.backend.user_settings as user_settings_module
+from avalon.backend.main import create_app
+from avalon.backend.agents_config import AgentConfig, AgentsConfig
+from avalon.backend.user_settings import UserSettings
 
 
 def _request(path: str):

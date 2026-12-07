@@ -2,10 +2,10 @@
 
 import pytest
 
-from app.tts.audio8 import Audio8TextToSpeech
-from app.tts.chatterbox import ChatterboxTextToSpeech
-from app.tts.factory import create_tts_engine
-from app.tts.kokoro import KokoroTextToSpeech
+from avalon.backend.tts.audio8 import Audio8TextToSpeech
+from avalon.backend.tts.chatterbox import ChatterboxTextToSpeech
+from avalon.backend.tts.factory import create_tts_engine
+from avalon.backend.tts.kokoro import KokoroTextToSpeech
 
 
 def test_kokoro_engine_can_be_selected() -> None:

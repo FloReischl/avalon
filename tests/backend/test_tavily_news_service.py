@@ -1,7 +1,7 @@
 import pytest
 
-from app.services.models import NewsContentResponse, NewsSearchResult
-from app.services.tavily_news import TavilyNewsService
+from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
+from avalon.backend.services.tavily_news import TavilyNewsService
 
 
 class FakeTavilyClient:

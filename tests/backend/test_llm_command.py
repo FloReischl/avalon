@@ -1,7 +1,7 @@
 import pytest
 
-from app.commands.llm_set import LlmCommand
-from app.config import LlmConfig
+from avalon.backend.commands.llm_set import LlmCommand
+from avalon.backend.config import LlmConfig
 
 
 MODELS = (

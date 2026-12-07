@@ -2,7 +2,7 @@ import asyncio
 
 from httpx import ASGITransport, AsyncClient
 
-from app.main import create_app
+from avalon.backend.main import create_app
 
 
 def test_health_reports_ready_backend() -> None:

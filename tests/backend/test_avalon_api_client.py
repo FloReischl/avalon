@@ -5,8 +5,8 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from avalon_client import AvalonClient
-from avalon_client.avalon_api.schemas import (
+from avalon.client import AvalonClient
+from avalon.client.avalon_api.schemas import (
     AgentResponse,
     AudioResponseRequest,
     ChatRequest,

@@ -1,4 +1,4 @@
-from app.api.schemas import LlmStatusResponse, LlmTextRequest, LlmTextResponse, SetLlmRequest
+from avalon.shared.api_schemas import LlmStatusResponse, LlmTextRequest, LlmTextResponse, SetLlmRequest
 
 from ._base import ApiClientBase
 

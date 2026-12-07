@@ -2,8 +2,8 @@ import asyncio
 import pytest
 from unittest.mock import Mock
 
-from app.services.models import WebSearchResult
-from app.services.web_search import WebSearchService
+from avalon.shared.service_models import WebSearchResult
+from avalon.backend.services.web_search import WebSearchService
 
 
 def test_default_provider_uses_duckduckgo_with_required_settings(monkeypatch):
@@ -18,7 +18,7 @@ def test_default_provider_uses_duckduckgo_with_required_settings(monkeypatch):
             calls.update(kwargs)
             return []
 
-    monkeypatch.setattr("app.services.web_search.DDGS", FakeDDGS)
+    monkeypatch.setattr("avalon.backend.services.web_search.DDGS", FakeDDGS)
 
     assert asyncio.run(WebSearchService(history=Mock()).search("Avalon")) == []
     assert calls == {
@@ -93,7 +93,7 @@ def test_search_uses_ten_second_timeout(monkeypatch):
         await awaitable
         raise asyncio.TimeoutError
 
-    monkeypatch.setattr("app.services.web_search.asyncio.wait_for", timeout_immediately)
+    monkeypatch.setattr("avalon.backend.services.web_search.asyncio.wait_for", timeout_immediately)
     with pytest.raises(asyncio.TimeoutError):
         asyncio.run(WebSearchService(lambda *_: [], history=Mock()).search("Avalon"))
     assert observed_timeout == 10
@@ -121,7 +121,7 @@ def test_mode_and_timelimit_are_forwarded(monkeypatch, mode, timelimit):
             calls.append(("news", query, kwargs))
             return []
 
-    monkeypatch.setattr("app.services.web_search.DDGS", FakeDDGS)
+    monkeypatch.setattr("avalon.backend.services.web_search.DDGS", FakeDDGS)
     assert asyncio.run(WebSearchService(history=Mock()).search("query", mode, timelimit)) == []
     assert calls[0][0:2] == (mode, "query")
     assert calls[0][2]["timelimit"] == timelimit if not (timelimit == None and mode == "news") else "d"

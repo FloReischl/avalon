@@ -6,22 +6,22 @@ from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 from starlette.requests import ClientDisconnect
 
-from app.api.routes import chat as chat_route
-from app.api.routes.chat import (
+from avalon.backend.api.routes import chat as chat_route
+from avalon.backend.api.routes.chat import (
     create_chat_response,
     get_chat_service,
     stream_chat_response,
 )
-from app.api.schemas import ChatRequest
-from app.main import create_app
-from app.mcp.security import bearer_token_for_agent
-from app.config import LlmConfig
-from app.services.chat import (
+from avalon.shared.api_schemas import ChatRequest
+from avalon.backend.main import create_app
+from avalon.backend.mcp.security import bearer_token_for_agent
+from avalon.backend.config import LlmConfig
+from avalon.backend.services.chat import (
     ChatCompressionFailedError,
     ChatNotFoundError,
     ChatTurn,
 )
-from app.services.chat_operations import ChatOperationRegistry
+from avalon.backend.services.chat_operations import ChatOperationRegistry
 
 
 class FakeChatService:

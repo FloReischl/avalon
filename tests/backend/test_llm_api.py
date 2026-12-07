@@ -3,8 +3,8 @@
 import pytest
 from fastapi import HTTPException
 
-from app.api.routes import llm
-from app.api.schemas import LlmTextMessage, LlmTextRequest
+from avalon.backend.api.routes import llm
+from avalon.shared.api_schemas import LlmTextMessage, LlmTextRequest
 
 
 @pytest.mark.asyncio
@@ -76,7 +76,7 @@ async def test_generate_text_maps_runtime_failure_to_service_unavailable(
 
 class FakeLlmState:
     def __init__(self) -> None:
-        from app.config import LlmConfig
+        from avalon.backend.config import LlmConfig
 
         self.llms = (
             LlmConfig(key="default", base_url="http://notebook:11434", model="test:default", num_ctx=32768, tool_support=True),

@@ -2,8 +2,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-import app.user_settings as user_settings_module
-from app.user_settings import (
+import avalon.backend.user_settings as user_settings_module
+from avalon.backend.user_settings import (
     load_user_settings,
     save_user_settings,
     UserSettings,
@@ -92,7 +92,7 @@ def test_missing_user_portrait_falls_back_to_unknown_agent_portrait(
     mock_config = MagicMock()
     mock_config.ui.unknown_agent_portrait = fallback_portrait
 
-    import app.user_config as user_config_mod
+    import avalon.backend.user_config as user_config_mod
     monkeypatch.setattr(user_config_mod, "_user_config", mock_config)
 
     settings_path = tmp_path / "user-settings.yaml"
@@ -110,7 +110,7 @@ def test_null_user_portrait_falls_back_to_unknown_agent_portrait(
     mock_config = MagicMock()
     mock_config.ui.unknown_agent_portrait = fallback_portrait
 
-    import app.user_config as user_config_mod
+    import avalon.backend.user_config as user_config_mod
     monkeypatch.setattr(user_config_mod, "_user_config", mock_config)
 
     settings_path = tmp_path / "user-settings.yaml"
@@ -190,7 +190,7 @@ def test_saving_with_syntax_error_raises_error(tmp_path: Path) -> None:
 def test_ui_settings_api_endpoint(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
     from httpx import ASGITransport, AsyncClient
-    from app.main import create_app
+    from avalon.backend.main import create_app
 
     settings_path = tmp_path / "user-settings.yaml"
     monkeypatch.setattr(user_settings_module, "USER_SETTINGS_PATH", settings_path)

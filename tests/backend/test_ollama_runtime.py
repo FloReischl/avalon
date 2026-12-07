@@ -6,8 +6,8 @@ import pytest
 from httpx import ConnectError
 from pytest_httpx import HTTPXMock
 
-from app.config import LlmConfig
-from app.runtime.ollama import OllamaRuntime, _normalize_qwen_text_tool_call
+from avalon.backend.config import LlmConfig
+from avalon.backend.runtime.ollama import OllamaRuntime, _normalize_qwen_text_tool_call
 
 
 STANDARD_LLM = LlmConfig(key="default", base_url="http://notebook:11434", model="test:default", num_ctx=32768, tool_support=True)
@@ -34,7 +34,7 @@ def runtime_state(
 ) -> FakeRuntimeState:
     state = FakeRuntimeState()
     monkeypatch.setattr(
-        "app.runtime.ollama.get_avalon_state",
+        "avalon.backend.runtime.ollama.get_avalon_state",
         lambda: state,
     )
     return state
@@ -414,7 +414,7 @@ async def test_generate_text_stream_closes_http_stream_when_cancelled(
             return FakeResponse()
 
     monkeypatch.setattr(
-        "app.runtime.ollama.httpx.AsyncClient",
+        "avalon.backend.runtime.ollama.httpx.AsyncClient",
         FakeClient,
     )
 

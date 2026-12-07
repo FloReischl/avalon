@@ -6,11 +6,11 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import select
 
-from app.persistence.chat_repository import ChatRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent, ScheduledTask
-from app.persistence.scheduled_task_repository import ScheduledTaskRepository, next_execution_at
+from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent, ScheduledTask
+from avalon.backend.persistence.scheduled_task_repository import ScheduledTaskRepository, next_execution_at
 
 
 @pytest.fixture

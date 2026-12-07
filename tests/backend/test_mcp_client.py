@@ -1,8 +1,8 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-import app.mcp.client as client_module
-from app.mcp.client import HttpMcpToolClient
+import avalon.backend.mcp.client as client_module
+from avalon.backend.mcp.client import HttpMcpToolClient
 
 
 def test_mcp_requests_allow_one_hour_for_authorization(monkeypatch):

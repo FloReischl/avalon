@@ -5,15 +5,15 @@ import asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.api.router import api_router
-from app.api.routes import events as events_route
-from app.authorization.requests import AuthorizationRequestManager
-from app.services.chat_events import ChatEventManager
-from app.services.avatar_events import AvatarEventManager
-from app.services.audio_call import AudioCallState
-from app.services.notification_hub import NotificationHub
-from app.services.workflow_events import WorkflowEventManager, WorkflowExecutionEvent
-from app.workflow_confirmations import WorkflowConfirmationManager
+from avalon.backend.api.router import api_router
+from avalon.backend.api.routes import events as events_route
+from avalon.backend.authorization.requests import AuthorizationRequestManager
+from avalon.backend.services.chat_events import ChatEventManager
+from avalon.backend.services.avatar_events import AvatarEventManager
+from avalon.backend.services.audio_call import AudioCallState
+from avalon.backend.services.notification_hub import NotificationHub
+from avalon.backend.services.workflow_events import WorkflowEventManager, WorkflowExecutionEvent
+from avalon.backend.workflow_confirmations import WorkflowConfirmationManager
 
 
 async def _next_after_ready(stream, publish) -> str:

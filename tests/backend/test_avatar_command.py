@@ -3,9 +3,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.commands.avatar_set import AvatarCommand
-from app.commands.factory import build_command_registry
-from app.commands.parser import CommandRequest, parse_command
+from avalon.backend.commands.avatar_set import AvatarCommand
+from avalon.backend.commands.factory import build_command_registry
+from avalon.backend.commands.parser import CommandRequest, parse_command
 
 
 class FakeState:

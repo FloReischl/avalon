@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from app.audio.capture import PipeWireRecorder
+from avalon.backend.audio.capture import PipeWireRecorder
 
 
 @pytest.mark.integration

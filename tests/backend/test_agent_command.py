@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.commands.agent import AgentInviteCommand
+from avalon.backend.commands.agent import AgentInviteCommand
 
 
 def test_agent_invite_help_uses_provided_agent_configuration_without_side_effects() -> None:
@@ -33,9 +33,9 @@ def test_agent_invite_help_handles_empty_agent_configuration() -> None:
 def test_agent_assignment_api_uses_shared_assignment_operation(
     monkeypatch,
 ) -> None:
-    from app.api.routes import chats as chats_route
-    from app.api.schemas import SetChatAgentRequest
-    from app.persistence.models import Agent, Chat
+    from avalon.backend.api.routes import chats as chats_route
+    from avalon.shared.api_schemas import SetChatAgentRequest
+    from avalon.backend.persistence.models import Agent, Chat
 
     class Repository:
         def __init__(self) -> None:
@@ -86,9 +86,9 @@ async def test_agent_invite_keeps_ambiguous_name_error_behavior() -> None:
 
 def test_agent_assignment_api_rejects_an_active_chat_operation(monkeypatch) -> None:
     from fastapi import HTTPException
-    from app.api.routes import chats as chats_route
-    from app.api.schemas import SetChatAgentRequest
-    from app.services.chat_operations import ChatOperationRegistry
+    from avalon.backend.api.routes import chats as chats_route
+    from avalon.shared.api_schemas import SetChatAgentRequest
+    from avalon.backend.services.chat_operations import ChatOperationRegistry
 
     registry = ChatOperationRegistry()
     monkeypatch.setattr(chats_route, "chat_operations", registry)

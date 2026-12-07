@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.context_compression import (
+from avalon.backend.services.context_compression import (
     CompressedContext,
     CompressionBudgetError,
     CompressionValidationError,

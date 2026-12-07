@@ -7,14 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.api.routes.chat import stream_chat_response
-from app.authorization.exceptions import AbortException, AuthorizationTimeout, PermissionDenied
-from app.authorization.guard import PermissionGuard
-from app.authorization.permissions import build_permission_registry
-from app.authorization.requests import AuthorizationRequestManager
-from app.authorization.types import AuthorizationRequest
-from app.services.chat import ChatTurn
-from app.services.tool_runner import ToolRunner
+from avalon.backend.api.routes.chat import stream_chat_response
+from avalon.backend.authorization.exceptions import AbortException, AuthorizationTimeout, PermissionDenied
+from avalon.backend.authorization.guard import PermissionGuard
+from avalon.backend.authorization.permissions import build_permission_registry
+from avalon.backend.authorization.requests import AuthorizationRequestManager
+from avalon.backend.authorization.types import AuthorizationRequest
+from avalon.backend.services.chat import ChatTurn
+from avalon.backend.services.tool_runner import ToolRunner
 
 
 class FakeAuthorizationRepository:

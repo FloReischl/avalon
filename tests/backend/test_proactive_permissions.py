@@ -4,11 +4,11 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import select
 
-from app.api.routes.chats import _proactive_permissions
-from app.persistence.authorization_repository import AuthorizationRepository
-from app.persistence.database import create_database_engine, create_session_factory
-from app.persistence.migrations import run_migrations
-from app.persistence.models import Agent, Chat, PermissionCatalog, PermissionGrant, PermissionSet
+from avalon.backend.api.routes.chats import _proactive_permissions
+from avalon.backend.persistence.authorization_repository import AuthorizationRepository
+from avalon.backend.persistence.database import create_database_engine, create_session_factory
+from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.models import Agent, Chat, PermissionCatalog, PermissionGrant, PermissionSet
 
 
 def build_repository(tmp_path):
