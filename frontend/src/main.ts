@@ -1,17 +1,15 @@
-import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createApp } from "vue";
 
 import App from "./App.vue";
 import ChatWindow from "./ChatWindow.vue";
 import ManagementWindow from "./ManagementWindow.vue";
+import { initializeBackendUrl } from "./services/backend";
 import "./styles.css";
 
 async function bootstrap() {
-  const currentWindow = isTauri()
-
-    ? getCurrentWindow()
-    : undefined;
+  await initializeBackendUrl();
+  const currentWindow = getCurrentWindow();
   const isChatWindow = currentWindow?.label === "chat";
   const isManagementWindow = currentWindow?.label === "management";
 

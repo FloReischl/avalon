@@ -1,4 +1,10 @@
-export const BACKEND_BASE_URL = "http://192.168.178.60:8095";
+import { invoke } from "@tauri-apps/api/core";
+
+export let BACKEND_BASE_URL: string;
+
+export async function initializeBackendUrl(): Promise<void> {
+  BACKEND_BASE_URL = await invoke<string>("get_backend_url");
+}
 
 let agentBearerToken: string | undefined;
 
