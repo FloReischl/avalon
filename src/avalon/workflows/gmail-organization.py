@@ -12,9 +12,9 @@ from dateutil.relativedelta import relativedelta
 from pathlib import Path
 
 from avalon.client import AvalonClient
-from avalon.client.avalon_mcp import MailClient, BatchCategoryItem
+from avalon.client.avalon_mcp import BatchCategoryItem
 
-from avalon.workflows import AvalonWorkflowClient, MailCategoriesBatchItem, configure_logging
+from avalon.workflows import AvalonWorkflowClient, configure_logging
 
 # ------------------------------------------------------------------------------
 # Workflow Header Configuration
