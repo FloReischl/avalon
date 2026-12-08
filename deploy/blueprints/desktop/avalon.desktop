@@ -1,10 +1,9 @@
-#!/usr/bin/env xdg-open
 [Desktop Entry]
 Type=Application
 Name=Avalon
 Comment=Artificial virtual Assistant, Local Only
-Icon=@AVALON_ROOT@/src-tauri/icons/icon.png
-Exec=sh -c 'cd @AVALON_ROOT@/frontend && npm run tauri:dev'
-Terminal=true
+Icon=/opt/avalon/frontend/icon.png
+Exec=/opt/avalon/frontend/avalon
+Terminal=false
 StartupWMClass=Avalon
-Categories=Development;
+Categories=Utility;

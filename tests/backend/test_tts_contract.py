@@ -77,6 +77,19 @@ def test_tts_returns_wav_and_playback_id() -> None:
     assert service.received_voice == "josie"
 
 
+def test_tauri_production_origin_can_access_tts() -> None:
+    response = request(
+        "POST",
+        "/api/v1/tts",
+        FakeTtsService(),
+        json={"text": "Hallo Flo"},
+        headers={"Origin": "tauri://localhost"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "tauri://localhost"
+
+
 def test_playback_end_is_forwarded_to_service() -> None:
     service = FakeTtsService()
 

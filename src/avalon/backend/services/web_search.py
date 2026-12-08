@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Mapping
-import debugpy
+# import debugpy
 import logging
 from typing import Any
 
@@ -34,7 +34,8 @@ class WebSearchService:
         """Return up to five normalized search results or propagate the failure."""
         raw_results = await asyncio.wait_for(
             asyncio.to_thread(self._provider, query, mode, timelimit),
-            timeout=self._TIMEOUT_SECONDS if not debugpy.is_client_connected() else None,
+            # timeout=self._TIMEOUT_SECONDS if not debugpy.is_client_connected() else None,
+            timeout=self._TIMEOUT_SECONDS,
         )
         if not isinstance(raw_results, list):
             raise ValueError("DuckDuckGo provider returned an invalid response")

@@ -7,7 +7,8 @@
   {
     "beforeDevCommand": "cd ../frontend && npm run dev",
     "devUrl": "http://192.168.178.60:5173",
-    "beforeBuildCommand": "cd ../frontend && npm run build"
+    "beforeBuildCommand": "cd ../frontend && npm run build",
+    "frontendDist": "../frontend/dist"
   },
   "app": {
     "windows": [
@@ -51,6 +52,7 @@
     ]
   },
   "bundle": {
-    "active": false
+    "active": false,
+    "icon": ["icons/icon.png"]
   }
 }

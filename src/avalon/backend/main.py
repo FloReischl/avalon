@@ -205,7 +205,7 @@ def create_app() -> FastAPI:
     application.add_middleware(StderrExceptionMiddleware)
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.frontend_dev_origin],
+        allow_origins=[settings.frontend_dev_origin, "tauri://localhost"],
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "Authorization"],
