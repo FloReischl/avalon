@@ -27,6 +27,11 @@ fn get_backend_snapshot(
 }
 
 #[tauri::command]
+fn get_backend_url(backend: tauri::State<'_, BackendMonitor>) -> String {
+    backend.url().to_string()
+}
+
+#[tauri::command]
 fn set_window_input_regions(
     window: tauri::WebviewWindow,
     rectangles: Vec<InputRect>,
@@ -131,7 +136,7 @@ fn exit_app(app: tauri::AppHandle) {
 }
 
 fn main() {
-    let backend = BackendMonitor::default();
+    let backend = BackendMonitor::new(backend::load_backend_url().expect("Failed to load backend configuration"));
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -141,6 +146,7 @@ fn main() {
         .manage(ManagementWindowState::default())
         .invoke_handler(tauri::generate_handler![
             get_backend_snapshot,
+            get_backend_url,
             set_window_input_regions,
             resize_avatar_window,
             show_chat_window,

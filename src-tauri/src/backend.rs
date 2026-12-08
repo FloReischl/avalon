@@ -1,4 +1,5 @@
 use std::{
+    fs,
     io::{Read, Write},
     net::{SocketAddr, TcpStream},
     sync::{Arc, Mutex},
@@ -6,11 +7,40 @@ use std::{
     time::Duration,
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
-const BACKEND_ADDRESS: &str = "192.168.178.60:8095";
 const HEALTH_IO_TIMEOUT: Duration = Duration::from_millis(250);
+
+#[derive(Deserialize)]
+struct Config {
+    hosting: Hosting,
+}
+
+#[derive(Deserialize)]
+struct Hosting {
+    host: String,
+    port: u16,
+}
+
+pub fn load_backend_url() -> Result<String, String> {
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let path = std::path::PathBuf::from(home).join(".avalon/config.yaml");
+    let yaml = fs::read_to_string(&path)
+        .map_err(|error| format!("Failed to read {}: {error}", path.display()))?;
+    parse_backend_url(&yaml).map_err(|error| format!("Invalid {}: {error}", path.display()))
+}
+
+fn parse_backend_url(yaml: &str) -> Result<String, String> {
+    let config: Config = serde_yaml::from_str(yaml).map_err(|error| error.to_string())?;
+    if config.hosting.host.trim().is_empty() || config.hosting.port == 0 {
+        return Err("hosting.host and hosting.port must be valid".to_string());
+    }
+    Ok(format!(
+        "http://{}:{}",
+        config.hosting.host, config.hosting.port
+    ))
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,12 +58,24 @@ impl Default for BackendSnapshot {
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct BackendMonitor {
     snapshot: Arc<Mutex<BackendSnapshot>>,
+    url: String,
 }
 
 impl BackendMonitor {
+    pub fn new(url: String) -> Self {
+        Self {
+            snapshot: Arc::new(Mutex::new(BackendSnapshot::default())),
+            url,
+        }
+    }
+
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
     pub fn start(&self, app: AppHandle) {
         let monitor = self.clone();
         thread::spawn(move || wait_for_readiness(app, monitor));
@@ -67,7 +109,6 @@ impl BackendMonitor {
             }
         }
     }
-
 }
 
 fn wait_for_readiness(app: AppHandle, process: BackendMonitor) {
@@ -78,7 +119,11 @@ fn wait_for_readiness(app: AppHandle, process: BackendMonitor) {
         "Waiting for backend health endpoint".to_string(),
     );
 
-    if backend_is_healthy(BACKEND_ADDRESS) {
+    let address = process
+        .url
+        .strip_prefix("http://")
+        .expect("backend URL uses HTTP");
+    if backend_is_healthy(address) {
         emit_log(&app, &process, "Backend ready".to_string());
         emit_status(&app, &process, "ready");
         return;
@@ -87,7 +132,7 @@ fn wait_for_readiness(app: AppHandle, process: BackendMonitor) {
     emit_log(
         &app,
         &process,
-        format!("Backend at {BACKEND_ADDRESS} is unavailable. Start the backend before starting Avalon."),
+        format!("Backend at {address} is unavailable. Start the backend before starting Avalon."),
     );
     emit_status(&app, &process, "failed");
 }
@@ -105,7 +150,10 @@ fn backend_is_healthy(address: &str) -> bool {
     let _ = stream.set_write_timeout(Some(HEALTH_IO_TIMEOUT));
 
     if stream
-        .write_all(b"GET /health HTTP/1.1\r\nHost: 192.168.178.60\r\nConnection: close\r\n\r\n")
+        .write_all(
+            format!("GET /health HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n")
+                .as_bytes(),
+        )
         .is_err()
     {
         return false;
@@ -141,8 +189,18 @@ mod tests {
     use std::net::TcpListener;
 
     #[test]
+    fn reads_backend_url_from_hosting() {
+        assert_eq!(
+            parse_backend_url("hosting:\n  host: 192.168.1.25\n  port: 9123\n").unwrap(),
+            "http://192.168.1.25:9123"
+        );
+        assert!(parse_backend_url("hosting:\n  host: 192.168.1.25\n").is_err());
+        assert!(parse_backend_url("hosting:\n  host: ''\n  port: 0\n").is_err());
+    }
+
+    #[test]
     fn health_check_accepts_http_200() {
-        let listener = TcpListener::bind("192.168.178.60:0").unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
 
         let server = thread::spawn(move || {
@@ -162,7 +220,7 @@ mod tests {
 
     #[test]
     fn health_check_rejects_non_200_response() {
-        let listener = TcpListener::bind("192.168.178.60:0").unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
 
         let server = thread::spawn(move || {
