@@ -78,7 +78,7 @@ def test_confirm_posts_unmodified_input_with_runtime_auth_and_returns_rows(monke
     assert asyncio.run(workflow_client().confirm(CONFIRMATION)
 ) == RESULT
     assert calls == [{
-        "url": f"http://{settings.api_base_url}/api/v1/workflow-executions/42/confirmation",
+        "url": f"{settings.api_base_url}/api/v1/workflow-executions/42/confirmation",
         "json": CONFIRMATION,
         "authorization": "Bearer parent-agent-token",
         "timeout": 3600,
