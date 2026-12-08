@@ -7,10 +7,11 @@ import pytest
 from mcp import Client
 
 from avalon.backend.config import settings
+from avalon.backend.user_config import initialize_user_config
 from avalon.backend.music.playlist import PLAYLIST_PATH
 
 
-MCP_URL = f"{settings.api_base_url}/mcp"
+MCP_URL = f"{initialize_user_config().hosting.base_url}/mcp"
 
 
 def _music_mcp_infrastructure_available() -> bool:
@@ -18,7 +19,7 @@ def _music_mcp_infrastructure_available() -> bool:
         return False
 
     with socket.socket() as connection:
-        return connection.connect_ex((settings.api_host, settings.api_port)) == 0
+        return connection.connect_ex((initialize_user_config().hosting.host, initialize_user_config().hosting.port)) == 0
 
 
 @pytest.mark.skipif(

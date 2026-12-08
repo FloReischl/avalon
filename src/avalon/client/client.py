@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from avalon.shared.config import settings
+from avalon.backend.user_config import initialize_user_config
 
 from avalon.client.avalon_api import AvalonApiClient
 from avalon.client.http import AvalonHttpClient
@@ -27,7 +27,7 @@ class AvalonClient:
         self._bearer_token = bearer_token
         self._token_lock = asyncio.Lock()
         self.http = AvalonHttpClient(
-            base_url=base_url or settings.api_base_url,
+            base_url=base_url or initialize_user_config().hosting.base_url,
             timeout=timeout,
             token_provider=self._get_bearer_token,
             default_headers=default_headers,

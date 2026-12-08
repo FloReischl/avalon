@@ -18,7 +18,7 @@ from avalon.workflows import (
     ConfirmationCancelled,
     ConfirmationTable,
 )
-from avalon.shared.config import settings
+
 
 
 
@@ -44,7 +44,7 @@ def workflow_client() -> AvalonWorkflowClient:
     return AvalonWorkflowClient(
         {
             "avalon": {
-                "backend_url": f"{settings.api_base_url}/",
+                "backend_url": "http://avalon.test:8095/",
                 "workflow_execution_id": 42,
                 "bearer_token": "parent-agent-token",
             }
@@ -78,7 +78,7 @@ def test_confirm_posts_unmodified_input_with_runtime_auth_and_returns_rows(monke
     assert asyncio.run(workflow_client().confirm(CONFIRMATION)
 ) == RESULT
     assert calls == [{
-        "url": f"{settings.api_base_url}/api/v1/workflow-executions/42/confirmation",
+        "url": "http://avalon.test:8095/api/v1/workflow-executions/42/confirmation",
         "json": CONFIRMATION,
         "authorization": "Bearer parent-agent-token",
         "timeout": 3600,

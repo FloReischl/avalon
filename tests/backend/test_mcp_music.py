@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from httpx import ASGITransport, AsyncClient
 from mcp.server import MCPServer
 
-from avalon.backend.config import settings
+
 import avalon.backend.main as main_module
 from avalon.backend.mcp.security import bearer_token_for_agent
 from avalon.backend.mcp.music import register_music_tools
@@ -73,7 +73,7 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
     monkeypatch.setattr(
         main_module,
         "initialize_user_config",
-        lambda: SimpleNamespace(chat=object()),
+        lambda: SimpleNamespace(chat=object(), hosting=SimpleNamespace(host="avalon.test")),
     )
     monkeypatch.setattr(
         main_module,
@@ -106,7 +106,7 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
             transport = ASGITransport(app=application)
             async with AsyncClient(
                 transport=transport,
-                base_url=settings.api_base_url,
+                base_url="http://avalon.test:8095",
                 follow_redirects=True,
             ) as client:
                 return await client.post(
@@ -136,12 +136,12 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
 
 
 def test_mcp_rejects_missing_bearer_token(monkeypatch):
-    monkeypatch.setattr(main_module, "initialize_user_config", lambda: object())
+    monkeypatch.setattr(main_module, "initialize_user_config", lambda: SimpleNamespace(hosting=SimpleNamespace(host="avalon.test")))
 
     async def request_mcp():
         application = main_module.create_app()
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url=settings.api_base_url) as client:
+        async with AsyncClient(transport=transport, base_url="http://avalon.test:8095") as client:
             return await client.post("/mcp", json={})
 
     response = asyncio.run(request_mcp())

@@ -9,12 +9,12 @@ from datetime import datetime
 import yaml
 from avalon.client import AvalonClient
 from avalon.workflows.execution_manager import WorkflowExecutionManager
-from avalon.shared.config import settings
+from avalon.backend.user_config import initialize_user_config
 
 from pathlib import Path
 
 # Standalone Defaults
-BACKEND_URL = settings.api_base_url
+BACKEND_URL = initialize_user_config().hosting.base_url
 DEFAULT_AGENT_ID = 1  # Standard Agent ID in Avalon
 
 

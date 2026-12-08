@@ -11,10 +11,10 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
 from avalon.backend.config import settings
+from avalon.backend.user_config import initialize_user_config
 from avalon.backend.mcp.security import bearer_token_for_agent
-from avalon.shared.config import settings
 
-MCP_URL = f"{settings.api_base_url}/mcp"
+MCP_URL = f"{initialize_user_config().hosting.base_url}/mcp"
 MESSAGE_ID = "1878841908482608973"
 
 pytestmark = pytest.mark.integration

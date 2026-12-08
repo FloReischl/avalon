@@ -20,6 +20,7 @@ from mcp import Client
 
 import avalon.backend.runtime.ollama as ollama_module
 from avalon.backend.config import settings
+from avalon.backend.user_config import initialize_user_config
 from avalon.backend.runtime.ollama import OllamaRuntime
 
 
@@ -38,7 +39,7 @@ _PROMPT = (
     "einem kurzen natürlichen deutschen Satz. Gib weder JSON noch einen "
     "weiteren Toolaufruf aus."
 )
-_MCP_URL = f"{settings.api_base_url}/mcp"
+_MCP_URL = f"{initialize_user_config().hosting.base_url}/mcp"
 
 
 def _enabled() -> bool:
@@ -48,7 +49,7 @@ def _enabled() -> bool:
 def _mcp_server_available() -> bool:
     try:
         with socket.socket() as connection:
-            return connection.connect_ex((settings.api_host, settings.api_port)) == 0
+            return connection.connect_ex((initialize_user_config().hosting.host, initialize_user_config().hosting.port)) == 0
     except OSError:
         return False
 

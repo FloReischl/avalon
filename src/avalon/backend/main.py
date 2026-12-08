@@ -265,7 +265,7 @@ def create_app() -> FastAPI:
         "/mcp",
         mcp.streamable_http_app(
             streamable_http_path="/",
-            host=settings.api_host,
+            host=initialize_user_config().hosting.host,
         ),
     )
     return application

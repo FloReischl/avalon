@@ -8,9 +8,6 @@ class Settings:
     """Static settings for the initial local development setup."""
 
     app_name: str = "Avalon Backend"
-    api_host: str = "192.168.178.60"
-    api_port: int = 8095
-    api_base_url = f"http://{api_host}:{api_port}"
     music_db_path: str = "/media/flo/2TB_SSD/music/mp3db.sqlite3"
     frontend_dev_origin: str = "http://192.168.178.60:5173"
     default_language: str = "de"

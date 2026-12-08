@@ -8,7 +8,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from avalon.backend.config import settings
+from avalon.backend.user_config import initialize_user_config
 from avalon.backend.mcp.security import bearer_token_for_agent
 
 
@@ -32,7 +32,7 @@ class HttpMcpToolClient:
             headers=headers, timeout=self._REQUEST_TIMEOUT_SECONDS
         ) as http:
             transport = streamable_http_client(
-                f"{settings.api_base_url}/mcp", http_client=http
+                f"{initialize_user_config().hosting.base_url}/mcp", http_client=http
             )
             async with Client(transport) as client:
                 return await operation(client)

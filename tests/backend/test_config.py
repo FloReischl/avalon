@@ -3,10 +3,7 @@ import logging
 from pathlib import Path
 import pytest
 
-def test_local_api_address_is_fixed() -> None:
-    assert settings.api_host == "192.168.178.60"
-    assert settings.api_port == 8095
-    assert settings.api_base_url == "http://192.168.178.60:8095"
+def test_music_database_path_is_configured() -> None:
     assert settings.music_db_path == "/media/flo/2TB_SSD/music/mp3db.sqlite3"
 
 def test_chatterbox_tts_settings_are_recorded() -> None:

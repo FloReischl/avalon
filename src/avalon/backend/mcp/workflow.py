@@ -7,7 +7,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.context import Context
 from pydantic import JsonValue
 
-from avalon.backend.config import settings
+from avalon.backend.user_config import initialize_user_config
 from avalon.backend.mcp.security import current_agent_id, current_non_interactive
 from avalon.backend.services.workflows import WorkflowService
 from avalon.shared.service_models import WorkflowExecutionResponse
@@ -46,7 +46,7 @@ def register_workflow_tools(mcp: MCPServer, service: WorkflowService) -> None:
             payload,
             execution_context["chat_id"],
             execution_context["invocation_id"],
-            settings.api_base_url,
+            initialize_user_config().hosting.base_url,
             current_agent_id.get(),
             **({"non_interactive": True} if non_interactive else {}),
         )
