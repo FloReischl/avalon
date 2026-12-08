@@ -23,6 +23,7 @@ def _valid_config(tmp_path: Path) -> tuple[dict, Path]:
 
     data = {
         "name": "Frieda",
+        "hosting": {"host": "192.168.1.25", "port": 9123},
         "chat": {"agent_key": "default"},
         "ui": {
             "unknown_agent_portrait": str(portrait_path),
@@ -58,11 +59,27 @@ def test_loads_and_normalizes_valid_user_config(tmp_path: Path) -> None:
     config = load_user_config(config_path)
 
     assert config.name == "Frieda"
+    assert config.hosting.host == "192.168.1.25"
+    assert config.hosting.port == 9123
+    assert config.hosting.base_url == "http://192.168.1.25:9123"
     assert config.chat.agent_key == "default"
     assert config.tts.kokoro.model == (tmp_path / "tts" / "model.pth").resolve()
     assert config.ui.unknown_agent_portrait == (tmp_path / "unknown-portrait.png").resolve()
     assert config.tts.audio8.host == "127.0.0.1"
     assert config.tts.audio8.port == 8000
+
+
+@pytest.mark.parametrize("hosting", [None, {}, {"host": "", "port": 8095}, {"host": "127.0.0.1", "port": 0}, {"host": "127.0.0.1", "port": 65536}])
+def test_invalid_hosting_is_fatal(tmp_path: Path, hosting: dict | None) -> None:
+    data, config_path = _valid_config(tmp_path)
+    if hosting is None:
+        del data["hosting"]
+    else:
+        data["hosting"] = hosting
+    _write_config(config_path, data)
+
+    with pytest.raises(ValidationError, match="hosting"):
+        load_user_config(config_path)
 
 
 def test_missing_unknown_agent_portrait_is_fatal(tmp_path: Path) -> None:

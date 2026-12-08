@@ -64,6 +64,17 @@ class KokoroUserConfig(StrictConfigModel):
         return self
 
 
+class HostingUserConfig(StrictConfigModel):
+    """Backend network settings."""
+
+    host: NonEmptyStr
+    port: int = Field(ge=1, le=65535)
+
+    @property
+    def base_url(self) -> str:
+        return f"http://{self.host}:{self.port}"
+
+
 class Audio8UserConfig(StrictConfigModel):
     """Audio8 container network settings."""
 
@@ -105,6 +116,7 @@ class UserConfig(StrictConfigModel):
     """Validated editable Avalon configuration."""
 
     name: NonEmptyStr
+    hosting: HostingUserConfig
     chat: ChatUserConfig
     tts: TtsUserConfig
     ui: UiUserConfig
