@@ -112,10 +112,15 @@ class UiUserConfig(StrictConfigModel):
         return resolved
 
 
+class LoggingUserConfig(StrictConfigModel):
+    file_path: NonEmptyStr
+
+
 class UserConfig(StrictConfigModel):
     """Validated editable Avalon configuration."""
 
     name: NonEmptyStr
+    logging: LoggingUserConfig
     hosting: HostingUserConfig
     chat: ChatUserConfig
     tts: TtsUserConfig

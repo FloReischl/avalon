@@ -24,7 +24,6 @@ class Settings:
     tts_chatterbox_model_revision: str = "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
 
     tts_idle_unload_seconds: float = 300.0
-    log_file_path: str = "/tmp/avalon/avalon.log"
     embedding_model: str = "nomic-embed-text:latest"
     embedding_dimension: int = 768
     memory_min_similarity: float = 0.5

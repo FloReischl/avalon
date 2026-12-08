@@ -16,8 +16,12 @@ def test_chatterbox_tts_settings_are_recorded() -> None:
     assert settings.tts_idle_unload_seconds == 300.0
 
 
-def test_configure_logging() -> None:
+def test_configure_logging(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    import avalon.backend.config as config_module
     from avalon.backend.config import configure_logging
+    log_path = tmp_path / "logs" / "avalon.log"
+    monkeypatch.setattr(config_module, "initialize_user_config", lambda: SimpleNamespace(logging=SimpleNamespace(file_path=str(log_path))))
     configure_logging()
     
     root_logger = logging.getLogger()
@@ -30,7 +34,6 @@ def test_configure_logging() -> None:
     logger = logging.getLogger("test.avalon.logger")
     logger.info("Test info message for logging configuration")
     
-    log_path = Path(settings.log_file_path).expanduser()
     assert log_path.parent.is_dir()
 
 

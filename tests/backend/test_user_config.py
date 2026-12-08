@@ -23,6 +23,7 @@ def _valid_config(tmp_path: Path) -> tuple[dict, Path]:
 
     data = {
         "name": "Frieda",
+        "logging": {"file_path": str(tmp_path / "avalon.log")},
         "hosting": {"host": "192.168.1.25", "port": 9123},
         "chat": {"agent_key": "default"},
         "ui": {
@@ -59,6 +60,7 @@ def test_loads_and_normalizes_valid_user_config(tmp_path: Path) -> None:
     config = load_user_config(config_path)
 
     assert config.name == "Frieda"
+    assert config.logging.file_path == str(tmp_path / "avalon.log")
     assert config.hosting.host == "192.168.1.25"
     assert config.hosting.port == 9123
     assert config.hosting.base_url == "http://192.168.1.25:9123"

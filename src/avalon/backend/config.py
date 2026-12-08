@@ -21,6 +21,7 @@ class LlmConfig:
 
 
 from avalon.shared.config import Settings, settings
+from avalon.backend.user_config import initialize_user_config
 
 
 class LogBufferHandler(logging.Handler):
@@ -63,7 +64,7 @@ log_buffer = LogBufferHandler()
 
 def configure_logging() -> None:
     """Configure root logging to output all infos/errors to both stdout/stderr and log file."""
-    log_path = Path(settings.log_file_path).expanduser()
+    log_path = Path(initialize_user_config().logging.file_path).expanduser()
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     root_logger = logging.getLogger()
