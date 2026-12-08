@@ -32,7 +32,7 @@ class HttpMcpToolClient:
             headers=headers, timeout=self._REQUEST_TIMEOUT_SECONDS
         ) as http:
             transport = streamable_http_client(
-                f"http://{settings.api_host}:{settings.api_port}/mcp", http_client=http
+                f"{settings.api_base_url}/mcp", http_client=http
             )
             async with Client(transport) as client:
                 return await operation(client)

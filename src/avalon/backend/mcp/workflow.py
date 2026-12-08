@@ -46,7 +46,7 @@ def register_workflow_tools(mcp: MCPServer, service: WorkflowService) -> None:
             payload,
             execution_context["chat_id"],
             execution_context["invocation_id"],
-            f"http://{settings.api_host}:{settings.api_port}",
+            settings.api_base_url,
             current_agent_id.get(),
             **({"non_interactive": True} if non_interactive else {}),
         )

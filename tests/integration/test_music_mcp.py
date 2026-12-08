@@ -10,7 +10,7 @@ from avalon.backend.config import settings
 from avalon.backend.music.playlist import PLAYLIST_PATH
 
 
-MCP_URL = f"http://{settings.api_host}:{settings.api_port}/mcp"
+MCP_URL = f"{settings.api_base_url}/mcp"
 
 
 def _music_mcp_infrastructure_available() -> bool:

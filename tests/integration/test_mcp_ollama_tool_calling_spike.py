@@ -38,7 +38,7 @@ _PROMPT = (
     "einem kurzen natürlichen deutschen Satz. Gib weder JSON noch einen "
     "weiteren Toolaufruf aus."
 )
-_MCP_URL = f"http://{settings.api_host}:{settings.api_port}/mcp"
+_MCP_URL = f"{settings.api_base_url}/mcp"
 
 
 def _enabled() -> bool:

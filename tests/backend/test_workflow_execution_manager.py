@@ -57,7 +57,7 @@ def test_creates_persistent_execution_for_latest_matching_chat(
     manager, factory = local_execution_manager
 
     execution_id = manager.create_execution(
-        "Debug chat", "create-podcast-list", "Hedy"
+        "Debug chat", "create-podcast-list", "podcast"
     )
 
     with factory() as session:
@@ -79,9 +79,9 @@ def test_creates_persistent_execution_for_latest_matching_chat(
             "Unknown workflow: missing",
         ),
         (
-            {"agent_name": "Missing Agent"},
-            KeyError,
-            "Agent 'Missing Agent' not found.",
+            {"agent_key": "Missing Agent"},
+            LookupError,
+            "Agent 'Missing Agent' does not exist.",
         ),
         (
             {"chat_title": "Missing chat"},
@@ -102,7 +102,7 @@ def test_rejects_invalid_debug_context_without_partial_records(
     arguments = {
         "chat_title": "Debug chat",
         "workflow_key": "create-podcast-list",
-        "agent_name": "Hedy",
+        "agent_key": "podcast",
     }
     arguments.update(kwargs)
 
@@ -122,8 +122,8 @@ def test_rejects_configured_agent_missing_from_database(
         session.query(Chat).delete()
         session.query(Agent).where(Agent.key == "podcast").delete()
 
-    with pytest.raises(LookupError, match="Agent 'Hedy' is not persisted."):
-        manager.create_execution("Debug chat", "create-podcast-list", "Hedy")
+    with pytest.raises(LookupError, match="Agent 'podcast' does not exist."):
+        manager.create_execution("Debug chat", "create-podcast-list", "podcast")
 
     with factory() as session:
         assert session.scalar(select(func.count()).select_from(TechnicalMessage)) == 0
