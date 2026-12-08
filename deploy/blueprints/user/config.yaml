@@ -1,4 +1,7 @@
 name: Frieda
+hosting:
+  host: 192.168.178.60
+  port: 8095
 chat:
   agent_key: default
 ui:
