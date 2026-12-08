@@ -16,12 +16,12 @@ from avalon.backend.agents_config import load_agents_config
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
 from avalon.backend.persistence.models import Agent, Chat, TechnicalMessage, WorkflowExecution
 from avalon.backend.workflows_config import load_workflows_config
-
+from avalon.shared.config import settings
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 WORKFLOWS_CONFIG_PATH = PROJECT_ROOT / "deploy/blueprints/user.flo/workflows.yaml"
 AGENTS_CONFIG_PATH = PROJECT_ROOT / "deploy/blueprints/user.flo/agents.yaml"
-BACKEND_URL = "http://192.168.178.60:8095"
+BACKEND_URL = settings.api_base_url
 DEFAULT_AGENT_ID = 1  # Standard Agent ID in Avalon
 
 

@@ -19,6 +19,7 @@ from avalon.backend.persistence.workflow_execution_repository import TERMINAL_ST
 from avalon.backend.services.chat import ChatService
 from avalon.backend.services.workflows import WorkflowExecutionError, WorkflowService
 from avalon.backend.workflow_confirmations import get_workflow_confirmation_manager
+from avalon.shared.config import settings
 
 
 class ScheduledTaskExecutor:
@@ -50,7 +51,7 @@ class ScheduledTaskExecutor:
         payload = json.loads(task.workflow_payload or "null")
         execution = await self._workflow_service.execute(
             task.workflow_key, payload, chat_id, str(uuid.uuid4()),
-            "http://192.168.178.60:8095", task.agent_id,
+            settings.api_base_url, task.agent_id,
             use_context=task.use_context, source_task_id=task.id,
             source_task_name=task.name, non_interactive=True,
         )

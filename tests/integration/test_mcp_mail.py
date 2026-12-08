@@ -12,8 +12,9 @@ from mcp.client.streamable_http import streamable_http_client
 
 from avalon.backend.config import settings
 from avalon.backend.mcp.security import bearer_token_for_agent
+from avalon.shared.config import settings
 
-MCP_URL = f"http://192.168.178.60:8095/mcp"
+MCP_URL = f"{settings.api_base_url}/mcp"
 MESSAGE_ID = "1878841908482608973"
 
 pytestmark = pytest.mark.integration
