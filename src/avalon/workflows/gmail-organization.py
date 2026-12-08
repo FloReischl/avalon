@@ -304,9 +304,9 @@ if __name__ == "__main__":
     client = AvalonClient("mailorga")
     agents = asyncio.run(client.api.agents.get_all())
     agent = [x for x in agents if x.key == "mailorga"][0]
-    agent = json.loads(agent.model_dump_json())
 
     wfe = WorkflowExecutionManager()
-    wfe_id = wfe.create_execution("New 2026-12-07 16:18:51", "gmail-organization", agent["name"])
+    wfe_id = wfe.create_execution("New 2026-12-07 16:18:51", "gmail-organization", agent.key)
+    agent = json.loads(agent.model_dump_json())
     wfe.run_workflow(callback=main, agent=agent, execution_id=wfe_id, payload=None)
 

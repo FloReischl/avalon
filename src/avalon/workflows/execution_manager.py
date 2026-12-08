@@ -36,7 +36,7 @@ class WorkflowExecutionManager:
         self,
         chat_title: str,
         workflow_key: str,
-        agent_name: str,
+        agent_key: str,
     ) -> int:
         workflows = load_workflows_config(WORKFLOWS_CONFIG_PATH)
         try:
@@ -44,22 +44,15 @@ class WorkflowExecutionManager:
         except KeyError as exc:
             raise KeyError(f"Unknown workflow: {workflow_key}") from exc
 
-        agents = load_agents_config(AGENTS_CONFIG_PATH)
-        configured_agent = next(
-            (agent for agent in agents.agents if agent.name == agent_name), None
-        )
-        if configured_agent is None:
-            raise KeyError(f"Agent '{agent_name}' not found.")
-
         engine = create_database_engine()
         factory = create_session_factory(engine)
         try:
             with factory.begin() as session:
                 agent = session.scalar(
-                    select(Agent).where(Agent.key == configured_agent.key)
+                    select(Agent).where(Agent.key == agent_key)
                 )
                 if agent is None:
-                    raise LookupError(f"Agent '{agent_name}' is not persisted.")
+                    raise LookupError(f"Agent '{agent_key}' does not exist.")
 
                 chat = session.scalar(
                     select(Chat)
@@ -89,20 +82,20 @@ class WorkflowExecutionManager:
             engine.dispose()
 
 
-    def get_agent_config(self, name: str) -> dict :
+    def get_agent_config(self, key: str) -> dict :
         # blueprint file
         with self.agents_yaml.open("r") as fs:
             y = yaml.safe_load(fs)
 
         for _, section in enumerate(y["agents"]):
-            if section["name"] != name: continue
+            if section["key"] != key: continue
 
             return { 
                 "model_persona": section["persona"],
                 "model_instructions": section["instructions"]
             }
 
-        raise KeyError(f"Agent '{name}' not found.")
+        raise KeyError(f"Agent '{key}' not found.")
 
 
     def get_agent_token(self, agent_id: int) -> str:
@@ -129,9 +122,9 @@ class WorkflowExecutionManager:
 
 
     def prepare_client(self, agent: dict, execution_id: int, payload: list | dict | None = None, **kwargs):
-        agent_name = agent["name"]
+        agent_key = agent["key"]
         agent_id = int(agent["agent_id"] if "agent_id" in agent else agent["id"])
-        agent_config = self.get_agent_config(agent_name)
+        agent_config = self.get_agent_config(agent_key)
         token = kwargs.get("bearer_token", None) or self.get_agent_token(agent_id)
 
         def get_kwarg(key: str, default: object):
