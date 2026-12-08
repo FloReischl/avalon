@@ -821,8 +821,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 ### Tauri und Desktop-Dateien
 
-- `src-tauri/src/main.rs`: Backend-Lifecycle, Icon, Snapshot/Input-shape/Resize/Chat-fokus/Exit Commands; Avatar-close Exit, Chat-close hide, Backend beim Exit stoppen.
-- `src-tauri/src/backend.rs`: `scripts/others/start-backend.sh`, kein Uvicorn-Reload, stdout/stderr, Health-Poll, Status/Logs puffern, technische Fehler stderr, compensated Retries ruhig, Prozess stoppen.
+- `src-tauri/src/main.rs`: Backend-Status, Icon, Snapshot/Input-shape/Resize/Chat-fokus/Exit Commands; Avatar-close Exit, Chat-close hide.
+- `src-tauri/src/backend.rs`: Einmaliger Health-Check des unabhängig gestarteten Backends; Status und Meldungen puffern, technische Fehler auf stderr.
 - `src-tauri/src/input_shape.rs`: X11 SHAPE, Frontend-Rechtecke, native Window-ID; Alpha-Masken, Controls künftig unionieren.
 - `src-tauri/tauri.conf.json`: Window-Definitionen, Chat min `700x500`, initial `1100x800`.
 - `data/blueprints/desktop/avalon.desktop`: Launcher/Icon via `AVALON_ROOT`, Dev-Tauri, `StartupWMClass`; `deploy/install-desktop-entry.sh` substituiert/installiert nach `~/.local/share/applications`.

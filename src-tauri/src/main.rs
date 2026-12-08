@@ -1,7 +1,7 @@
 mod backend;
 mod input_shape;
 
-use backend::{BackendProcess, BackendSnapshot};
+use backend::{BackendMonitor, BackendSnapshot};
 use input_shape::InputRect;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -21,7 +21,7 @@ struct ManagementWindowState {
 
 #[tauri::command]
 fn get_backend_snapshot(
-    backend: tauri::State<'_, BackendProcess>,
+    backend: tauri::State<'_, BackendMonitor>,
 ) -> Result<BackendSnapshot, String> {
     backend.snapshot()
 }
@@ -131,7 +131,7 @@ fn exit_app(app: tauri::AppHandle) {
 }
 
 fn main() {
-    let backend = BackendProcess::default();
+    let backend = BackendMonitor::default();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -196,9 +196,7 @@ fn main() {
                     .map_err(std::io::Error::other)?;
             }
 
-            backend
-                .start(app.handle().clone())
-                .map_err(std::io::Error::other)?;
+            backend.start(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -227,11 +225,5 @@ fn main() {
             }
         }
 
-        if matches!(
-            event,
-            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
-        ) {
-            app_handle.state::<BackendProcess>().stop();
-        }
     });
 }

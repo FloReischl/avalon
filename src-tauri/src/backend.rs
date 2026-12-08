@@ -1,8 +1,6 @@
 use std::{
-    io::{BufRead, BufReader, Read, Write},
+    io::{Read, Write},
     net::{SocketAddr, TcpStream},
-    path::PathBuf,
-    process::{Child, Command, Stdio},
     sync::{Arc, Mutex},
     thread,
     time::Duration,
@@ -12,8 +10,6 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 const BACKEND_ADDRESS: &str = "192.168.178.60:8095";
-const HEALTH_ATTEMPTS: usize = 50;
-const HEALTH_RETRY_DELAY: Duration = Duration::from_millis(200);
 const HEALTH_IO_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Serialize)]
@@ -33,70 +29,14 @@ impl Default for BackendSnapshot {
 }
 
 #[derive(Clone, Default)]
-pub struct BackendProcess {
-    child: Arc<Mutex<Option<Child>>>,
+pub struct BackendMonitor {
     snapshot: Arc<Mutex<BackendSnapshot>>,
 }
 
-impl BackendProcess {
-    pub fn start(&self, app: AppHandle) -> Result<(), String> {
-        let script = backend_script_path();
-
-        emit_status(&app, self, "starting");
-        emit_log(
-            &app,
-            self,
-            format!("Starting backend: {}", script.display()),
-        );
-
-        let mut child = Command::new(&script)
-            .env("AVALON_TAURI_MANAGED", "1")
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| {
-                format!("Failed to start backend via {}: {error}", script.display())
-            })?;
-
-        if let Some(stdout) = child.stdout.take() {
-            forward_output(app.clone(), self.clone(), "stdout", stdout);
-        }
-
-        if let Some(stderr) = child.stderr.take() {
-            forward_output(app.clone(), self.clone(), "stderr", stderr);
-        }
-
-        {
-            let mut stored_child = self
-                .child
-                .lock()
-                .map_err(|_| "Backend process lock is poisoned".to_string())?;
-            *stored_child = Some(child);
-        }
-
-        let process = self.clone();
-        thread::spawn(move || wait_for_readiness(app, process));
-
-        Ok(())
-    }
-
-    pub fn stop(&self) {
-        let Ok(mut stored_child) = self.child.lock() else {
-            eprintln!("[backend] failed to acquire backend process lock during shutdown");
-            return;
-        };
-
-        let Some(mut child) = stored_child.take() else {
-            return;
-        };
-
-        if let Err(error) = child.kill() {
-            eprintln!("[backend] failed to kill backend process: {error}");
-        }
-
-        if let Err(error) = child.wait() {
-            eprintln!("[backend] failed to wait for backend process: {error}");
-        }
+impl BackendMonitor {
+    pub fn start(&self, app: AppHandle) {
+        let monitor = self.clone();
+        thread::spawn(move || wait_for_readiness(app, monitor));
     }
 
     pub fn snapshot(&self) -> Result<BackendSnapshot, String> {
@@ -128,55 +68,9 @@ impl BackendProcess {
         }
     }
 
-    fn exit_status(&self) -> Option<String> {
-        let Ok(mut stored_child) = self.child.lock() else {
-            return Some("backend process lock is poisoned".to_string());
-        };
-
-        let child = stored_child.as_mut()?;
-
-        match child.try_wait() {
-            Ok(Some(status)) => Some(status.to_string()),
-            Ok(None) => None,
-            Err(error) => Some(format!("could not inspect backend process: {error}")),
-        }
-    }
 }
 
-fn backend_script_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("scripts")
-        .join("others")
-        .join("start-backend.sh")
-}
-
-fn forward_output<R>(app: AppHandle, process: BackendProcess, stream: &'static str, reader: R)
-where
-    R: Read + Send + 'static,
-{
-    thread::spawn(move || {
-        for line in BufReader::new(reader).lines() {
-            match line {
-                Ok(line) => {
-                    println!("[backend:{stream}] {line}");
-                    emit_log(&app, &process, format!("[{stream}] {line}"));
-                }
-                Err(error) => {
-                    eprintln!("[backend:{stream}] failed to read backend output: {error}");
-                    emit_log(
-                        &app,
-                        &process,
-                        format!("[{stream}] Failed to read backend output: {error}"),
-                    );
-                    break;
-                }
-            }
-        }
-    });
-}
-
-fn wait_for_readiness(app: AppHandle, process: BackendProcess) {
+fn wait_for_readiness(app: AppHandle, process: BackendMonitor) {
     emit_status(&app, &process, "waiting-for-health");
     emit_log(
         &app,
@@ -184,30 +78,16 @@ fn wait_for_readiness(app: AppHandle, process: BackendProcess) {
         "Waiting for backend health endpoint".to_string(),
     );
 
-    for _ in 0..HEALTH_ATTEMPTS {
-        if backend_is_healthy(BACKEND_ADDRESS) {
-            emit_log(&app, &process, "Backend ready".to_string());
-            emit_status(&app, &process, "ready");
-            return;
-        }
-
-        if let Some(status) = process.exit_status() {
-            emit_log(
-                &app,
-                &process,
-                format!("Backend exited before becoming ready: {status}"),
-            );
-            emit_status(&app, &process, "failed");
-            return;
-        }
-
-        thread::sleep(HEALTH_RETRY_DELAY);
+    if backend_is_healthy(BACKEND_ADDRESS) {
+        emit_log(&app, &process, "Backend ready".to_string());
+        emit_status(&app, &process, "ready");
+        return;
     }
 
     emit_log(
         &app,
         &process,
-        "Backend health check timed out after 10 seconds".to_string(),
+        format!("Backend at {BACKEND_ADDRESS} is unavailable. Start the backend before starting Avalon."),
     );
     emit_status(&app, &process, "failed");
 }
@@ -239,7 +119,7 @@ fn backend_is_healthy(address: &str) -> bool {
     response.starts_with("HTTP/1.1 200") || response.starts_with("HTTP/1.0 200")
 }
 
-fn emit_status(app: &AppHandle, process: &BackendProcess, status: &str) {
+fn emit_status(app: &AppHandle, process: &BackendMonitor, status: &str) {
     process.set_status(status);
     println!("[backend] status={status}");
     if let Err(error) = app.emit("backend-status", status) {
@@ -247,7 +127,7 @@ fn emit_status(app: &AppHandle, process: &BackendProcess, status: &str) {
     }
 }
 
-fn emit_log(app: &AppHandle, process: &BackendProcess, message: String) {
+fn emit_log(app: &AppHandle, process: &BackendMonitor, message: String) {
     process.add_log(&message);
     println!("[backend] {message}");
     if let Err(error) = app.emit("backend-log", message) {
@@ -259,14 +139,6 @@ fn emit_log(app: &AppHandle, process: &BackendProcess, message: String) {
 mod tests {
     use super::*;
     use std::net::TcpListener;
-
-    #[test]
-    fn backend_script_resolves_from_project_root() {
-        let script = backend_script_path();
-
-        assert!(script.ends_with("scripts/others/start-backend.sh"));
-        assert!(script.is_file());
-    }
 
     #[test]
     fn health_check_accepts_http_200() {

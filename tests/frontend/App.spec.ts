@@ -192,13 +192,10 @@ describe("App", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows the startup snapshot while the backend is starting", async () => {
+  it("shows the startup snapshot while checking the backend", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "waiting-for-health",
-      logs: [
-        "Starting backend",
-        "Waiting for backend health endpoint",
-      ],
+      logs: ["Waiting for backend health endpoint"],
     });
 
     const wrapper = mount(App);
@@ -208,11 +205,20 @@ describe("App", () => {
       "waiting-for-health",
     );
     expect(wrapper.get('[data-testid="startup-log"]').text()).toContain(
-      "Starting backend",
-    );
-    expect(wrapper.get('[data-testid="startup-log"]').text()).toContain(
       "Waiting for backend health endpoint",
     );
+  });
+
+  it("shows the failure when the backend is unavailable", async () => {
+    const message = "Backend at 192.168.178.60:8095 is unavailable. Start the backend before starting Avalon.";
+    getBackendSnapshotMock.mockResolvedValue({ status: "failed", logs: [message] });
+
+    const wrapper = mount(App);
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="backend-status"]').text()).toBe("failed");
+    expect(wrapper.get('[data-testid="startup-log"]').text()).toContain(message);
+    expect(loadUiConfigMock).not.toHaveBeenCalled();
   });
 
   it("shows the companion view when the snapshot is already ready", async () => {
