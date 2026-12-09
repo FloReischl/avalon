@@ -34,6 +34,19 @@ def test_companion_sections_required(field):
         AgentsConfig.model_validate({"agents": [data]})
 
 
+@pytest.mark.parametrize("field", ["default", "portrait", "greeting", "sprite-set"])
+def test_companion_asset_paths_cannot_be_empty(field):
+    data = agent()
+    if field == "greeting":
+        data["audio"][field] = ""
+    elif field == "sprite-set":
+        data["images"]["animations"][0][field] = ""
+    else:
+        data["images"][field] = ""
+    with pytest.raises(ValidationError):
+        AgentsConfig.model_validate({"agents": [data]})
+
+
 @pytest.mark.parametrize("mutation", ["duplicate", "reserved", "missing", "invalid_sprite"])
 def test_animation_validation(mutation):
     data = agent()

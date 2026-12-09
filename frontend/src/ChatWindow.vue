@@ -48,9 +48,9 @@ import { requestRuntimeWarmUp } from "./services/runtimeWarmup";
 import {
   publishAvatarRuntimeState,
   publishCompanionAgent,
+  listenToChatWindowHidden,
   type AvatarVisualState,
 } from "./services/avatarState";
-import { boundCallChatToSelect } from "./services/audioCallBinding";
 import { setChatWindowTitle } from "./services/windowTitle";
 import { listenToBrokerEvent } from "./services/eventBroker";
 import {
@@ -119,6 +119,8 @@ const isLlmSwitching = ref(false);
 const thinkSupport = ref(false);
 const thinkMode = ref<boolean | null>(null);
 const transientAgentKey = ref("default");
+const chatWindowHidden = ref(false);
+let unlistenChatWindowHidden: (() => void) | undefined;
 const isAgentSwitching = ref(false);
 const agentTokenReady = ref(true);
 const deleteMessageId = ref<number>();
@@ -378,6 +380,7 @@ let unlistenChatsChanged: (() => void) | undefined;
 let isUnmounted = false;
 let callStatusRefreshScheduled = false;
 let callStatusRequest = 0;
+let observedCallChatId: number | null = null;
 
 const isBoundCallTurnActive = computed(() => callTurnActive.value);
 const isChatIdentityReady = computed(
@@ -397,15 +400,12 @@ async function refreshCallStatus() {
   try {
     const status = await getAudioCallStatus();
     if (isUnmounted || request !== callStatusRequest) return;
-    const chatIdToSelect = boundCallChatToSelect(
-      status,
-      selectedChatId.value,
-    );
-    if (chatIdToSelect !== undefined) {
-      await selectChat(chatIdToSelect);
+    const newlyBound = status.active && status.chat_id !== null && observedCallChatId === null;
+    observedCallChatId = status.active ? status.chat_id : null;
+    if (newlyBound && selectedChatId.value === undefined) {
+      await selectChat(status.chat_id!);
+      if (isUnmounted || request !== callStatusRequest) return;
     }
-    if (isUnmounted || request !== callStatusRequest) return;
-
     const wasBoundCall = boundCallActive.value;
     const isBoundCall = status.active
       && status.chat_id === selectedChatId.value;
@@ -491,8 +491,8 @@ const activeAgentKey = computed(
 );
 
 watch(
-  () => [selectedChatId.value, selectedChat.value?.agent_key] as const,
-  ([chatId, key]) => { void publishCompanionAgent(chatId === undefined ? "default" : key ?? "default"); },
+  [selectedChatId, () => selectedChat.value?.agent_key],
+  ([chatId, key]) => { if (!chatWindowHidden.value) void publishCompanionAgent(chatId === undefined ? "default" : key ?? "default"); },
   { immediate: true },
 );
 
@@ -929,6 +929,7 @@ function handleWindowKeydown(event: KeyboardEvent) {
 }
 
 async function handleWindowFocus() {
+  chatWindowHidden.value = false;
   void publishCompanionAgent(selectedChatId.value === undefined ? "default" : selectedChat.value?.agent_key ?? "default");
   await refreshChats();
   await refreshCallStatus();
@@ -947,6 +948,12 @@ function scheduleChatRefresh() {
 }
 
 onMounted(async () => {
+  void listenToChatWindowHidden(() => { chatWindowHidden.value = true; }).then((unlisten) => {
+    if (isUnmounted) unlisten();
+    else unlistenChatWindowHidden = unlisten;
+  }).catch((error) => {
+    console.error("[chat] failed to subscribe to window close", error);
+  });
   document.addEventListener("pointerdown", closeChatMenu);
   window.addEventListener("keydown", handleWindowKeydown);
   window.addEventListener("focus", handleWindowFocus);
@@ -1014,6 +1021,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   isUnmounted = true;
+  unlistenChatWindowHidden?.();
   document.removeEventListener("pointerdown", closeChatMenu);
   window.removeEventListener("keydown", handleWindowKeydown);
   window.removeEventListener("focus", handleWindowFocus);

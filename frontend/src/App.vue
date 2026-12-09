@@ -83,6 +83,9 @@ let unlistenAudioCallStatus: UnlistenFn | undefined;
 let unlistenAvatarChanged: UnlistenFn | undefined;
 let unlistenCompanionAgent: UnlistenFn | undefined;
 let companionRequest = 0;
+let companionLoading: Promise<void> = Promise.resolve();
+let companionLoadFailed = false;
+let suppressCallAnimation = false;
 let animationTimer: number | undefined;
 let isUnmounted = false;
 let audioStatusSyncPromise: Promise<void> | undefined;
@@ -131,8 +134,13 @@ const avatarRegionStyle = computed(() => {
 
 const avatarImageStyle = computed(() => {
   const sprite = activeSprite.value;
-  if (!sprite) return {};
   const scale = avatarScalePercent.value / 100;
+  if (!sprite) return {
+    width: "auto",
+    height: `${36 * scale}rem`,
+    maxWidth: "none",
+    margin: "0 auto",
+  };
   return {
     // Override the generic responsive avatar rule.  A sprite sheet must keep
     // its intrinsic dimensions so the translated crop exposes one region.
@@ -303,13 +311,15 @@ async function initializeUiConfig() {
   }
 
   uiConfigLoading = true;
+  const request = companionRequest;
 
   try {
-    uiConfig.value = await loadUiConfig();
-    if (uiConfig.value.avatarZoom !== undefined) {
-      avatarScalePercent.value = Math.round(uiConfig.value.avatarZoom * 100);
+    const config = await loadUiConfig();
+    if (request === companionRequest) uiConfig.value = config;
+    if (config.avatarZoom !== undefined) {
+      avatarScalePercent.value = Math.round(config.avatarZoom * 100);
     }
-    await setAvatarWindowTitle(uiConfig.value.name);
+    await setAvatarWindowTitle(config.name);
 
   } catch (error) {
     console.error("[ui-config] failed to load UI config", error);
@@ -348,6 +358,12 @@ function stopDialogGreeting() {
 }
 
 async function playDialogGreeting() {
+  let pending: Promise<void>;
+  do {
+    pending = companionLoading;
+    await pending;
+  } while (pending !== companionLoading);
+  if (companionLoadFailed || !isDialogActive.value) return;
   const greetingUrl = uiConfig.value?.avatar.greetingAudioUrl;
   if (!greetingUrl) {
     console.error("[avatar-call] greeting audio URL unavailable");
@@ -611,6 +627,8 @@ function handleDialogButton() {
 }
 
 watch([isDialogActive, isDialogSpeaking, isDialogThinking], () => {
+  if (!isDialogActive.value) suppressCallAnimation = false;
+  if (suppressCallAnimation) return;
   avatarRuntimeState.value = {
     state: isDialogSpeaking.value ? "speaking" : isDialogActive.value ? (
       isDialogThinking.value ? "thinking" : "listening"
@@ -874,11 +892,18 @@ onMounted(async () => {
   try {
     unlistenCompanionAgent = await listenToCompanionAgent((key) => {
       const request = ++companionRequest;
+      if (isDialogActive.value) suppressCallAnimation = true;
       avatarRuntimeState.value = { state: "standard", backendPending: false };
       animationFrame.value = 0;
-      void loadCompanionConfig(key).then((config) => {
-        if (request === companionRequest) uiConfig.value = config;
-      }).catch((error) => console.error("[companion] failed to load agent", error));
+      companionLoading = loadCompanionConfig(key).then((config) => {
+        if (request === companionRequest) {
+          companionLoadFailed = false;
+          uiConfig.value = config;
+        }
+      }).catch((error) => {
+        if (request === companionRequest) companionLoadFailed = true;
+        console.error("[companion] failed to load agent", error);
+      });
     });
   } catch (error) {
     console.error("[companion] failed to subscribe to agent changes", error);
@@ -928,7 +953,7 @@ onMounted(async () => {
 
   try {
     const unlistenState = await listenToAvatarRuntimeState((state) => {
-      avatarRuntimeState.value = state;
+      if (!suppressCallAnimation) avatarRuntimeState.value = state;
     });
     if (isUnmounted) {
       unlistenState();

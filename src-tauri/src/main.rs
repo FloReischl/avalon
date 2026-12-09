@@ -224,6 +224,9 @@ fn main() {
                         eprintln!("failed to request confirmation close: {error}");
                     }
                 } else if let Some(window) = app_handle.get_webview_window(label) {
+                    if let Err(error) = app_handle.emit_to("chat", "chat-window-hidden", ()) {
+                        eprintln!("failed to notify chat window: {error}");
+                    }
                     if let Err(error) = app_handle.emit("companion-agent-changed", "default") {
                         eprintln!("failed to reset companion: {error}");
                     }

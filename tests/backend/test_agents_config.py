@@ -162,6 +162,30 @@ def test_agent_portrait_expands_tilde_and_normalizes(
     assert config.agents[0].images.portrait == (fake_home / "agents" / "hedwig.png").resolve()
 
 
+def runtime_companion(tmp_path: Path) -> dict:
+    data = companion(str(tmp_path / "portrait.png"))
+    data["images"]["default"] = str(tmp_path / "default.png")
+    for animation in data["images"]["animations"]:
+        animation["sprite-set"] = str(tmp_path / (animation["key"] + ".png"))
+    for file in [data["images"]["default"], *(item["sprite-set"] for item in data["images"]["animations"])]:
+        Path(file).write_bytes(b"image")
+    return data
+
+
+@pytest.mark.parametrize("failure", ["missing_default", "missing_image"])
+def test_initialization_rejects_missing_default_or_image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str) -> None:
+    data = {"name": "Test", "key": "default", "persona": "P", "instructions": "I", **runtime_companion(tmp_path)}
+    if failure == "missing_default":
+        data["key"] = "other"
+    else:
+        Path(data["images"]["default"]).unlink()
+    path = tmp_path / "agents.yaml"
+    path.write_text(yaml.safe_dump({"agents": [data]}), encoding="utf-8")
+    monkeypatch.setattr(agents_config_module, "_agents_config", None)
+    with pytest.raises(ValueError):
+        initialize_agents_config(path)
+
+
 def test_agents_config_is_initialized_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -172,8 +196,8 @@ def test_agents_config_is_initialized_once(
                 "agents": [
                     {
                         "name": "Hedwig",
-                        "key": "podcast",
-                        **companion("/assets/hedwig.png"),
+                        "key": "default",
+                        **runtime_companion(tmp_path),
                         "persona": "P",
                         "instructions": "I",
                         "permissions": [],
@@ -211,8 +235,8 @@ def test_get_agents_config_returns_initialized_config(
                 "agents": [
                     {
                         "name": "Hedwig",
-                        "key": "podcast",
-                        **companion("/assets/hedwig.png"),
+                        "key": "default",
+                        **runtime_companion(tmp_path),
                         "persona": "P",
                         "instructions": "I",
                         "permissions": [],

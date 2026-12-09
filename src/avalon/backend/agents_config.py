@@ -22,6 +22,12 @@ def _resolve_runtime_path(path: Path) -> Path:
     return expanded.resolve()
 
 
+def _nonempty_path(value: object) -> object:
+    if isinstance(value, str) and not value.strip():
+        raise ValueError("Asset path must not be empty.")
+    return value
+
+
 class StrictAgentsConfigModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -71,6 +77,8 @@ class AgentAnimationConfig(StrictAgentsConfigModel):
     sprite_set: Path = Field(alias="sprite-set")
     sprites: list[SpriteRegion] = Field(min_length=1)
 
+    _validate_sprite_path = field_validator("sprite_set", mode="before")(_nonempty_path)
+
     @field_validator("sprite_set")
     @classmethod
     def normalize_sprite_set(cls, value: Path) -> Path:
@@ -81,6 +89,8 @@ class AgentImagesConfig(StrictAgentsConfigModel):
     default: Path
     portrait: Path
     animations: list[AgentAnimationConfig] = Field(min_length=1)
+
+    _validate_image_paths = field_validator("default", "portrait", mode="before")(_nonempty_path)
 
     @field_validator("default", "portrait")
     @classmethod
@@ -103,6 +113,8 @@ class AgentImagesConfig(StrictAgentsConfigModel):
 class AgentAudioConfig(StrictAgentsConfigModel):
     voice: NonEmptyStr
     greeting: Path
+
+    _validate_greeting_path = field_validator("greeting", mode="before")(_nonempty_path)
 
     @field_validator("greeting")
     @classmethod
@@ -159,7 +171,14 @@ def initialize_agents_config(path: Path = AGENTS_CONFIG_PATH) -> AgentsConfig:
     """Load the process-local agent configuration exactly once."""
     global _agents_config
     if _agents_config is None:
-        _agents_config = load_agents_config(path)
+        config = load_agents_config(path)
+        if not any(agent.key.casefold() == "default" for agent in config.agents):
+            raise ValueError("Required agent 'default' is missing.")
+        for agent in config.agents:
+            for asset in (agent.images.default, *(animation.sprite_set for animation in agent.images.animations)):
+                if not asset.is_file():
+                    raise ValueError(f"Agent image is missing: {asset}")
+        _agents_config = config
     return _agents_config
 
 

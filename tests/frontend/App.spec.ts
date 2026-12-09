@@ -360,6 +360,58 @@ describe("App", () => {
     await flushPromises();
     expect(loadCompanionConfigMock).toHaveBeenCalledWith("other");
     expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("other.png");
+    expect(wrapper.get('[data-testid="avatar"]').element.style.height).toBe("36rem");
+    expect(wrapper.get('[data-testid="avatar"]').element.style.width).toBe("auto");
+  });
+
+  it("waits for the selected companion before playing a new call greeting", async () => {
+    let changeAgent: ((key: string) => void) | undefined;
+    let finishLoad: ((config: unknown) => void) | undefined;
+    listenToCompanionAgentMock.mockImplementation(async (handler) => {
+      changeAgent = handler;
+      return () => {};
+    });
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
+    loadCompanionConfigMock.mockReturnValue(new Promise((resolve) => { finishLoad = resolve; }));
+    const audioMock = vi.fn().mockImplementation(() => ({ play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), onended: null, onerror: null }));
+    const originalAudio = globalThis.Audio;
+    globalThis.Audio = audioMock as unknown as typeof Audio;
+    const wrapper = mount(App);
+    try {
+      await flushPromises();
+      changeAgent?.("other");
+      await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+      await flushPromises();
+      expect(audioMock).not.toHaveBeenCalled();
+      finishLoad?.({ name: "Other", avatar: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
+      await flushPromises();
+      expect(audioMock).toHaveBeenCalledWith("other.wav");
+    } finally {
+      wrapper.unmount();
+      globalThis.Audio = originalAudio;
+    }
+  });
+
+  it("stops the old animation when changing companion during a call", async () => {
+    let changeAgent: ((key: string) => void) | undefined;
+    let updateState: ((state: { state: string; backendPending: boolean }) => void) | undefined;
+    listenToCompanionAgentMock.mockImplementation(async (handler) => { changeAgent = handler; return () => {}; });
+    listenToAvatarRuntimeStateMock.mockImplementation(async (handler) => { updateState = handler; return () => {}; });
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
+    requestRuntimeWarmUpMock.mockReturnValue(new Promise(() => {}));
+    loadCompanionConfigMock.mockResolvedValue({ name: "Other", avatar: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
+    const wrapper = mount(App);
+    await flushPromises();
+    await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+    await flushPromises();
+    changeAgent?.("other");
+    await flushPromises();
+    updateState?.({ state: "speaking", backendPending: false });
+    await flushPromises();
+    expect(wrapper.get('[data-testid="avatar"]').attributes("data-avatar-state")).toBe("standard");
+    expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("other.png");
+    expect(endAudioCallMock).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it("reloads the avatar configuration after an avatar broker notification", async () => {

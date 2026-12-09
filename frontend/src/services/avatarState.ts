@@ -35,3 +35,7 @@ export function publishCompanionAgent(key: string): Promise<void> {
 export function listenToCompanionAgent(handler: (key: string) => void): Promise<UnlistenFn> {
   return listen<string>("companion-agent-changed", (event) => handler(event.payload));
 }
+
+export function listenToChatWindowHidden(handler: () => void): Promise<UnlistenFn> {
+  return listen("chat-window-hidden", handler);
+}

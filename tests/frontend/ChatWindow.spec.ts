@@ -41,6 +41,8 @@ const {
   getAudioCallStatusMock,
   listenToBrokerEventMock,
   publishAvatarRuntimeStateMock,
+  publishCompanionAgentMock,
+  listenToChatWindowHiddenMock,
   exportChatToMarkdownMock,
   getChatMarkdownMock,
   loadUiConfigMock,
@@ -69,6 +71,8 @@ const {
   getAudioCallStatusMock: vi.fn(),
   listenToBrokerEventMock: vi.fn(),
   publishAvatarRuntimeStateMock: vi.fn(),
+  publishCompanionAgentMock: vi.fn(async () => {}),
+  listenToChatWindowHiddenMock: vi.fn(async () => () => {}),
   exportChatToMarkdownMock: vi.fn(),
   getChatMarkdownMock: vi.fn(),
   loadUiConfigMock: vi.fn(),
@@ -117,7 +121,8 @@ vi.mock("../../frontend/src/services/eventBroker", () => ({
 
 vi.mock("../../frontend/src/services/avatarState", () => ({
   publishAvatarRuntimeState: publishAvatarRuntimeStateMock,
-  publishCompanionAgent: vi.fn(async () => {}),
+  publishCompanionAgent: publishCompanionAgentMock,
+  listenToChatWindowHidden: listenToChatWindowHiddenMock,
 }));
 
 vi.mock("../../frontend/src/services/chatExport", () => ({
@@ -645,6 +650,41 @@ describe("ChatWindow", () => {
     await flushPromises();
 
     expect(unlistenWorkflow).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not publish a selected agent while the chat window is closed", async () => {
+    let hide: (() => void) | undefined;
+    listenToChatWindowHiddenMock.mockImplementationOnce(async (handler) => { hide = handler; return () => {}; });
+    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, agent_key: "other", title: "Chat", pinned: false, created_at: "2026-09-11T18:00:00" }]);
+    getChatMock.mockResolvedValue({ id: 42, agent_id: 1, agent_key: "other", title: "Chat", pinned: false, messages: [] });
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    hide?.();
+    publishCompanionAgentMock.mockClear();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+    expect(publishCompanionAgentMock).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("keeps a manually selected chat when a call is still bound to another chat", async () => {
+    let notifyCall: (() => void) | undefined;
+    listenToBrokerEventMock.mockImplementation(async (event, handler) => {
+      if (event === "audio_call_status_changed") notifyCall = handler;
+      return () => {};
+    });
+    const chats = [42, 43].map((id) => ({ id, agent_id: 1, title: `Chat ${id}`, pinned: false, created_at: "2026-09-11T18:00:00" }));
+    getChatsMock.mockResolvedValue(chats);
+    getChatMock.mockImplementation(async (id) => ({ ...chats.find((chat) => chat.id === id), messages: [] }));
+    getAudioCallStatusMock.mockResolvedValue({ active: true, chat_id: 42, turn_active: false, pending_speech: null });
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-43"]').trigger("click");
+    await flushPromises();
+    notifyCall?.();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="chat-43"]').classes()).toContain("chat-history-item--selected");
+    wrapper.unmount();
   });
 
   it("refreshes visible messages on audio call events without idle polling", async () => {
