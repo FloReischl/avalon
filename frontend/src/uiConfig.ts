@@ -100,3 +100,9 @@ export async function loadUiConfig(forceRefresh = false): Promise<UiConfig> {
     throw error;
   }
 }
+
+export async function loadCompanionConfig(agentKey: string): Promise<UiConfig> {
+  const response = await fetch(`${BACKEND_BASE_URL}/api/v1/ui/config?agent_key=${encodeURIComponent(agentKey)}`);
+  if (!response.ok) throw new UiConfigHttpError(response.status);
+  return await response.json() as UiConfig;
+}

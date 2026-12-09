@@ -117,6 +117,7 @@ vi.mock("../../frontend/src/services/eventBroker", () => ({
 
 vi.mock("../../frontend/src/services/avatarState", () => ({
   publishAvatarRuntimeState: publishAvatarRuntimeStateMock,
+  publishCompanionAgent: vi.fn(async () => {}),
 }));
 
 vi.mock("../../frontend/src/services/chatExport", () => ({

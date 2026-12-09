@@ -8,7 +8,6 @@ from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import FileResponse
 
 from avalon.backend.agents_config import get_agents_config
-from avalon.backend.avatars_config import resolve_avatar_asset_path
 from avalon.backend.state import get_avalon_state
 from avalon.backend.user_config import get_user_config
 from avalon.backend.user_settings import get_user_settings
@@ -60,13 +59,14 @@ def _serve_portrait(target_path: Path | None, identifier: str) -> FileResponse:
 
 
 @router.get("/avatar/images/{key}")
-async def avatar_image(key: str) -> FileResponse:
+async def avatar_image(key: str, agent_key: str = "default") -> FileResponse:
     """Return one configured image of the effective avatar by logical key."""
-    avatar = get_avalon_state().current_avatar
-    images = avatar.images
+    state = get_avalon_state()
+    agent = state.get_agent(agent_key) or state.get_agent("default")
+    images = agent.images
 
     if key == "standard":
-        asset = images.standard
+        asset = images.default
     else:
         animation = next(
             (
@@ -83,28 +83,18 @@ async def avatar_image(key: str) -> FileResponse:
             )
         asset = animation.sprite_set
 
-    path = resolve_avatar_asset_path(avatar.base_path, asset)
-    return FileResponse(path)
+    return FileResponse(asset)
 
 
 @router.get("/avatar/greeting")
-async def avatar_greeting_audio() -> FileResponse:
-    """Return the configured greeting audio of the effective avatar."""
-    avatar = get_avalon_state().current_avatar
-
-    try:
-        path = resolve_avatar_asset_path(
-            avatar.base_path,
-            avatar.greeting_audio,
-        )
-    except ValueError as exc:
-        logger.exception("[avatar-assets] greeting audio unavailable")
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Avatar greeting audio not found.",
-        ) from exc
-
-    return FileResponse(path)
+async def avatar_greeting_audio(agent_key: str = "default") -> FileResponse:
+    """Return the configured greeting audio of the requested agent."""
+    state = get_avalon_state()
+    agent = state.get_agent(agent_key) or state.get_agent("default")
+    if not agent.audio.greeting.is_file():
+        logger.error("[avatar-assets] greeting audio unavailable: %s", agent.audio.greeting)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Avatar greeting audio not found.")
+    return FileResponse(agent.audio.greeting)
 
 
 @router.get("/portraits/user")
@@ -123,5 +113,5 @@ async def agent_portrait(agent_key: str) -> FileResponse:
         (a for a in agents_config.agents if a.key.casefold() == normalized),
         None,
     )
-    target_path = agent.portrait if agent is not None else None
+    target_path = agent.images.portrait if agent is not None else None
     return _serve_portrait(target_path, identifier=f"agent '{agent_key}'")

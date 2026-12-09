@@ -3,7 +3,6 @@ from avalon.backend.runtime.ollama import OllamaRuntime
 from avalon.backend.state import AvalonState
 
 from .agent import AgentInviteCommand
-from .avatar_set import AvatarCommand
 from .help import HelpCommand
 from .llm_set import LlmCommand
 from .registry import CommandRegistry
@@ -16,7 +15,6 @@ def build_command_registry(
 
     """Build the process command set against the current runtime state."""
     registry = CommandRegistry()
-    registry.register(AvatarCommand(state))
     registry.register(
         LlmCommand(
             state,

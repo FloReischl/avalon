@@ -29,6 +29,16 @@ def _request(path: str):
     return asyncio.run(send_request())
 
 
+def companion(portrait: Path) -> dict:
+    return {
+        "audio": {"voice": "test", "greeting": "greeting.wav"},
+        "images": {"default": "default.png", "portrait": portrait, "animations": [
+            {"key": key, "category": "state", "sprite-set": f"{key}.png", "sprites": [[0, 0, 1, 1]]}
+            for key in ("listening", "speaking", "thinking")
+        ]},
+    }
+
+
 @pytest.fixture
 def portrait_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Setup a controlled environment for testing portrait endpoints."""
@@ -55,21 +65,21 @@ def portrait_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         AgentConfig(
             name="Hedwig",
             key="hedwig",
-            portrait=agent_portrait_file,
+            **companion(agent_portrait_file),
             persona="P",
             instructions="I",
         ),
         AgentConfig(
             name="Photo Agent",
             key="photo_agent",
-            portrait=agent_jpg_file,
+            **companion(agent_jpg_file),
             persona="P",
             instructions="I",
         ),
         AgentConfig(
             name="Missing Agent",
             key="missing_file_agent",
-            portrait=tmp_path / "does-not-exist.png",
+            **companion(tmp_path / "does-not-exist.png"),
             persona="P",
             instructions="I",
         ),

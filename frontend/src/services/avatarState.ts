@@ -27,3 +27,11 @@ export async function listenToAvatarRuntimeState(
     (event) => handler(event.payload),
   );
 }
+
+export function publishCompanionAgent(key: string): Promise<void> {
+  return emit("companion-agent-changed", key);
+}
+
+export function listenToCompanionAgent(handler: (key: string) => void): Promise<UnlistenFn> {
+  return listen<string>("companion-agent-changed", (event) => handler(event.payload));
+}

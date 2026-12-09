@@ -10,9 +10,22 @@ from avalon.backend.persistence.migrations import run_migrations
 from avalon.backend.persistence.models import Agent, PermissionCatalog, PermissionSet
 
 
+def _companion() -> dict:
+    return {
+        "audio": {"voice": "test", "greeting": "greeting.wav"},
+        "images": {
+            "default": "default.png", "portrait": "portrait.png",
+            "animations": [
+                {"key": key, "category": "state", "sprite-set": f"{key}.png", "sprites": [[0, 0, 1, 1]]}
+                for key in ("listening", "speaking", "thinking")
+            ],
+        },
+    }
+
+
 def _config(permissions: list[dict]) -> AgentsConfig:
     return AgentsConfig.model_validate(
-        {"agents": [{"name": "Hedwig", "key": "podcast", "portrait": "assets/hedwig.png", "persona": "P", "instructions": "I", "permissions": permissions}]}
+        {"agents": [{"name": "Hedwig", "key": "podcast", **_companion(), "persona": "P", "instructions": "I", "permissions": permissions}]}
     )
 
 
@@ -121,7 +134,7 @@ def test_reconcile_rolls_back_every_change_after_a_failure(repository, monkeypat
 def test_reconcile_persists_and_updates_agent_name(repository) -> None:
     repo, session_factory = repository
     config_v1 = AgentsConfig.model_validate(
-        {"agents": [{"name": "Hedwig", "key": "podcast", "portrait": "assets/hedwig.png", "persona": "P", "instructions": "I", "permissions": []}]}
+        {"agents": [{"name": "Hedwig", "key": "podcast", **_companion(), "persona": "P", "instructions": "I", "permissions": []}]}
     )
     repo.reconcile_agents_permissions(config_v1)
 
@@ -130,7 +143,7 @@ def test_reconcile_persists_and_updates_agent_name(repository) -> None:
         assert agent.name == "Hedwig"
 
     config_v2 = AgentsConfig.model_validate(
-        {"agents": [{"name": "Hedwig Updated", "key": "podcast", "portrait": "assets/hedwig.png", "persona": "P", "instructions": "I", "permissions": []}]}
+        {"agents": [{"name": "Hedwig Updated", "key": "podcast", **_companion(), "persona": "P", "instructions": "I", "permissions": []}]}
     )
     repo.reconcile_agents_permissions(config_v2)
 

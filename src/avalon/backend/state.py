@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from avalon.backend.config import LlmConfig
 from avalon.backend.agents_config import AgentConfig, AgentsConfig
-from avalon.backend.avatars_config import AvatarConfig, AvatarsConfig
 from avalon.backend.models_config import ModelsConfig
 
 from avalon.backend.user_config import UserConfig
@@ -20,17 +19,14 @@ class AvalonState:
     def __init__(
         self,
         user_config: UserConfig,
-        avatars_config: AvatarsConfig,
         models_config: ModelsConfig,
         agents_config: AgentsConfig | None = None,
     ) -> None:
         self._user_config = user_config
-        self._avatars_config = avatars_config
         self._agents_config = agents_config or AgentsConfig()
 
         self._llm_models = models_config.llm_models
 
-        self._current_avatar = avatars_config.standard_avatar
         self._current_llm = next(
             llm for llm in self._llm_models if llm.key == "default"
         )
@@ -44,17 +40,8 @@ class AvalonState:
         return self._user_config
 
     @property
-    def current_avatar(self) -> AvatarConfig:
-        return self._current_avatar
-
-    @property
     def agents(self) -> tuple[AgentConfig, ...]:
         return tuple(self._agents_config.agents)
-
-    @property
-    def avatars(self) -> tuple[AvatarConfig, ...]:
-        """Return the configured avatar catalog without changing it."""
-        return tuple(self._avatars_config.avatars)
 
     @property
     def llms(self) -> tuple[LlmConfig, ...]:
@@ -121,22 +108,6 @@ class AvalonState:
             raise RuntimeError("LLM inference counter underflow.")
         self._llm_inference_count -= 1
 
-    def set_current_avatar(self, key: str) -> bool:
-        """Select one configured avatar without mutating user configuration."""
-        avatar = next(
-            (
-                avatar
-                for avatar in self._avatars_config.avatars
-                if avatar.key == key
-            ),
-            None,
-        )
-
-        if avatar is None:
-            return False
-
-        self._current_avatar = avatar
-        return True
 
 
 _avalon_state: AvalonState | None = None
@@ -144,7 +115,6 @@ _avalon_state: AvalonState | None = None
 
 def initialize_avalon_state(
     user_config: UserConfig,
-    avatars_config: AvatarsConfig,
     models_config: ModelsConfig,
     agents_config: AgentsConfig | None = None,
 ) -> AvalonState:
@@ -155,7 +125,6 @@ def initialize_avalon_state(
     if _avalon_state is None:
         _avalon_state = AvalonState(
             user_config,
-            avatars_config,
             models_config,
             agents_config,
         )

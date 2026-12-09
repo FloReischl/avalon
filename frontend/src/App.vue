@@ -15,7 +15,7 @@ import {
   getBackendSnapshot,
   listenToBackendLifecycle,
 } from "./services/backendLifecycle";
-import { loadUiConfig, type UiConfig } from "./uiConfig";
+import { loadUiConfig, loadCompanionConfig, type UiConfig } from "./uiConfig";
 import { BACKEND_BASE_URL } from "./services/backend";
 
 import {
@@ -30,6 +30,7 @@ import { startAvatarWindowDrag } from "./services/windowDrag";
 import { setAvatarWindowTitle } from "./services/windowTitle";
 import {
   listenToAvatarRuntimeState,
+  listenToCompanionAgent,
   type AvatarRuntimeState,
 } from "./services/avatarState";
 import { useTransientChat } from "./composables/useTransientChat";
@@ -80,6 +81,8 @@ let unlisten: UnlistenFn | undefined;
 let unlistenAvatarState: UnlistenFn | undefined;
 let unlistenAudioCallStatus: UnlistenFn | undefined;
 let unlistenAvatarChanged: UnlistenFn | undefined;
+let unlistenCompanionAgent: UnlistenFn | undefined;
+let companionRequest = 0;
 let animationTimer: number | undefined;
 let isUnmounted = false;
 let audioStatusSyncPromise: Promise<void> | undefined;
@@ -869,6 +872,19 @@ onMounted(async () => {
   }
 
   try {
+    unlistenCompanionAgent = await listenToCompanionAgent((key) => {
+      const request = ++companionRequest;
+      avatarRuntimeState.value = { state: "standard", backendPending: false };
+      animationFrame.value = 0;
+      void loadCompanionConfig(key).then((config) => {
+        if (request === companionRequest) uiConfig.value = config;
+      }).catch((error) => console.error("[companion] failed to load agent", error));
+    });
+  } catch (error) {
+    console.error("[companion] failed to subscribe to agent changes", error);
+  }
+
+  try {
     const unlisten = await listenToBrokerEvent("avatar_changed", () => {
       void reloadAvatarConfig();
     });
@@ -965,6 +981,7 @@ onBeforeUnmount(() => {
   unlistenAvatarState?.();
   unlistenAudioCallStatus?.();
   unlistenAvatarChanged?.();
+  unlistenCompanionAgent?.();
   unlistenAuthorizationRequests?.();
   unlistenWorkflowConfirmations?.();
   eventBroker.stop();

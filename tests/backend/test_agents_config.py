@@ -13,6 +13,20 @@ from avalon.backend.agents_config import (
 )
 
 
+def companion(portrait: str = "assets/portrait.png") -> dict:
+    return {
+        "audio": {"voice": "voice", "greeting": "assets/greeting.wav"},
+        "images": {
+            "default": "assets/default.png",
+            "portrait": portrait,
+            "animations": [
+                {"key": key, "category": "state", "sprite-set": f"assets/{key}.png", "sprites": [[0, 0, 10, 10]]}
+                for key in ("listening", "speaking", "thinking")
+            ],
+        },
+    }
+
+
 def test_load_agents_config_canonicalizes_nested_scope_key_order(tmp_path: Path) -> None:
     path = tmp_path / "agents.yaml"
     path.write_text(
@@ -22,7 +36,7 @@ def test_load_agents_config_canonicalizes_nested_scope_key_order(tmp_path: Path)
                     {
                         "name": "Hedwig",
                         "key": "podcast",
-                        "portrait": "assets/hedwig.png",
+                        **companion("assets/hedwig.png"),
                         "persona": "Persona",
                         "instructions": "Instructions",
                         "permissions": [
@@ -48,7 +62,7 @@ def test_load_agents_config_canonicalizes_nested_scope_key_order(tmp_path: Path)
     assert config.agents[0].permissions[0].permission_set.canonical_scope == (
         '[{"destination":"b","source":"a"}]'
     )
-    assert config.agents[0].portrait == (PROJECT_ROOT / "assets" / "hedwig.png").resolve()
+    assert config.agents[0].images.portrait == (PROJECT_ROOT / "assets" / "hedwig.png").resolve()
 
 
 def test_duplicate_agent_permission_identity_is_invalid(tmp_path: Path) -> None:
@@ -61,7 +75,7 @@ def test_duplicate_agent_permission_identity_is_invalid(tmp_path: Path) -> None:
     }
     path.write_text(
         yaml.safe_dump(
-            {"agents": [{"name": "A", "key": "a", "portrait": "/assets/a.png", "persona": "P", "instructions": "I", "permissions": [permission, permission]}]},
+            {"agents": [{"name": "A", "key": "a", **companion("/assets/a.png"), "persona": "P", "instructions": "I", "permissions": [permission, permission]}]},
         ),
         encoding="utf-8",
     )
@@ -80,7 +94,7 @@ def test_agent_config_rejects_missing_null_or_empty_name(tmp_path: Path, invalid
                     {
                         "name": invalid_name,
                         "key": "podcast",
-                        "portrait": "assets/hedwig.png",
+                        **companion("assets/hedwig.png"),
                         "persona": "P",
                         "instructions": "I",
                         "permissions": [],
@@ -104,6 +118,7 @@ def test_agent_missing_portrait_is_fatal(tmp_path: Path) -> None:
                     {
                         "name": "Hedwig",
                         "key": "podcast",
+                        **{**companion(), "images": {k: v for k, v in companion()["images"].items() if k != "portrait"}},
                         "persona": "P",
                         "instructions": "I",
                         "permissions": [],
@@ -132,7 +147,7 @@ def test_agent_portrait_expands_tilde_and_normalizes(
                     {
                         "name": "Hedwig",
                         "key": "podcast",
-                        "portrait": "~/agents/../agents/hedwig.png",
+                        **companion("~/agents/../agents/hedwig.png"),
                         "persona": "P",
                         "instructions": "I",
                         "permissions": [],
@@ -144,7 +159,7 @@ def test_agent_portrait_expands_tilde_and_normalizes(
     )
 
     config = load_agents_config(path)
-    assert config.agents[0].portrait == (fake_home / "agents" / "hedwig.png").resolve()
+    assert config.agents[0].images.portrait == (fake_home / "agents" / "hedwig.png").resolve()
 
 
 def test_agents_config_is_initialized_once(
@@ -158,7 +173,7 @@ def test_agents_config_is_initialized_once(
                     {
                         "name": "Hedwig",
                         "key": "podcast",
-                        "portrait": "/assets/hedwig.png",
+                        **companion("/assets/hedwig.png"),
                         "persona": "P",
                         "instructions": "I",
                         "permissions": [],
@@ -197,7 +212,7 @@ def test_get_agents_config_returns_initialized_config(
                     {
                         "name": "Hedwig",
                         "key": "podcast",
-                        "portrait": "/assets/hedwig.png",
+                        **companion("/assets/hedwig.png"),
                         "persona": "P",
                         "instructions": "I",
                         "permissions": [],

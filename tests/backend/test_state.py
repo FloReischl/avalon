@@ -4,7 +4,6 @@ import pytest
 
 from avalon.backend.models_config import ModelsConfig
 from avalon.backend.state import AvalonState
-from avalon.backend.avatars_config import load_avatars_config
 from avalon.backend.user_config import load_user_config
 
 
@@ -16,26 +15,6 @@ BLUEPRINT_CONFIG = (
     / "user.flo"
     / "config.yaml"
 )
-BLUEPRINT_AVATARS_CONFIG = BLUEPRINT_CONFIG.with_name("avatars.yaml")
-
-
-def config_with_second_avatar():
-    avatars_config = load_avatars_config(BLUEPRINT_AVATARS_CONFIG)
-    second_avatar = avatars_config.standard_avatar.model_copy(
-        update={"key": "second"},
-        deep=True,
-    )
-    return avatars_config.model_copy(
-        update={
-            "avatars": [
-                avatars_config.standard_avatar,
-                second_avatar,
-            ]
-        },
-        deep=True,
-    )
-
-
 def models_config() -> ModelsConfig:
     return ModelsConfig.model_validate(
         {"ollama_servers": [
@@ -47,27 +26,13 @@ def models_config() -> ModelsConfig:
     )
 
 
-def make_state(avatars_config=None) -> AvalonState:
-    return AvalonState(
-        load_user_config(BLUEPRINT_CONFIG),
-        avatars_config or load_avatars_config(BLUEPRINT_AVATARS_CONFIG),
-        models_config(),
-    )
-
-
-def test_avalon_state_starts_with_standard_avatar() -> None:
-    config = load_user_config(BLUEPRINT_CONFIG)
-    avatars_config = load_avatars_config(BLUEPRINT_AVATARS_CONFIG)
-
-    state = AvalonState(config, avatars_config, models_config())
-
-    assert state.user_config is config
-    assert state.current_avatar is avatars_config.standard_avatar
+def make_state() -> AvalonState:
+    return AvalonState(load_user_config(BLUEPRINT_CONFIG), models_config())
 
 
 def test_avalon_state_starts_with_default_llm() -> None:
     catalog = models_config()
-    state = AvalonState(load_user_config(BLUEPRINT_CONFIG), load_avatars_config(BLUEPRINT_AVATARS_CONFIG), catalog)
+    state = AvalonState(load_user_config(BLUEPRINT_CONFIG), catalog)
 
     default = next(llm for llm in catalog.llm_models if llm.key == "default")
 
@@ -148,31 +113,3 @@ def test_avalon_state_rejects_llm_inference_counter_underflow() -> None:
         state.end_llm_inference()
 
 
-def test_avalon_state_switches_current_avatar() -> None:
-    state = make_state(config_with_second_avatar())
-
-    changed = state.set_current_avatar("second")
-
-    assert changed is True
-    assert state.current_avatar.key == "second"
-
-
-def test_avalon_state_rejects_unknown_avatar_without_state_change() -> None:
-    state = make_state(config_with_second_avatar())
-
-    assert state.set_current_avatar("second") is True
-    selected = state.current_avatar
-
-    changed = state.set_current_avatar("missing")
-
-    assert changed is False
-    assert state.current_avatar is selected
-
-
-def test_avatar_lookup_is_case_sensitive() -> None:
-    state = make_state(config_with_second_avatar())
-
-    changed = state.set_current_avatar("SECOND")
-
-    assert changed is False
-    assert state.current_avatar.key == "standard"

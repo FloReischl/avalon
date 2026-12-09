@@ -36,7 +36,7 @@ def _avatar_asset_url(
 ) -> str:
     return (
         f"{_absolute_url(request, path)}"
-        f"?v={_UI_ASSET_CACHE_TOKEN}-{avatar_key}"
+        f"?agent_key={avatar_key}&v={_UI_ASSET_CACHE_TOKEN}-{avatar_key}"
     )
 
 
@@ -54,10 +54,11 @@ def agent_portrait_asset_url(
 async def ui_config(
     request: Request,
     repository: AuthorizationRepository = Depends(get_authorization_repository),
+    agent_key: str = "default",
 ) -> UiConfigResponse:
     """Return only configuration intentionally exposed to the frontend."""
     state = get_avalon_state()
-    avatar = state.current_avatar
+    avatar = state.get_agent(agent_key) or state.get_agent("default")
     agent = repository.get_agent_by_key(state.user_config.chat_default_agent_key)
     if agent is None:
         raise RuntimeError("Configured default chat agent does not exist.")

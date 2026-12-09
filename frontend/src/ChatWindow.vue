@@ -47,6 +47,7 @@ import { formatMessageTime } from "./services/messageTime";
 import { requestRuntimeWarmUp } from "./services/runtimeWarmup";
 import {
   publishAvatarRuntimeState,
+  publishCompanionAgent,
   type AvatarVisualState,
 } from "./services/avatarState";
 import { boundCallChatToSelect } from "./services/audioCallBinding";
@@ -490,6 +491,12 @@ const activeAgentKey = computed(
 );
 
 watch(
+  () => [selectedChatId.value, selectedChat.value?.agent_key] as const,
+  ([chatId, key]) => { void publishCompanionAgent(chatId === undefined ? "default" : key ?? "default"); },
+  { immediate: true },
+);
+
+watch(
   () => uiConfig.value?.defaultAgentKey,
   (defaultAgentKey) => {
     if (defaultAgentKey && selectedChatId.value === undefined) {
@@ -922,6 +929,7 @@ function handleWindowKeydown(event: KeyboardEvent) {
 }
 
 async function handleWindowFocus() {
+  void publishCompanionAgent(selectedChatId.value === undefined ? "default" : selectedChat.value?.agent_key ?? "default");
   await refreshChats();
   await refreshCallStatus();
 }

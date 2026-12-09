@@ -49,19 +49,76 @@ class AgentPermissionConfig(StrictAgentsConfigModel):
     permission_set: PermissionSetConfig
 
 
+class SpriteRegion(StrictAgentsConfigModel):
+    x: int = Field(ge=0, strict=True)
+    y: int = Field(ge=0, strict=True)
+    width: int = Field(gt=0, strict=True)
+    height: int = Field(gt=0, strict=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def parse_compact_region(cls, value: object) -> object:
+        if isinstance(value, (list, tuple)):
+            if len(value) != 4:
+                raise ValueError("Sprite region must contain exactly x, y, width, height.")
+            return dict(zip(("x", "y", "width", "height"), value))
+        return value
+
+
+class AgentAnimationConfig(StrictAgentsConfigModel):
+    key: NonEmptyStr
+    category: NonEmptyStr
+    sprite_set: Path = Field(alias="sprite-set")
+    sprites: list[SpriteRegion] = Field(min_length=1)
+
+    @field_validator("sprite_set")
+    @classmethod
+    def normalize_sprite_set(cls, value: Path) -> Path:
+        return _resolve_runtime_path(value)
+
+
+class AgentImagesConfig(StrictAgentsConfigModel):
+    default: Path
+    portrait: Path
+    animations: list[AgentAnimationConfig] = Field(min_length=1)
+
+    @field_validator("default", "portrait")
+    @classmethod
+    def normalize_image(cls, value: Path) -> Path:
+        return _resolve_runtime_path(value)
+
+    @model_validator(mode="after")
+    def validate_animations(self) -> Self:
+        keys = [animation.key for animation in self.animations]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Animation keys must be unique within one agent.")
+        if "standard" in keys:
+            raise ValueError("Animation key 'standard' is reserved.")
+        missing = {"listening", "speaking", "thinking"}.difference(keys)
+        if missing:
+            raise ValueError(f"Required animations are missing: {', '.join(sorted(missing))}")
+        return self
+
+
+class AgentAudioConfig(StrictAgentsConfigModel):
+    voice: NonEmptyStr
+    greeting: Path
+
+    @field_validator("greeting")
+    @classmethod
+    def normalize_greeting(cls, value: Path) -> Path:
+        return _resolve_runtime_path(value)
+
+
 class AgentConfig(StrictAgentsConfigModel):
     name: NonEmptyStr
     key: NonEmptyStr
     icon: str = Field(default="", max_length=1)
-    portrait: Path
     persona: NonEmptyStr
     instructions: NonEmptyStr
     permissions: list[AgentPermissionConfig] = Field(default_factory=list)
-
-    @field_validator("portrait", mode="after")
-    @classmethod
-    def normalize_portrait(cls, value: Path) -> Path:
-        return _resolve_runtime_path(value)
+    audio: AgentAudioConfig
+    images: AgentImagesConfig
 
 
 class AgentsConfig(StrictAgentsConfigModel):

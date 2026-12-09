@@ -1938,8 +1938,20 @@
     },
     "/api/v1/assets/avatar/greeting": {
       "get": {
-        "description": "Return the configured greeting audio of the effective avatar.",
+        "description": "Return the configured greeting audio of the requested agent.",
         "operationId": "avatar_greeting_audio_api_v1_assets_avatar_greeting_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "agent_key",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "title": "Agent Key",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -1948,6 +1960,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Avatar Greeting Audio",
@@ -1967,6 +1989,16 @@
             "required": true,
             "schema": {
               "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "agent_key",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "title": "Agent Key",
               "type": "string"
             }
           }
@@ -3466,6 +3498,18 @@
       "get": {
         "description": "Return only configuration intentionally exposed to the frontend.",
         "operationId": "ui_config_api_v1_ui_config_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "agent_key",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "title": "Agent Key",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3476,6 +3520,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Ui Config",

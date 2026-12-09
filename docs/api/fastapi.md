@@ -115,9 +115,26 @@ Operation ID: `list_agents_api_v1_agents_get`
 
 Avatar Greeting Audio
 
-Return the configured greeting audio of the effective avatar.
+Return the configured greeting audio of the requested agent.
 
 Operation ID: `avatar_greeting_audio_api_v1_assets_avatar_greeting_get`
+
+**Parameters**
+
+```json
+[
+  {
+    "in": "query",
+    "name": "agent_key",
+    "required": false,
+    "schema": {
+      "default": "default",
+      "title": "Agent Key",
+      "type": "string"
+    }
+  }
+]
+```
 
 **Responses**
 
@@ -130,6 +147,16 @@ Operation ID: `avatar_greeting_audio_api_v1_assets_avatar_greeting_get`
       }
     },
     "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
   }
 }
 ```
@@ -152,6 +179,16 @@ Operation ID: `avatar_image_api_v1_assets_avatar_images__key__get`
     "required": true,
     "schema": {
       "title": "Key",
+      "type": "string"
+    }
+  },
+  {
+    "in": "query",
+    "name": "agent_key",
+    "required": false,
+    "schema": {
+      "default": "default",
+      "title": "Agent Key",
       "type": "string"
     }
   }
@@ -1952,6 +1989,23 @@ Return only configuration intentionally exposed to the frontend.
 
 Operation ID: `ui_config_api_v1_ui_config_get`
 
+**Parameters**
+
+```json
+[
+  {
+    "in": "query",
+    "name": "agent_key",
+    "required": false,
+    "schema": {
+      "default": "default",
+      "title": "Agent Key",
+      "type": "string"
+    }
+  }
+]
+```
+
 **Responses**
 
 ```json
@@ -1965,6 +2019,16 @@ Operation ID: `ui_config_api_v1_ui_config_get`
       }
     },
     "description": "Successful Response"
+  },
+  "422": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/HTTPValidationError"
+        }
+      }
+    },
+    "description": "Validation Error"
   }
 }
 ```

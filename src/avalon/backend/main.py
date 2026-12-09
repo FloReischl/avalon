@@ -10,7 +10,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from avalon.backend.api.router import api_router
 from avalon.backend.config import configure_logging, settings
-from avalon.backend.avatars_config import initialize_avatars_config
 from avalon.backend.models_config import initialize_models_config
 from avalon.backend.mcp.server import create_mcp_server
 from avalon.backend.mcp.security import current_agent_id, current_non_interactive, agent_from_authorization
@@ -52,13 +51,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             initialize_secrets_config()
             user_config = initialize_user_config()
             user_settings = initialize_user_settings()
-            avatars_config = initialize_avatars_config()
             models_config = initialize_models_config()
             agents_config = initialize_agents_config()
             initialize_workflows_config()
             state = initialize_avalon_state(
                 user_config,
-                avatars_config,
                 models_config,
                 agents_config,
             )

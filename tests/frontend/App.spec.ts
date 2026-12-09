@@ -10,8 +10,10 @@ const {
   resizeAvatarWindowMock,
   setWindowInputRegionsMock,
   loadUiConfigMock,
+  loadCompanionConfigMock,
   setAvatarWindowTitleMock,
   listenToAvatarRuntimeStateMock,
+  listenToCompanionAgentMock,
   getAudioCallStatusMock,
   startAudioCallMock,
   endAudioCallMock,
@@ -33,8 +35,10 @@ const {
   resizeAvatarWindowMock: vi.fn(),
   setWindowInputRegionsMock: vi.fn(),
   loadUiConfigMock: vi.fn(),
+  loadCompanionConfigMock: vi.fn(),
   setAvatarWindowTitleMock: vi.fn(),
   listenToAvatarRuntimeStateMock: vi.fn(),
+  listenToCompanionAgentMock: vi.fn(async () => () => {}),
   getAudioCallStatusMock: vi.fn(),
   startAudioCallMock: vi.fn(),
   endAudioCallMock: vi.fn(),
@@ -60,6 +64,7 @@ vi.mock("../../frontend/src/services/windowTitle", () => ({
 
 vi.mock("../../frontend/src/services/avatarState", () => ({
   listenToAvatarRuntimeState: listenToAvatarRuntimeStateMock,
+  listenToCompanionAgent: listenToCompanionAgentMock,
 }));
 
 vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
@@ -107,6 +112,7 @@ vi.mock("../../frontend/src/services/inputShape", () => ({
 
 vi.mock("../../frontend/src/uiConfig", () => ({
   loadUiConfig: loadUiConfigMock,
+  loadCompanionConfig: loadCompanionConfigMock,
 }));
 
 import App from "../../frontend/src/App.vue";
@@ -336,6 +342,24 @@ describe("App", () => {
     );
     expect(setAvatarWindowTitleMock).toHaveBeenCalledWith("Frieda");
 
+  });
+
+  it("switches the companion image when the active agent changes", async () => {
+    let changeAgent: ((key: string) => void) | undefined;
+    listenToCompanionAgentMock.mockImplementation(async (handler) => {
+      changeAgent = handler;
+      return () => {};
+    });
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
+    loadCompanionConfigMock.mockResolvedValue({
+      name: "Other", avatar: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "other.png" }, animations: [] },
+    });
+    const wrapper = mount(App);
+    await flushPromises();
+    changeAgent?.("other");
+    await flushPromises();
+    expect(loadCompanionConfigMock).toHaveBeenCalledWith("other");
+    expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("other.png");
   });
 
   it("reloads the avatar configuration after an avatar broker notification", async () => {
