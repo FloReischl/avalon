@@ -44,7 +44,7 @@ data/tts/outputs/
 data/images/
 
 # deploy
-deploy/blueprints/images/
+deploy/images/
 deploy/blueprints/user.ingrid/
 deploy/blueprints/user.flo/
 
