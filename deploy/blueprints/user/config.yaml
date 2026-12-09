@@ -1,9 +1,9 @@
 name: Frieda
-logging:
-  file_path: /tmp/avalon/avalon.log
 hosting:
   host: 192.168.178.60
   port: 8095
+logging:
+  file_path: /tmp/avalon/avalon.log
 chat:
   agent_key: default
 ui:

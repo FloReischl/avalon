@@ -17,7 +17,7 @@ sudo rsync -a --delete "$AVALON_ROOT/data/tts/kokoro_victoria/" /opt/avalon/data
 sudo rsync -a --delete "$AVALON_ROOT/data/tts/chatterbox/" /opt/avalon/data/tts/chatterbox/
 
 sudo python3 -m venv "$TARGET/.venv"
-sudo env PIP_CACHE_DIR="$PIP_CACHE_DIR" "$TARGET/.venv/bin/python" -m pip install "$TARGET"
+sudo "$TARGET/.venv/bin/python" -m pip install "$TARGET"
 sudo chmod -R a+rX /opt/avalon/backend
 systemctl --user start avalon-backend.service
 
