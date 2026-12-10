@@ -18,8 +18,8 @@ class Runtime:
         self.responses = iter(responses)
         self.calls = []
 
-    async def generate_text_stream(self, messages, *, think, model):
-        self.calls.append((messages[0]["content"], think, model))
+    async def generate_text_stream(self, messages, *, think, model, response_schema=None):
+        self.calls.append((messages[0]["content"], think, model, response_schema))
         yield next(self.responses)
 
 
@@ -34,7 +34,9 @@ async def test_summarize_uses_default_and_combines_chronological_batches():
     messages = [SimpleNamespace(role="user", content="A" * 40), SimpleNamespace(role="assistant", content="B" * 40)]
     result = await chat_summary.ChatSummaryService(runtime).summarize("Titel & Kontext", messages)
     assert result == 'Erste Summary\n\nZweite Summary\n\nTags: ["Planung", "Projekt"]'
-    assert all(think is False and model == DEFAULT for _, think, model in runtime.calls)
+    assert all(think is False and model == DEFAULT for _, think, model, _ in runtime.calls)
+    assert runtime.calls[0][3] is None
+    assert runtime.calls[2][3] == chat_summary.TAG_SCHEMA
     assert "<title>Titel &amp; Kontext</title>" in runtime.calls[0][0]
     assert "nicht Teil der Zusammenfassung" in runtime.calls[0][0]
     assert "<role>user</role>" in runtime.calls[0][0]
@@ -96,3 +98,26 @@ async def test_task_continues_after_failure_and_reports_chat_identity(caplog):
         await chat_summary.summarize_dirty_chats(repository, Service())
     assert repository.saved == [(2, 0, "Summary")]
     assert "Fehlerchat" in caplog.text and "chat 1" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_task_stops_after_fifth_failure():
+    class Repository:
+        def list_dirty_summaries(self):
+            return [(index, str(index)) for index in range(10)]
+
+        def get_summary_snapshot(self, chat_id):
+            return str(chat_id), 0, []
+
+    class Service:
+        def __init__(self):
+            self.visited = []
+
+        async def summarize(self, title, messages):
+            self.visited.append(title)
+            raise RuntimeError("failed")
+
+    service = Service()
+    with pytest.raises(RuntimeError, match="5 chat"):
+        await chat_summary.summarize_dirty_chats(Repository(), service)
+    assert service.visited == ["0", "1", "2", "3", "4"]

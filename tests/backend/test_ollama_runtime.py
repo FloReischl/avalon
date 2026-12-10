@@ -29,6 +29,23 @@ async def test_stream_with_explicit_default_model_ignores_active_model(httpx_moc
     assert runtime_state.current_llm.key == "other"
 
 
+@pytest.mark.asyncio
+async def test_stream_passes_json_schema_to_ollama(httpx_mock):
+    schema = {"type": "array", "items": {"type": "string"}, "maxItems": 10}
+    messages = [{"role": "user", "content": "Tags"}]
+    httpx_mock.add_response(
+        method="POST", url=f"{STANDARD_LLM.base_url}/api/chat",
+        match_json={"model": STANDARD_LLM.model, "messages": messages, "stream": True,
+                    "keep_alive": "12h", "options": {"num_ctx": STANDARD_LLM.num_ctx},
+                    "think": False, "format": schema},
+        content=b'{"message":{"content":"[\\"Tag\\"]"}}\n',
+    )
+    result = [chunk async for chunk in OllamaRuntime().generate_text_stream(
+        messages, think=False, model=STANDARD_LLM, response_schema=schema
+    )]
+    assert result == ['["Tag"]']
+
+
 class FakeRuntimeState:
     def __init__(self) -> None:
         self.current_llm = STANDARD_LLM

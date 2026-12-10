@@ -9,6 +9,7 @@ from avalon.backend.models_config import get_models_config
 from avalon.backend.runtime.ollama import OllamaRuntime
 
 logger = logging.getLogger(__name__)
+TAG_SCHEMA = {"type": "array", "items": {"type": "string"}, "maxItems": 10}
 
 
 def _message_xml(role: str, content: str) -> str:
@@ -72,15 +73,19 @@ class ChatSummaryService:
             "Erzeuge für diese Zusammenfassung höchstens zehn deutsche Tags. "
             "Antworte ausschließlich mit einem JSON-Array aus Strings.\n\n" + summary,
             model,
+            response_schema=TAG_SCHEMA,
         )
         tags = json.loads(tags_response)
         if not isinstance(tags, list) or len(tags) > 10 or not all(isinstance(tag, str) for tag in tags):
             raise ValueError("Summary tags must be a JSON array of at most ten strings.")
         return f"{summary}\n\nTags: {json.dumps(tags, ensure_ascii=False)}"
 
-    async def _generate(self, prompt, model) -> str:
+    async def _generate(self, prompt, model, *, response_schema=None) -> str:
+        options = {"think": False, "model": model}
+        if response_schema is not None:
+            options["response_schema"] = response_schema
         return "".join([chunk async for chunk in self._runtime.generate_text_stream(
-            [{"role": "user", "content": prompt}], think=False, model=model
+            [{"role": "user", "content": prompt}], **options
         )])
 
 
@@ -97,5 +102,7 @@ async def summarize_dirty_chats(repository, service: ChatSummaryService) -> None
         except Exception:
             failures += 1
             logger.exception("Chat summary failed for chat %s (%s)", chat_id, title)
+            if failures == 5:
+                break
     if failures:
         raise RuntimeError(f"Chat summary failed for {failures} chat(s).")

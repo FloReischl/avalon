@@ -146,6 +146,7 @@ class OllamaRuntime(ModelRuntime):
         *,
         think: bool | None = None,
         model: LlmConfig | None = None,
+        response_schema: dict | None = None,
     ) -> AsyncIterator[str]:
         explicit_model = model is not None
         async with self._inference_model(model) as model:
@@ -158,6 +159,8 @@ class OllamaRuntime(ModelRuntime):
                         "keep_alive": OLLAMA_KEEP_ALIVE,
                         "options": {"num_ctx": model.num_ctx},
                     }
+                    if response_schema is not None:
+                        request["format"] = response_schema
                     if explicit_model and think is False:
                         request["think"] = False
                     else:
