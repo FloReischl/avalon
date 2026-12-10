@@ -572,6 +572,74 @@ class ChatRepository:
                 get_chat_event_manager().publish()
             return result.rowcount == 1
 
+    def search_recall_chats(
+        self, query: str, current_chat_id: int, agent_id: int, since: datetime,
+    ) -> list[dict]:
+        """Search title and summary as one document, returning BM25 scores."""
+        terms = re.findall(r"[^\W_]+", query, flags=re.UNICODE)
+        if not terms:
+            return []
+        expression = " AND ".join(f'"{term}"' for term in terms)
+        with self._session_factory() as session:
+            rows = session.execute(text("""
+                SELECT chats.id AS chat_id, chats.title, chats.summary, chats.updated_at,
+                       bm25(recall_chat_search) AS score
+                FROM recall_chat_search JOIN chats ON chats.id = recall_chat_search.rowid
+                WHERE recall_chat_search MATCH :expression AND chats.id != :current_chat_id
+                  AND chats.agent_id = :agent_id AND chats.updated_at >= :since
+                ORDER BY score, chats.id
+            """), {"expression": expression, "current_chat_id": current_chat_id,
+                    "agent_id": agent_id, "since": since}).mappings().all()
+            return [dict(row) for row in rows]
+
+    def search_recall_messages(
+        self, query: str, current_chat_id: int, agent_id: int, since: datetime,
+    ) -> list[dict]:
+        """Search assistant messages and their immediately preceding user message."""
+        terms = re.findall(r"[^\W_]+", query, flags=re.UNICODE)
+        if not terms:
+            return []
+        expression = " AND ".join(f'"{term}"' for term in terms)
+        with self._session_factory() as session:
+            session.execute(text("CREATE VIRTUAL TABLE temp.recall_turn_search USING fts5(user_content, agent_content)"))
+            try:
+                session.execute(text("""
+                    INSERT INTO recall_turn_search(rowid, user_content, agent_content)
+                    SELECT agent.id, COALESCE(user_text.content, ''), agent_text.content
+                    FROM messages AS agent
+                    JOIN text_messages AS agent_text ON agent_text.message_id = agent.id
+                    JOIN chats ON chats.id = agent.chat_id
+                    LEFT JOIN messages AS preceding ON preceding.id = (
+                        SELECT prior.id FROM messages AS prior
+                        WHERE prior.chat_id = agent.chat_id AND prior.seq < agent.seq
+                        ORDER BY prior.seq DESC LIMIT 1
+                    )
+                    LEFT JOIN text_messages AS user_text
+                        ON user_text.message_id = preceding.id AND user_text.role = 'user'
+                    WHERE agent_text.role = 'assistant' AND chats.id != :current_chat_id
+                      AND chats.agent_id = :agent_id AND agent.created_at >= :since
+                """), {"current_chat_id": current_chat_id, "agent_id": agent_id, "since": since})
+                rows = session.execute(text("""
+                    SELECT agent.chat_id, agent.id AS agent_message_id,
+                           user_text.message_id AS user_message_id, agent.created_at,
+                           bm25(recall_turn_search) AS score
+                    FROM recall_turn_search
+                    JOIN messages AS agent ON agent.id = recall_turn_search.rowid
+                    LEFT JOIN messages AS preceding ON preceding.id = (
+                        SELECT prior.id FROM messages AS prior
+                        WHERE prior.chat_id = agent.chat_id AND prior.seq < agent.seq
+                        ORDER BY prior.seq DESC LIMIT 1
+                    )
+                    LEFT JOIN text_messages AS user_text
+                        ON user_text.message_id = preceding.id AND user_text.role = 'user'
+                    WHERE recall_turn_search MATCH :expression
+                    ORDER BY score, agent.id
+                """), {"expression": expression}).mappings().all()
+                return [dict(row) for row in rows]
+            finally:
+                session.execute(text("DROP TABLE temp.recall_turn_search"))
+                session.commit()
+
     def search_chats(self, query: str, sort: str = "relevance") -> list[dict]:
         """Return one ranked full-text search result for each matching chat."""
         terms = re.findall(r"[^\W_]+", query, flags=re.UNICODE)
