@@ -267,7 +267,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │       ├── 0021_add_agent_memories.py
 │       │       ├── 0022_add_chat_summary.py
 │       │       ├── 0023_add_system_task_type.py
-│       │       └── 0024_add_chat_updated_at.py
+│       │       ├── 0024_add_chat_updated_at.py
+│       │       └── 0025_add_recall_chat_search.py
 │       ├── backend
 │       │   ├── agents_config.py
 │       │   ├── api
@@ -335,6 +336,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── mail.py
 │       │   │   ├── memories.py
 │       │   │   ├── music.py
+│       │   │   ├── recall_memory.py
 │       │   │   ├── security.py
 │       │   │   ├── server.py
 │       │   │   ├── web.py
@@ -379,6 +381,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── memories.py
 │       │   │   ├── music.py
 │       │   │   ├── notification_hub.py
+│       │   │   ├── recall_memory.py
 │       │   │   ├── scheduled_task_executor.py
 │       │   │   ├── scheduled_tasks.py
 │       │   │   ├── tavily_news.py
@@ -523,11 +526,14 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_mcp_content.py
 │   │   ├── test_mcp_memories.py
 │   │   ├── test_mcp_music.py
+│   │   ├── test_mcp_recall.py
 │   │   ├── test_mcp_web.py
 │   │   ├── test_mcp_workflow.py
 │   │   ├── test_memories.py
 │   │   ├── test_message_agent_migration.py
 │   │   ├── test_models_config.py
+│   │   ├── test_recall_memory.py
+│   │   ├── test_recall_search.py
 │   │   ├── test_music_adapters.py
 │   │   ├── test_music_repository.py
 │   │   ├── test_music_service.py
@@ -715,7 +721,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 ### MCP-Fähigkeiten
 
-- MCP Streamable HTTP `/mcp` ist die einheitliche Capability-Grenze; Discovery und Aufruf erfolgen über `tools/list` bzw. `tools/call`. Toolnamen folgen `<context>.<key>` und werden über `permission_catalog` an das Permission-System gebunden.
+- MCP Streamable HTTP `/mcp` ist die einheitliche Capability-Grenze; Discovery und Aufruf erfolgen über `tools/list` bzw. `tools/call`. Toolnamen folgen in der Regel `<context>.<key>` und werden über `permission_catalog` an das Permission-System gebunden; `recall_memory` ist explizit `memories.recall` zugeordnet.
+- `recall_memory` (`backend/mcp/recall_memory.py`) sucht für den Agenten des aufrufenden Chats, liefert zeitlich eingeordnete Treffer und eine Leitplanke und persistiert den Tool-Payload nicht. Ein passendes `memories.recall`-Permission-Set ist für die Discovery erforderlich.
 - `music.play_tracks` (`backend/app/mcp/music.py:register_music_tools`) ist als MCP-Capability registriert; Sichtbarkeit für einen Agent entsteht erst durch ein entsprechendes `permission_set`.
 - `track_ids: list[int]` wird vollständig geloggt; `MusicService` löst `tracks.id → file_path` aus externer Musik-SQLite auf. Reihenfolge/Duplikate erhalten, unbekannte IDs auslassen; Playlist `/tmp/avalon_music.m3u`, Celluloid starten.
 - `web.search(query)` (`backend/app/mcp/web.py:register_web_tools`) delegiert an `WebSearchService`; vollständige Query vor Ausführung loggen.

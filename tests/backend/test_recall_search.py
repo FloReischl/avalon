@@ -91,3 +91,52 @@ def test_recall_service_combines_real_search_results(repository):
     assert results[0]["session_id"] == historical.id
     assert [item["message_id"] for item in results[0]["hits"][0]["messages"]] == [user.id, agent.id]
     assert results[0]["hits"][0]["messages"][1]["content"] == "Solar ist installiert."
+
+
+@pytest.mark.asyncio
+async def test_recall_tool_loop_with_sqlite_history(repository):
+    from types import SimpleNamespace
+    from mcp.server import MCPServer
+    from mcp.server.mcpserver.context import Context
+    from avalon.backend.mcp.recall_memory import register_recall_memory_tool
+    from avalon.backend.mcp.security import current_agent_id
+    from avalon.backend.services.recall_memory import RecallMemoryService
+    from avalon.backend.services.tool_runner import ToolRunner
+
+    historical = repository.create_chat("Projekt Solar")
+    repository.add_message(historical.id, "user", "Projekt Xaver")
+    repository.add_message(historical.id, "assistant", "Solar ist installiert.")
+    current = repository.create_chat("Aktuell")
+    server = MCPServer("recall integration")
+    register_recall_memory_tool(server, RecallMemoryService(repository), repository)
+    context = Context(request_context=SimpleNamespace(meta={"avalon/execution_context": {"chat_id": current.id}}))
+
+    class Client:
+        async def list_tools(self):
+            return [{"type": "function", "function": {"name": "recall_memory"}}]
+
+        async def call_tool(self, name, arguments):
+            return (await server.call_tool(name, arguments, context)).model_dump(mode="json", by_alias=True)
+
+    class Runtime:
+        def __init__(self):
+            self.requests = []
+
+        async def generate_tool_response_stream(self, messages, tools):
+            self.requests.append(list(messages))
+            if len(self.requests) == 1:
+                yield {"tool_calls": [{"function": {"name": "recall_memory", "arguments": {"query": "Projekt Solar"}}}]}
+            else:
+                yield {"content": "Solar ist installiert."}
+
+    runtime = Runtime()
+    runner = ToolRunner(runtime, lambda agent_id, chat_id: Client(), repository)
+    token = current_agent_id.set(current.agent_id)
+    try:
+        output = [chunk async for chunk in runner.stream_response(current.agent_id, [], "Recall", current.id)]
+    finally:
+        current_agent_id.reset(token)
+    assert output == ["Solar ist installiert."]
+    assert "Solar ist installiert." in runtime.requests[1][-1]["content"]
+    assert "Projekt Xaver" in runtime.requests[1][-1]["content"]
+    assert repository.get_messages(current.id) == []
