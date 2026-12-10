@@ -13,6 +13,22 @@ from avalon.backend.runtime.ollama import OllamaRuntime, _normalize_qwen_text_to
 STANDARD_LLM = LlmConfig(key="default", base_url="http://notebook:11434", model="test:default", num_ctx=32768, tool_support=True)
 
 
+@pytest.mark.asyncio
+async def test_stream_with_explicit_default_model_ignores_active_model(httpx_mock, runtime_state):
+    runtime_state.current_llm = LlmConfig(key="other", base_url="http://other", model="other", num_ctx=512)
+    runtime_state.think_support = False
+    messages = [{"role": "user", "content": "Test"}]
+    httpx_mock.add_response(
+        method="POST", url=f"{STANDARD_LLM.base_url}/api/chat",
+        match_json={"model": STANDARD_LLM.model, "messages": messages, "stream": True,
+                    "keep_alive": "12h", "options": {"num_ctx": STANDARD_LLM.num_ctx}, "think": False},
+        content=b'{"message":{"content":"ok"}}\n',
+    )
+    result = [chunk async for chunk in OllamaRuntime().generate_text_stream(messages, think=False, model=STANDARD_LLM)]
+    assert result == ["ok"]
+    assert runtime_state.current_llm.key == "other"
+
+
 class FakeRuntimeState:
     def __init__(self) -> None:
         self.current_llm = STANDARD_LLM

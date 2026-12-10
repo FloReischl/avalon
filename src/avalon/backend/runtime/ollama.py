@@ -72,13 +72,13 @@ class OllamaRuntime(ModelRuntime):
         )
 
     @asynccontextmanager
-    async def _inference_model(self) -> AsyncIterator[LlmConfig]:
+    async def _inference_model(self, model: LlmConfig | None = None) -> AsyncIterator[LlmConfig]:
         state = self._state()
         if state.llm_switch_active:
             raise RuntimeError("LLM switch is in progress.")
         state.begin_llm_inference()
         try:
-            yield state.current_llm
+            yield model if model is not None else state.current_llm
         finally:
             state.end_llm_inference()
 
@@ -145,8 +145,10 @@ class OllamaRuntime(ModelRuntime):
         messages: list[dict[str, str]],
         *,
         think: bool | None = None,
+        model: LlmConfig | None = None,
     ) -> AsyncIterator[str]:
-        async with self._inference_model() as model:
+        explicit_model = model is not None
+        async with self._inference_model(model) as model:
             try:
                 async with httpx.AsyncClient(timeout=120.0) as client:
                     request = {
@@ -156,7 +158,10 @@ class OllamaRuntime(ModelRuntime):
                         "keep_alive": OLLAMA_KEEP_ALIVE,
                         "options": {"num_ctx": model.num_ctx},
                     }
-                    request.update(self._think_parameter(think))
+                    if explicit_model and think is False:
+                        request["think"] = False
+                    else:
+                        request.update(self._think_parameter(think))
                     async with client.stream(
                         "POST",
                         f"{model.base_url}/api/chat",
