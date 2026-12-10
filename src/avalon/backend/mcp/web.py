@@ -34,7 +34,7 @@ def register_web_tools(
         timelimit: Literal["d", "w", "m"] | None = None,
         unseen: bool = False,
     ) -> list[WebSearchResult]:
-        """Search DuckDuckGo for the supplied query."""
+        """Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snippets."""
         logger.info(
             "tool=web.search request=%s",
             json.dumps({"mode": mode, "timelimit": timelimit, "query": query}, ensure_ascii=False, separators=(",", ":")),
@@ -43,7 +43,7 @@ def register_web_tools(
 
     @mcp.tool(name="web.get_content")
     async def get_content(url: str) -> WebContentResponse:
-        """Fetch a URL and return its LLM-ready textual content."""
+        """Fetch a web page or plain-text URL and return its extracted text, limited to 20,000 characters."""
         logger.info(
             "tool=web.get_content request=%s",
             json.dumps({"url": url}, ensure_ascii=False, separators=(",", ":")),

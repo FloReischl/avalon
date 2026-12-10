@@ -1316,7 +1316,7 @@ Play the supplied track IDs in their given order.
 
 ### `web.get_content`
 
-Fetch a URL and return its LLM-ready textual content.
+Fetch a web page or plain-text URL and return its extracted text, limited to 20,000 characters.
 
 **Input schema**
 
@@ -1535,7 +1535,7 @@ Search current news through Tavily.
 
 ### `web.search`
 
-Search DuckDuckGo for the supplied query.
+Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snippets.
 
 **Input schema**
 
