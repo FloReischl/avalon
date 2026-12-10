@@ -264,7 +264,10 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │       ├── 0018_add_task_message_sources.py
 │       │       ├── 0019_add_chat_task_unread_status.py
 │       │       ├── 0020_add_chat_search.py
-│       │       └── 0021_add_agent_memories.py
+│       │       ├── 0021_add_agent_memories.py
+│       │       ├── 0022_add_chat_summary.py
+│       │       ├── 0023_add_system_task_type.py
+│       │       └── 0024_add_chat_updated_at.py
 │       ├── backend
 │       │   ├── agents_config.py
 │       │   ├── api
@@ -368,6 +371,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── avatar_events.py
 │       │   │   ├── chat_events.py
 │       │   │   ├── chat_operations.py
+│       │   │   ├── chat_summary.py
 │       │   │   ├── chat.py
 │       │   │   ├── context_compression.py
 │       │   │   ├── embeddings.py
@@ -500,6 +504,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_chat_repository.py
 │   │   ├── test_chats_contract.py
 │   │   ├── test_chat_search.py
+│   │   ├── test_chat_summary.py
 │   │   ├── test_chat_service.py
 │   │   ├── test_commands.py
 │   │   ├── test_config.py
@@ -770,6 +775,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `persistence/chat_repository.py`: atomarer Erstturn, monoton steigende Nachrichten-`seq`, Aktivitätsliste, CRUD/Pin/Auto-Titel-Claim, atomarer Kompressionszustand per erwarteter Version und transaktionales Löschen eines Nachrichtensuffixes; FTS5-Chat-Suche mit chatweiter AND-Semantik, BM25-Titelgewichtung und Nachrichtenausschnitt; Textkontext liest ausschließlich `TextMessage`, während Chat-Details Text- und Progress-Messages chronologisch projizieren.
 - `persistence/models.py`: SQLAlchemy `Chat` (Titel, manuell, Pin, komprimierter Kontext, Seq/Version/Fehler); `Message` als gemeinsame chronologische Basis mit optionalem agent_id (ForeignKey agents.id, SET NULL) und konkreten `TextMessage`- und `ProgressMessage`-Daten; `WorkflowExecution` hält Workflow-Key und Lifecycle-State und ist mit seiner ProgressMessage verbunden; immutable `Attachment` und `MessageAttachment`. Ein separater Workflow-Runtime-Token wird nicht persistiert.
 - `persistence/scheduled_task_repository.py`, `services/scheduled_tasks.py`, `services/scheduled_task_executor.py`: persistente Task-Konfigurationen mit zentraler, lokalzeitbasierter Berechnung des nächsten regulären Daily-, Weekly- oder Monthly-Termins sowie einer asynchronen FIFO-Execution-Engine. Prompt- und Workflow-Tasks verwenden den regulären Chat- beziehungsweise Workflow-Pfad, führen nicht-interaktive Permission-Prüfungen aus und markieren erzeugte Chat-Nachrichten mit der auslösenden Task.
+- `services/chat_summary.py`, `persistence/chat_repository.py`: Der beim Start angelegte System-Task fasst täglich um 04:00 lokale Zeit dirty Chats sequenziell zusammen. Er verwendet das konfigurierte Default-Modell mit `think=false`, hängt deutsche Tags an und speichert das Ergebnis. `updated_at` schützt den Dirty-Status bei Änderungen während der Verarbeitung; Fehler einzelner Chats werden protokolliert und führen nach Verarbeitung der übrigen Chats zum Task-Fehler. System-Tasks sind über die API schreibgeschützt und manuell ausführbar.
 - Workflow-Persistenz korreliert Progress über `(chat_id, invocation_id)`. Eine neue Invocation erzeugt eine neue `ProgressMessage`; deren Inhalt darf später aktualisiert werden, ohne ihre chronologische Position zu verändern. `WorkflowExecution` und `ProgressMessage` bleiben getrennte Verantwortlichkeiten: Execution = technische Lifecycle-Wahrheit, ProgressMessage = sichtbarer Conversation-Container.
 - `persistence/attachment_repository.py`, `services/attachments.py`: transaktionelles Persistieren/Verknüpfen und Copy-in-Storage mit UUID-Dateinamen, inhaltsbasierter MIME-Ermittlung via lokalem `file`-Tool (Fallback `application/octet-stream`) und 50-MB-Limit.
 - `services/audio_text_chat.py:AudioTextChatService`: orchestriert PTT/Dialog als STT-first-Pipeline; Streaming-Chunks seriell transkribieren/mergen, finalen Usertext vor normalem Text-LLM persistieren, Post-Recording-STT-Timeout/Fehler/Empty behandeln, temporäre Audioartefakte bereinigen. PTT startet Capture vor parallelem Whisper-Warm-up.
@@ -830,7 +836,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 ## Tests und Fixtures
 
-- Chat: `tests/backend/test_chat_contract.py`, `test_chat_service.py`; Persistenz `test_chat_repository.py`, `test_chat_search.py`, `test_chats_contract.py`; Kontext `test_context_compression_service.py`.
+- Chat: `tests/backend/test_chat_contract.py`, `test_chat_service.py`; Persistenz `test_chat_repository.py`, `test_chat_search.py`, `test_chats_contract.py`; Kontext `test_context_compression_service.py`; Summary `test_chat_summary.py`.
 - Runtime/LLM: `test_runtime_blueprint.py`, `test_ollama_runtime.py`, `test_llm_command.py`; reale Ollama-Integration `tests/integration/test_ollama_integration.py` (Marker, aktive lokale Gemma; Cancel bewusst nicht real).
 - Audio/STT: `test_audio_capture.py`, `test_audio_chat_contract.py`, `test_audio_dialog.py`, `test_audio_text_chat.py`, `test_whisper_stt.py`; reale faster-whisper-Transkription von `tests/data/german-transcription.wav` läuft im normalen Pytest-Lauf; Mikrofonintegration `tests/integration/test_audio_capture_integration.py` mit `AVALON_TEST_MICROPHONE=1`.
 - TTS: `test_tts_contract.py`, `test_tts_service.py`, `test_tts_factory.py`, `test_tts_kokoro.py`, `test_tts_blueprint.py`, `test_tts_audio8.py`; `tests/backend/test_audio8_app.py` prüft Audio8-HTTP-Vertrag und Inferenzparameter ohne GPU. Kokoro-Integration `tests/integration/test_kokoro_tts_integration.py` mit `AVALON_RUN_TTS_INTEGRATION=1` und Marker.

@@ -133,6 +133,18 @@ def test_summary_revision_detects_title_changed_back(repository):
     assert repo.get_chat(chat.id).is_summary_dirty is True
 
 
+def test_summary_revision_increases_even_when_clock_is_behind(repository):
+    repo, session_factory = repository
+    chat = repo.create_chat("Titel")
+    future = datetime(2100, 1, 1)
+    with session_factory.begin() as session:
+        session.get(Chat, chat.id).updated_at = future
+    repo.add_message(chat.id, "user", "Erste")
+    first = repo.get_chat(chat.id).updated_at
+    repo.add_message(chat.id, "user", "Zweite")
+    assert repo.get_chat(chat.id).updated_at > first > future
+
+
 def test_summary_clears_dirty_when_snapshot_unchanged(repository):
     repo, _ = repository
     chat = repo.create_chat_with_message("Titel", "user", "Hallo")
@@ -141,6 +153,30 @@ def test_summary_clears_dirty_when_snapshot_unchanged(repository):
     loaded = repo.get_chat(chat.id)
     assert loaded.summary == "Summary"
     assert loaded.is_summary_dirty is False
+
+
+@pytest.mark.asyncio
+async def test_summary_task_records_failure_and_continues_with_empty_chat(repository):
+    from avalon.backend.services.chat_summary import summarize_dirty_chats
+
+    repo, session_factory = repository
+    failed = repo.create_chat_with_message("Fehler", "user", "Nachricht")
+    empty = repo.create_chat("Leer")
+    with session_factory.begin() as session:
+        session.get(Chat, empty.id).is_summary_dirty = True
+
+    class Service:
+        async def summarize(self, title, messages):
+            if title == "Fehler":
+                raise RuntimeError("Modellfehler")
+            assert not messages
+            return ""
+
+    with pytest.raises(RuntimeError, match="1 chat"):
+        await summarize_dirty_chats(repo, Service())
+    assert repo.get_chat(failed.id).is_summary_dirty is True
+    assert repo.get_chat(empty.id).is_summary_dirty is False
+    assert repo.get_chat(empty.id).summary == ""
 
 
 
