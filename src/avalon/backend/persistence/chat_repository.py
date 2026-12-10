@@ -98,6 +98,7 @@ class ChatRepository:
                 title=normalized_title,
                 agent_id=resolved_agent_id,
                 next_message_seq=2,
+                is_summary_dirty=role in ("user", "assistant"),
             )
             message = TextMessage(
                 chat=chat,
@@ -128,7 +129,7 @@ class ChatRepository:
             row = session.execute(
                 update(Chat)
                 .where(Chat.id == chat_id)
-                .values(next_message_seq=Chat.next_message_seq + 1)
+                .values(next_message_seq=Chat.next_message_seq + 1, is_summary_dirty=True)
                 .returning(Chat.next_message_seq, Chat.agent_id)
             ).one_or_none()
             if row is None:
@@ -205,6 +206,8 @@ class ChatRepository:
                 return False
 
             message.content = content
+            if message.role in ("user", "assistant"):
+                session.execute(update(Chat).where(Chat.id == message.chat_id).values(is_summary_dirty=True))
             session.commit()
             get_chat_event_manager().publish()
             return True
@@ -411,6 +414,13 @@ class ChatRepository:
             )
             if selected is None:
                 return False
+            has_relevant_messages = session.scalar(
+                select(select(TextMessage.id).where(
+                    TextMessage.chat_id == chat_id,
+                    TextMessage.seq >= selected.seq,
+                    TextMessage.role.in_(("user", "assistant")),
+                ).exists())
+            )
             session.execute(
                 delete(Message).where(
                     Message.chat_id == chat_id,
@@ -428,6 +438,7 @@ class ChatRepository:
                     compressed_through_seq=compressed_through_seq,
                     compression_version=expected_compression_version + 1,
                     compression_error_code=None,
+                    is_summary_dirty=Chat.is_summary_dirty | has_relevant_messages,
                 )
             )
             if result.rowcount != 1:
@@ -642,6 +653,8 @@ class ChatRepository:
             if chat is None:
                 return None
 
+            if chat.title != normalized_title:
+                chat.is_summary_dirty = True
             chat.title = normalized_title
             chat.title_is_manual = True
             session.commit()
@@ -692,6 +705,8 @@ class ChatRepository:
             if chat is None or chat.title_is_manual:
                 return False
 
+            if chat.title != normalized_title:
+                chat.is_summary_dirty = True
             chat.title = normalized_title
             session.commit()
             get_chat_event_manager().publish()

@@ -79,3 +79,23 @@ async def test_concurrent_execute_accepts_one_request_and_running_task_cannot_be
     release.set()
     await asyncio.wait_for(scheduler._queue.join(), timeout=1)
     assert executed == [task.id]
+
+
+@pytest.mark.asyncio
+async def test_system_task_is_read_only_but_can_be_executed(task_api):
+    application, repository, factory, scheduler, started, release, executed = task_api
+    with factory() as session:
+        agent_id = session.scalar(select(Agent.id))
+    task = repository.ensure_summary_task(agent_id)
+    async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+        response = await client.get(f"/api/v1/tasks/{task.id}")
+        assert response.json()["task_type"] == "system"
+        assert (await client.post("/api/v1/tasks", json={**payload(agent_id), "task_type": "system"})).status_code == 422
+        assert (await client.put(f"/api/v1/tasks/{task.id}", json=payload(agent_id))).status_code == 403
+        assert (await client.delete(f"/api/v1/tasks/{task.id}")).status_code == 403
+        assert (await client.post(f"/api/v1/tasks/{task.id}/execute")).status_code == 202
+        await asyncio.wait_for(started.wait(), timeout=1)
+    release.set()
+    await asyncio.wait_for(scheduler._queue.join(), timeout=1)
+    assert executed == [task.id]
+    assert repository.get_task(task.id).chat_id is None

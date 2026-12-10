@@ -66,6 +66,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             try:
                 repository = AuthorizationRepository(create_session_factory(engine))
                 repository.reconcile_agents_permissions(agents_config)
+                factory = create_session_factory(engine)
+                agent = ChatRepository(factory).get_agent_by_key(user_config.chat_default_agent_key)
+                ScheduledTaskRepository(factory).ensure_summary_task(agent.id)
             finally:
                 engine.dispose()
             application.state.scheduled_task_scheduler.start()
@@ -228,6 +231,8 @@ def create_app() -> FastAPI:
     )
     application.state.workflow_engine = workflow_engine
     async def execute_scheduled_task(task, chat_id):
+        if task.task_type == "system":
+            raise RuntimeError("Chat Summary is not implemented yet.")
         state = get_avalon_state()
         tool_runner = (
             ToolRunner(

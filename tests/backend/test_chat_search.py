@@ -113,11 +113,14 @@ def test_migration_indexes_chats_that_existed_before_fts_migration(
     config.set_main_option("script_location", str(migration_script_location()))
     config.set_main_option("sqlalchemy.url", f"sqlite:///{path}")
     command.upgrade(config, "0019")
-    monkeypatch.setattr(user_config_mod, "_user_config", MagicMock(chat_default_agent_key="default"))
     engine = create_database_engine(path)
     try:
-        old_repository = ChatRepository(create_session_factory(engine))
-        old_repository.create_chat_with_message("Vorhandener Chat", "user", "bereits gespeichert")
+        from sqlalchemy import text
+
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO chats (id, title, agent_id) VALUES (1, 'Vorhandener Chat', (SELECT id FROM agents WHERE key = 'default'))"))
+            connection.execute(text("INSERT INTO messages (id, chat_id, kind, seq) VALUES (1, 1, 'text', 1)"))
+            connection.execute(text("INSERT INTO text_messages (message_id, role, content) VALUES (1, 'user', 'bereits gespeichert')"))
     finally:
         engine.dispose()
 
@@ -126,6 +129,8 @@ def test_migration_indexes_chats_that_existed_before_fts_migration(
     try:
         repository = ChatRepository(create_session_factory(engine))
         assert [result["title"] for result in repository.search_chats("gespeichert")] == ["Vorhandener Chat"]
+        assert repository.get_chat(1).is_summary_dirty is True
+        assert repository.get_chat(1).summary == ""
     finally:
         engine.dispose()
 

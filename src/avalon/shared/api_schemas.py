@@ -99,6 +99,7 @@ class ScheduledTaskRequest(BaseModel):
 
 
 class ScheduledTaskResponse(ScheduledTaskRequest):
+    task_type: Literal["prompt", "workflow", "system"]
     id: int
     last_execution_at: datetime | None = None
     last_execution_status: Literal["completed", "failed", "interrupted"] | None = None

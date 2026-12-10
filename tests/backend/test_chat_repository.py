@@ -57,6 +57,51 @@ def test_create_and_get_chat(repository) -> None:
     assert loaded.compression_version == 0
     assert loaded.compression_error_code is None
     assert loaded.next_message_seq == 1
+    assert loaded.summary == ""
+    assert loaded.is_summary_dirty is False
+
+
+def test_summary_dirty_tracks_relevant_chat_changes(repository) -> None:
+    repo, session_factory = repository
+    chat = repo.create_chat("Chat")
+
+    def clear_dirty() -> None:
+        with session_factory.begin() as session:
+            session.get(Chat, chat.id).is_summary_dirty = False
+
+    message = repo.add_message(chat.id, "user", "Hallo")
+    assert repo.get_chat(chat.id).is_summary_dirty is True
+    clear_dirty()
+    assert repo.update_message_content(message.id, "Neu")
+    assert repo.get_chat(chat.id).is_summary_dirty is True
+    clear_dirty()
+    repo.rename_chat(chat.id, "Neuer Titel")
+    assert repo.get_chat(chat.id).is_summary_dirty is True
+    clear_dirty()
+    repo.rename_chat(chat.id, "Neuer Titel")
+    assert repo.get_chat(chat.id).is_summary_dirty is False
+    assert repo.delete_messages_from(chat.id, message.id, 0, 2, '{"summaries":[],"stars":[]}', 0)
+    assert repo.get_chat(chat.id).is_summary_dirty is True
+
+
+def test_first_message_marks_chat_dirty(repository) -> None:
+    repo, _ = repository
+    chat = repo.create_chat_with_message("Chat", "assistant", "Hallo")
+    assert repo.get_chat(chat.id).is_summary_dirty is True
+
+
+def test_technical_message_does_not_mark_chat_dirty(repository) -> None:
+    repo, _ = repository
+    chat = repo.create_chat("Chat")
+    repo.add_technical_message(chat.id, type="tool", tool=None, display=False, context=False, messages="[]")
+    assert repo.get_chat(chat.id).is_summary_dirty is False
+
+
+def test_auto_title_change_marks_chat_dirty(repository) -> None:
+    repo, _ = repository
+    chat = repo.create_chat("Chat")
+    assert repo.set_auto_title(chat.id, "Neuer Titel")
+    assert repo.get_chat(chat.id).is_summary_dirty is True
 
 
 

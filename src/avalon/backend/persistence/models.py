@@ -125,6 +125,10 @@ class Chat(Base):
         ForeignKey("agents.id", ondelete="RESTRICT"), nullable=False
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    is_summary_dirty: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
     title_is_manual: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
@@ -188,7 +192,7 @@ class ScheduledTask(Base):
 
     __tablename__ = "scheduled_tasks"
     __table_args__ = (
-        CheckConstraint("task_type IN ('prompt', 'workflow')", name="ck_scheduled_tasks_task_type"),
+        CheckConstraint("task_type IN ('prompt', 'workflow', 'system')", name="ck_scheduled_tasks_task_type"),
         CheckConstraint("schedule_type IN ('daily', 'weekly', 'monthly')", name="ck_scheduled_tasks_schedule_type"),
         CheckConstraint(
             "last_execution_status IN ('completed', 'failed', 'interrupted') OR last_execution_status IS NULL",

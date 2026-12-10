@@ -37,6 +37,39 @@ def create_task(repository, factory, *, now=datetime(2026, 10, 1, 8, tzinfo=time
     })
 
 
+def test_summary_task_is_created_once_without_resetting_schedule(repositories):
+    repository, _, factory = repositories
+    with factory() as session:
+        agent_id = session.scalar(select(Agent.id))
+    task = repository.ensure_summary_task(agent_id)
+    assert (task.task_type, task.schedule_type, task.schedule_time) == ("system", "daily", "04:00")
+    repository.update_task(task.id, schedule_time="05:00")
+    assert repository.ensure_summary_task(agent_id).schedule_time == "05:00"
+    assert len([item for item in repository.list_tasks() if item.task_type == "system"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_system_task_failure_is_recorded_without_creating_a_chat(repositories):
+    repository, chats, factory = repositories
+    with factory() as session:
+        agent_id = session.scalar(select(Agent.id))
+    task = repository.ensure_summary_task(agent_id)
+
+    async def execute(task, chat_id):
+        assert chat_id is None
+        raise RuntimeError("failed")
+
+    scheduler = ScheduledTaskScheduler(repository, chats, execute)
+    scheduler.start()
+    assert await scheduler.enqueue_task(task.id)
+    await asyncio.wait_for(scheduler._queue.join(), timeout=1)
+    await scheduler.stop()
+    loaded = repository.get_task(task.id)
+    assert loaded.last_execution_status == "failed"
+    assert loaded.chat_id is None
+    assert chats.list_chats() == []
+
+
 @pytest.mark.asyncio
 async def test_manual_tasks_share_fifo_queue_and_keep_schedule(repositories):
     repository, chats, factory = repositories

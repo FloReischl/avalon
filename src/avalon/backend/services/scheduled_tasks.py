@@ -14,7 +14,7 @@ from avalon.backend.persistence.scheduled_task_repository import ScheduledTaskRe
 
 
 logger = logging.getLogger(__name__)
-TaskExecutor = Callable[[ScheduledTask, int], Awaitable[None]]
+TaskExecutor = Callable[[ScheduledTask, int | None], Awaitable[None]]
 
 
 class ScheduledTaskScheduler:
@@ -134,7 +134,7 @@ class ScheduledTaskScheduler:
         if task is None:
             return
         self._states[task_id] = "Running"
-        chat_id = self._resolve_chat(task)
+        chat_id = None if task.task_type == "system" else self._resolve_chat(task)
         started = self._now()
         self._repository.update_execution_fields(task.id, execution_started_at=started)
         try:
@@ -143,11 +143,12 @@ class ScheduledTaskScheduler:
             raise
         except Exception as error:
             logger.exception("Scheduled task %s failed", task.id)
-            self._chat_repository.add_message(
-                chat_id, "assistant", f"Task-Ausführung fehlgeschlagen: {error}", agent_id=task.agent_id,
-                source_task_id=task.id, source_task_name=task.name,
-            )
-            self._chat_repository.mark_task_error_unread(chat_id)
+            if chat_id is not None:
+                self._chat_repository.add_message(
+                    chat_id, "assistant", f"Task-Ausführung fehlgeschlagen: {error}", agent_id=task.agent_id,
+                    source_task_id=task.id, source_task_name=task.name,
+                )
+                self._chat_repository.mark_task_error_unread(chat_id)
             self._repository.update_execution_fields(
                 task.id, last_execution_at=self._now(), last_execution_status="failed",
                 execution_started_at=None,

@@ -46,6 +46,8 @@ def create_task(body: ScheduledTaskRequest, request: Request, repository=Depends
 
 @router.put("/{task_id}", response_model=ScheduledTaskResponse)
 def update_task(task_id: int, body: ScheduledTaskRequest, request: Request, repository=Depends(get_repository)):
+    if _task_or_404(task_id, repository).task_type == "system":
+        raise HTTPException(403, "System tasks cannot be modified.")
     try: task = repository.update_task(task_id, **body.model_dump())
     except ValueError as error: raise HTTPException(422, str(error)) from error
     if task is None: raise HTTPException(404, f"Task {task_id} does not exist.")
@@ -53,6 +55,8 @@ def update_task(task_id: int, body: ScheduledTaskRequest, request: Request, repo
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_task(task_id: int, request: Request, repository=Depends(get_repository)):
+    if _task_or_404(task_id, repository).task_type == "system":
+        raise HTTPException(403, "System tasks cannot be deleted.")
     scheduler = request.app.state.scheduled_task_scheduler
     deleted = await scheduler.delete_task(task_id)
     if deleted is None:

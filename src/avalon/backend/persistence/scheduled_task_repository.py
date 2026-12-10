@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from avalon.backend.persistence.models import Agent, ScheduledTask
 
+SUMMARY_TASK_NAME = "Chat Summary"
+
 
 def next_execution_at(
     *,
@@ -60,6 +62,18 @@ class ScheduledTaskRepository:
 
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._session_factory = session_factory
+
+    def ensure_summary_task(self, agent_id: int, *, now: datetime | None = None) -> ScheduledTask:
+        with self._session_factory() as session:
+            task = session.scalar(select(ScheduledTask).where(
+                ScheduledTask.task_type == "system", ScheduledTask.name == SUMMARY_TASK_NAME
+            ))
+            if task is not None:
+                return task
+        return self.create_task(
+            name=SUMMARY_TASK_NAME, task_type="system", agent_id=agent_id,
+            schedule_type="daily", schedule_time="04:00", now=now,
+        )
 
     def create_task(self, *, now: datetime | None = None, **configuration: object) -> ScheduledTask:
         values = self._validated_configuration(configuration)
@@ -172,7 +186,7 @@ class ScheduledTaskRepository:
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 200:
             raise ValueError("Task name must be non-empty and at most 200 characters.")
         task_type = configuration["task_type"]
-        if task_type not in {"prompt", "workflow"}:
+        if task_type not in {"prompt", "workflow", "system"}:
             raise ValueError("Invalid scheduled task type.")
         payload = configuration.get("workflow_payload")
         if payload is not None:
