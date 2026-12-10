@@ -18,6 +18,8 @@ from avalon.backend.mcp.content import register_content_tools
 from avalon.backend.mcp.file import register_file_tools
 from avalon.backend.mcp.mail import register_mail_tools
 from avalon.backend.mcp.memories import register_memory_tools
+from avalon.backend.mcp.recall_memory import register_recall_memory_tool
+from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.music_repository import MusicRepository
 from avalon.backend.services.music import MusicService
 from avalon.backend.services.web_search import WebSearchService
@@ -34,6 +36,7 @@ from avalon.backend.mail.gmail import GmailMailProvider
 from avalon.backend.mail.manager import MailProviderManager
 from avalon.backend.state import get_avalon_state
 from avalon.backend.services.memories import MemoryService
+from avalon.backend.services.recall_memory import RecallMemoryService
 
 logger = logging.getLogger(__name__)
 
@@ -73,11 +76,6 @@ class AuthorizedMcpServer(MCPServer):
         agent_id = current_agent_id.get()
         if agent_id is None:
             return await super().call_tool(name, arguments, context)
-        try:
-            permission_context, permission_key = name.split(".", 1)
-        except ValueError as exc:
-            raise ValueError(f"MCP tool {name!r} has no permission mapping.") from exc
-
         engine = create_database_engine()
         try:
             repository = AuthorizationRepository(create_session_factory(engine))
@@ -141,6 +139,10 @@ class AuthorizedMcpServer(MCPServer):
     def _resolve_permission(
         name: str, repository: AuthorizationRepository
     ) -> tuple[str, str, int] | None:
+        if name == "recall_memory":
+            permission_catalog_id = repository.get_permission_catalog_id("memories", "recall")
+            return (("memories", "recall", permission_catalog_id)
+                    if permission_catalog_id is not None else None)
         if name.startswith("memories."):
             permission_catalog_id = repository.get_permission_catalog_id("memories", "manage")
             return (
@@ -185,6 +187,8 @@ def create_mcp_server(
     file_copy_service: FileCopyService | None = None,
     mail_manager: MailProviderManager | None = None,
     memory_service: MemoryService | None = None,
+    recall_service: RecallMemoryService | None = None,
+    recall_repository: ChatRepository | None = None,
     *,
     web_search_service: WebSearchService,
     web_content_service: WebContentService,
@@ -214,4 +218,6 @@ def create_mcp_server(
     register_mail_tools(mcp, mail_manager)
     if memory_service is not None:
         register_memory_tools(mcp, memory_service)
+    if recall_service is not None and recall_repository is not None:
+        register_recall_memory_tool(mcp, recall_service, recall_repository)
     return mcp

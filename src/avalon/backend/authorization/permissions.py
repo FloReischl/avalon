@@ -440,6 +440,24 @@ class MemoriesManagePermission(MailReadPermission):
         return ["manage"]
 
 
+class MemoriesRecallPermission(MailReadPermission):
+    """Authorize access to historical chats as one operation."""
+
+    def allows(self, permission_set: PermissionSet, items: list[object]) -> bool:
+        del items
+        scope = json.loads(permission_set.scope)
+        return isinstance(scope, list) and (not scope or "recall" in scope)
+
+    def format(self, item: object) -> str:
+        if item != "recall":
+            raise ValueError("memories.recall items require the recall operation.")
+        return "Frühere Gespräche abrufen"
+
+    def items(self, arguments: dict[str, object]) -> list[object]:
+        del arguments
+        return ["recall"]
+
+
 def build_permission_registry() -> PermissionRegistry:
     """Build the registry available in the first authorization slice."""
     registry = PermissionRegistry()
@@ -452,4 +470,5 @@ def build_permission_registry() -> PermissionRegistry:
     registry.register("mail", "read", MailReadPermission())
     registry.register("mail", "write", MailWritePermission())
     registry.register("memories", "manage", MemoriesManagePermission())
+    registry.register("memories", "recall", MemoriesRecallPermission())
     return registry

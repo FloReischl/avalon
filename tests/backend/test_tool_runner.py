@@ -260,3 +260,15 @@ async def test_persistence_failure_is_not_silently_ignored() -> None:
 
     with pytest.raises(RuntimeError, match="database unavailable"):
         _ = [chunk async for chunk in runner.stream_response(1, [], "Chat: Search", 1)]
+
+
+@pytest.mark.asyncio
+async def test_recall_result_is_available_to_model_but_not_persisted(repository) -> None:
+    chat = repository.create_chat("Recall")
+    call = {"function": {"name": "recall_memory", "arguments": {"query": "Projekt Solar"}}}
+    runtime = FakeRuntime([[{"tool_calls": [call]}], [{"content": "Erledigt."}]])
+    client = FakeMcpClient(result={"chats": [{"summary": "geheime historische Details"}]})
+    runner = ToolRunner(runtime, lambda agent_id, chat_id: client, repository)
+    assert [chunk async for chunk in runner.stream_response(chat.agent_id, [], "Recall", chat.id)] == ["Erledigt."]
+    assert "geheime historische Details" in runtime.requests[1][-1]["content"]
+    assert repository.get_messages(chat.id) == []

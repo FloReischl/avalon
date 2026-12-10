@@ -37,6 +37,7 @@ from avalon.backend.services.tool_runner import ToolRunner
 from avalon.backend.mcp.client import HttpMcpToolClient
 from avalon.backend.persistence.memory_repository import MemoryRepository
 from avalon.backend.services.memories import MemoryService
+from avalon.backend.services.recall_memory import RecallMemoryService
 from avalon.backend.services.embeddings import EmbeddingService
 from avalon.backend.services.chat_summary import ChatSummaryService, summarize_dirty_chats
 
@@ -229,6 +230,8 @@ def create_app() -> FastAPI:
             MemoryRepository(workflow_session_factory),
             EmbeddingService.from_models_config(models_config),
         ),
+        recall_service=RecallMemoryService(ChatRepository(workflow_session_factory)),
+        recall_repository=ChatRepository(workflow_session_factory),
     )
     application.state.workflow_engine = workflow_engine
     async def execute_scheduled_task(task, chat_id):
