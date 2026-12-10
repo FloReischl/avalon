@@ -136,7 +136,7 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
     # create output
     print("creating output")
 
-    output_file = (user_music_path() / "Avalon/news" / f'{datetime.now():%Y-%m-%d} News.mp3')
+    output_file = (user_music_path() / "Avalon/daily-news" / f'{datetime.now():%Y-%m-%d} Daily-News.mp3')
     await workflow.mcp.content.create_audio(content=spoken_news, output_file=str(output_file), voice="gabriele")
 
     await workflow.add_agent_message(text_news)

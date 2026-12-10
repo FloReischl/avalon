@@ -41,6 +41,7 @@ data/agent-communication/
 data/tts/audio8/
 data/tts/models/
 data/tts/outputs/
+data/tts/samples/
 data/images/
 
 # deploy
