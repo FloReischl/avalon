@@ -1,11 +1,14 @@
 """Generate summaries of chat messages using the configured default model."""
 
 import json
+import logging
 import re
 from xml.sax.saxutils import escape
 
 from avalon.backend.models_config import get_models_config
 from avalon.backend.runtime.ollama import OllamaRuntime
+
+logger = logging.getLogger(__name__)
 
 
 def _message_xml(role: str, content: str) -> str:
@@ -79,3 +82,20 @@ class ChatSummaryService:
         return "".join([chunk async for chunk in self._runtime.generate_text_stream(
             [{"role": "user", "content": prompt}], think=False, model=model
         )])
+
+
+async def summarize_dirty_chats(repository, service: ChatSummaryService) -> None:
+    failures = 0
+    for chat_id, title in repository.list_dirty_summaries():
+        try:
+            snapshot = repository.get_summary_snapshot(chat_id)
+            if snapshot is None:
+                continue
+            title, revision, messages = snapshot
+            summary = await service.summarize(title, messages)
+            repository.store_summary(chat_id, revision, summary)
+        except Exception:
+            failures += 1
+            logger.exception("Chat summary failed for chat %s (%s)", chat_id, title)
+    if failures:
+        raise RuntimeError(f"Chat summary failed for {failures} chat(s).")

@@ -104,6 +104,45 @@ def test_auto_title_change_marks_chat_dirty(repository) -> None:
     assert repo.get_chat(chat.id).is_summary_dirty is True
 
 
+@pytest.mark.asyncio
+async def test_summary_saves_snapshot_and_keeps_changed_chat_dirty(repository):
+    from avalon.backend.services.chat_summary import summarize_dirty_chats
+
+    repo, _ = repository
+    chat = repo.create_chat_with_message("Titel", "user", "Erste Nachricht")
+
+    class Service:
+        async def summarize(self, title, messages):
+            assert [message.content for message in messages] == ["Erste Nachricht"]
+            repo.add_message(chat.id, "assistant", "Während der Verarbeitung")
+            return "Erste Summary"
+
+    await summarize_dirty_chats(repo, Service())
+    loaded = repo.get_chat(chat.id)
+    assert loaded.summary == "Erste Summary"
+    assert loaded.is_summary_dirty is True
+
+
+def test_summary_revision_detects_title_changed_back(repository):
+    repo, _ = repository
+    chat = repo.create_chat_with_message("Titel", "user", "Hallo")
+    _, revision, _ = repo.get_summary_snapshot(chat.id)
+    repo.rename_chat(chat.id, "Anders")
+    repo.rename_chat(chat.id, "Titel")
+    repo.store_summary(chat.id, revision, "Summary")
+    assert repo.get_chat(chat.id).is_summary_dirty is True
+
+
+def test_summary_clears_dirty_when_snapshot_unchanged(repository):
+    repo, _ = repository
+    chat = repo.create_chat_with_message("Titel", "user", "Hallo")
+    _, revision, _ = repo.get_summary_snapshot(chat.id)
+    repo.store_summary(chat.id, revision, "Summary")
+    loaded = repo.get_chat(chat.id)
+    assert loaded.summary == "Summary"
+    assert loaded.is_summary_dirty is False
+
+
 
 def test_create_chat_normalizes_title(repository) -> None:
     repo, _ = repository

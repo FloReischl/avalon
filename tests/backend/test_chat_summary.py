@@ -68,3 +68,31 @@ async def test_invalid_tags_fail(tags):
     runtime = Runtime(["Summary", tags])
     with pytest.raises(ValueError):
         await chat_summary.ChatSummaryService(runtime).summarize("Titel", [SimpleNamespace(role="user", content="Text")])
+
+
+@pytest.mark.asyncio
+async def test_task_continues_after_failure_and_reports_chat_identity(caplog):
+    class Repository:
+        def __init__(self):
+            self.saved = []
+
+        def list_dirty_summaries(self):
+            return [(1, "Fehlerchat"), (2, "Guter Chat")]
+
+        def get_summary_snapshot(self, chat_id):
+            return ("Fehlerchat" if chat_id == 1 else "Guter Chat", 0, [chat_id])
+
+        def store_summary(self, chat_id, revision, summary):
+            self.saved.append((chat_id, revision, summary))
+
+    class Service:
+        async def summarize(self, title, messages):
+            if messages == [1]:
+                raise RuntimeError("LLM failed")
+            return "Summary"
+
+    repository = Repository()
+    with pytest.raises(RuntimeError, match="1 chat"):
+        await chat_summary.summarize_dirty_chats(repository, Service())
+    assert repository.saved == [(2, 0, "Summary")]
+    assert "Fehlerchat" in caplog.text and "chat 1" in caplog.text

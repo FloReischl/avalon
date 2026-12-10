@@ -2,14 +2,23 @@
 
 import re
 import unicodedata
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 
-from sqlalchemy import delete, exists, func, or_, select, text, update
+from sqlalchemy import case, delete, exists, func, or_, select, text, update
 from sqlalchemy.orm import Session, selectinload, selectin_polymorphic, sessionmaker
 
 from avalon.backend.user_config import get_user_config
 from avalon.backend.persistence.models import Agent, Attachment, Chat, Message, TechnicalMessage, TextMessage
 from avalon.backend.services.chat_events import get_chat_event_manager
+
+
+def _next_summary_revision():
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    return case(
+        (Chat.updated_at >= now, func.strftime("%Y-%m-%d %H:%M:%f", Chat.updated_at, "+1 second") + "000"),
+        else_=now,
+    )
 
 
 class _PlainTextParser(HTMLParser):
@@ -129,7 +138,7 @@ class ChatRepository:
             row = session.execute(
                 update(Chat)
                 .where(Chat.id == chat_id)
-                .values(next_message_seq=Chat.next_message_seq + 1, is_summary_dirty=True)
+                .values(next_message_seq=Chat.next_message_seq + 1, is_summary_dirty=True, updated_at=_next_summary_revision())
                 .returning(Chat.next_message_seq, Chat.agent_id)
             ).one_or_none()
             if row is None:
@@ -207,7 +216,9 @@ class ChatRepository:
 
             message.content = content
             if message.role in ("user", "assistant"):
-                session.execute(update(Chat).where(Chat.id == message.chat_id).values(is_summary_dirty=True))
+                session.execute(update(Chat).where(Chat.id == message.chat_id).values(
+                    is_summary_dirty=True, updated_at=_next_summary_revision()
+                ))
             session.commit()
             get_chat_event_manager().publish()
             return True
@@ -319,6 +330,32 @@ class ChatRepository:
                 select(TextMessage)
                 .where(TextMessage.chat_id == chat_id)
                 .order_by(TextMessage.seq)
+            ))
+
+    def list_dirty_summaries(self) -> list[tuple[int, str]]:
+        with self._session_factory() as session:
+            return list(session.execute(
+                select(Chat.id, Chat.title).where(Chat.is_summary_dirty.is_(True)).order_by(Chat.id)
+            ).all())
+
+    def get_summary_snapshot(self, chat_id: int):
+        with self._session_factory() as session:
+            session.connection().exec_driver_sql("BEGIN")
+            chat = session.get(Chat, chat_id)
+            if chat is None or not chat.is_summary_dirty:
+                return None
+            messages = list(session.scalars(
+                select(TextMessage).where(
+                    TextMessage.chat_id == chat_id, TextMessage.role.in_(("user", "assistant"))
+                ).order_by(TextMessage.seq)
+            ))
+            return chat.title, chat.updated_at, messages
+
+    def store_summary(self, chat_id: int, revision: datetime, summary: str) -> None:
+        with self._session_factory.begin() as session:
+            session.execute(update(Chat).where(Chat.id == chat_id).values(
+                summary=summary,
+                is_summary_dirty=case((Chat.updated_at == revision, False), else_=Chat.is_summary_dirty),
             ))
 
     def get_llm_context_messages(self, chat_id: int) -> list[Message]:
@@ -439,6 +476,7 @@ class ChatRepository:
                     compression_version=expected_compression_version + 1,
                     compression_error_code=None,
                     is_summary_dirty=Chat.is_summary_dirty | has_relevant_messages,
+                    updated_at=_next_summary_revision() if has_relevant_messages else Chat.updated_at,
                 )
             )
             if result.rowcount != 1:
@@ -655,6 +693,7 @@ class ChatRepository:
 
             if chat.title != normalized_title:
                 chat.is_summary_dirty = True
+                chat.updated_at = _next_summary_revision()
             chat.title = normalized_title
             chat.title_is_manual = True
             session.commit()
@@ -707,6 +746,7 @@ class ChatRepository:
 
             if chat.title != normalized_title:
                 chat.is_summary_dirty = True
+                chat.updated_at = _next_summary_revision()
             chat.title = normalized_title
             session.commit()
             get_chat_event_manager().publish()

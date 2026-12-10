@@ -38,6 +38,7 @@ from avalon.backend.mcp.client import HttpMcpToolClient
 from avalon.backend.persistence.memory_repository import MemoryRepository
 from avalon.backend.services.memories import MemoryService
 from avalon.backend.services.embeddings import EmbeddingService
+from avalon.backend.services.chat_summary import ChatSummaryService, summarize_dirty_chats
 
 
 logger = logging.getLogger(__name__)
@@ -232,7 +233,10 @@ def create_app() -> FastAPI:
     application.state.workflow_engine = workflow_engine
     async def execute_scheduled_task(task, chat_id):
         if task.task_type == "system":
-            raise RuntimeError("Chat Summary is not implemented yet.")
+            await summarize_dirty_chats(
+                ChatRepository(workflow_session_factory), ChatSummaryService(OllamaRuntime())
+            )
+            return
         state = get_avalon_state()
         tool_runner = (
             ToolRunner(

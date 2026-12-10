@@ -1,6 +1,6 @@
 """Persistent Avalon chat models."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Boolean,
@@ -128,6 +128,10 @@ class Chat(Base):
     summary: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     is_summary_dirty: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+        server_default="1970-01-01 00:00:00.000000"
     )
     title_is_manual: Mapped[bool] = mapped_column(
         Boolean,
