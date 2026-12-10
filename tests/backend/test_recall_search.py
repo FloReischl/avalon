@@ -75,3 +75,19 @@ def test_migration_indexes_existing_summaries(tmp_path):
     with engine.connect() as connection:
         assert connection.execute(text("SELECT rowid FROM recall_chat_search WHERE recall_chat_search MATCH 'Projekt AND Solar'")).scalar_one() == 10
     engine.dispose()
+
+
+def test_recall_service_combines_real_search_results(repository):
+    from avalon.backend.services.recall_memory import RecallMemoryService
+
+    historical = repository.create_chat("Projekt Solar")
+    current = repository.create_chat("Aktuell")
+    user = repository.add_message(historical.id, "user", "Projekt Xaver")
+    agent = repository.add_message(historical.id, "assistant", "Solar ist installiert.")
+    results = RecallMemoryService(repository).search(
+        "Projekt Solar", current.id, current.agent_id, datetime(2000, 1, 1),
+    )
+    assert len(results) == 1
+    assert results[0]["session_id"] == historical.id
+    assert [item["message_id"] for item in results[0]["hits"][0]["messages"]] == [user.id, agent.id]
+    assert results[0]["hits"][0]["messages"][1]["content"] == "Solar ist installiert."
