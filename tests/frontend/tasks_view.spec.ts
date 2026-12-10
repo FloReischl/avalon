@@ -14,6 +14,20 @@ async function view() { const wrapper = mount(TasksView); await flushPromises();
 afterEach(() => { vi.clearAllMocks(); });
 
 describe("TasksView", () => {
+  it("displays system tasks read-only while allowing manual execution", async () => {
+    getTasks.mockResolvedValueOnce([{ ...tasks[0], task_type: "system", name: "Chat Summary" }]);
+    const wrapper = await view();
+    const row = wrapper.find("tbody tr");
+    expect(row.text()).toContain("System");
+    for (const label of ["Bearbeiten", "Deaktivieren", "Löschen"]) {
+      expect(row.findAll("button").find((button) => button.text() === label)?.attributes("disabled")).toBeDefined();
+    }
+    const run = row.findAll("button").find((button) => button.text() === "Jetzt ausführen")!;
+    expect(run.attributes("disabled")).toBeUndefined();
+    await run.trigger("click");
+    expect(executeTask).toHaveBeenCalledWith(1);
+    wrapper.unmount();
+  });
   it("opens a new editor with a weekly multi-select and monthly bounds", async () => {
     const wrapper = await view(); await wrapper.get('[data-testid="new-task"]').trigger("click");
     expect(wrapper.find("dialog").exists()).toBe(true);

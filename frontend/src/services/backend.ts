@@ -146,14 +146,14 @@ export interface ChatSearchResponse {
 }
 
 export interface ScheduledTask {
-  id: number; name: string; task_type: "prompt" | "workflow"; agent_id: number;
+  id: number; name: string; task_type: "prompt" | "workflow" | "system"; agent_id: number;
   prompt: string | null; workflow_key: string | null; workflow_payload: string | null;
   use_context: boolean; schedule_type: "daily" | "weekly" | "monthly"; schedule_time: string;
   weekdays: number[] | null; month_day: number | null; enabled: boolean; chat_id: number | null;
   last_execution_at: string | null; last_execution_status: string | null; next_execution_at: string;
   runtime_status: "queued" | "running" | null;
 }
-export type ScheduledTaskInput = Omit<ScheduledTask, "id" | "last_execution_at" | "last_execution_status" | "next_execution_at" | "runtime_status">;
+export type ScheduledTaskInput = Omit<ScheduledTask, "id" | "last_execution_at" | "last_execution_status" | "next_execution_at" | "runtime_status" | "task_type"> & { task_type: "prompt" | "workflow" };
 
 async function taskRequest(path: string, init?: RequestInit): Promise<Response> {
   const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/tasks${path}`, init);
