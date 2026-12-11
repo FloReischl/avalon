@@ -40,6 +40,9 @@ from avalon.backend.services.memories import MemoryService
 from avalon.backend.services.recall_memory import RecallMemoryService
 from avalon.backend.services.embeddings import EmbeddingService
 from avalon.backend.services.chat_summary import ChatSummaryService, summarize_dirty_chats
+from avalon.backend.services.chat_embeddings import index_chat_embeddings
+from avalon.backend.persistence.chat_embedding_repository import ChatEmbeddingRepository
+from avalon.backend.persistence.scheduled_task_repository import EMBEDDING_TASK_NAME, SUMMARY_TASK_NAME
 
 
 logger = logging.getLogger(__name__)
@@ -70,7 +73,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
                 repository.reconcile_agents_permissions(agents_config)
                 factory = create_session_factory(engine)
                 agent = ChatRepository(factory).get_agent_by_key(user_config.chat_default_agent_key)
-                ScheduledTaskRepository(factory).ensure_summary_task(agent.id)
+                task_repository = ScheduledTaskRepository(factory)
+                task_repository.ensure_summary_task(agent.id)
+                task_repository.ensure_embedding_task(agent.id)
             finally:
                 engine.dispose()
             application.state.scheduled_task_scheduler.start()
@@ -236,9 +241,17 @@ def create_app() -> FastAPI:
     application.state.workflow_engine = workflow_engine
     async def execute_scheduled_task(task, chat_id):
         if task.task_type == "system":
-            await summarize_dirty_chats(
-                ChatRepository(workflow_session_factory), ChatSummaryService(OllamaRuntime())
-            )
+            if task.name == SUMMARY_TASK_NAME:
+                await summarize_dirty_chats(
+                    ChatRepository(workflow_session_factory), ChatSummaryService(OllamaRuntime())
+                )
+            elif task.name == EMBEDDING_TASK_NAME:
+                await index_chat_embeddings(
+                    ChatEmbeddingRepository(workflow_session_factory),
+                    EmbeddingService.from_models_config(models_config),
+                )
+            else:
+                raise RuntimeError(f"Unknown system task: {task.name}")
             return
         state = get_avalon_state()
         tool_runner = (

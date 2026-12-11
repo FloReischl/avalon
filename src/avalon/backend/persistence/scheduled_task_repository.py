@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from avalon.backend.persistence.models import Agent, ScheduledTask
 
 SUMMARY_TASK_NAME = "Chat Summary"
+EMBEDDING_TASK_NAME = "Chat Embeddings"
 
 
 def next_execution_at(
@@ -64,14 +65,20 @@ class ScheduledTaskRepository:
         self._session_factory = session_factory
 
     def ensure_summary_task(self, agent_id: int, *, now: datetime | None = None) -> ScheduledTask:
+        return self._ensure_system_task(SUMMARY_TASK_NAME, agent_id, now=now)
+
+    def ensure_embedding_task(self, agent_id: int, *, now: datetime | None = None) -> ScheduledTask:
+        return self._ensure_system_task(EMBEDDING_TASK_NAME, agent_id, now=now)
+
+    def _ensure_system_task(self, name: str, agent_id: int, *, now: datetime | None = None) -> ScheduledTask:
         with self._session_factory() as session:
             task = session.scalar(select(ScheduledTask).where(
-                ScheduledTask.task_type == "system", ScheduledTask.name == SUMMARY_TASK_NAME
+                ScheduledTask.task_type == "system", ScheduledTask.name == name
             ))
             if task is not None:
                 return task
         return self.create_task(
-            name=SUMMARY_TASK_NAME, task_type="system", agent_id=agent_id,
+            name=name, task_type="system", agent_id=agent_id,
             schedule_type="daily", schedule_time="04:00", now=now,
         )
 
