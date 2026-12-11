@@ -41,7 +41,7 @@ class SemanticSearch:
                     try:
                         response = await client.post(f"{self._model.base_url.rstrip('/')}/api/chat", json={
                             "model": self._model.model, "messages": [{"role": "user", "content": prompt}],
-                            "stream": False, "format": {"type": "array", "items": {"type": "string"}},
+                            "stream": False, "Think": False, "format": {"type": "array", "items": {"type": "string"}},
                             "options": {"num_ctx": self._model.num_ctx},
                             "keep_alive": settings.semantic_search_extraction_model_keep_alive,
                         })
