@@ -1,10 +1,15 @@
 """Ollama embeddings for agent long-term memory."""
 
-import httpx
+import logging
+import time
 from typing import Literal
+
+import httpx
 
 from avalon.backend.config import settings
 from avalon.backend.models_config import ModelsConfig
+
+logger = logging.getLogger(__name__)
 
 
 class EmbeddingService:
@@ -26,10 +31,14 @@ class EmbeddingService:
             raise ValueError("Embedding content must not be empty.")
 
         async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(
-                f"{self._base_url}/api/embed",
-                json={"model": self._model, "input": f"search_{task}: {content}", "keep_alive": self._keep_alive},
-            )
+            started = time.perf_counter()
+            try:
+                response = await client.post(
+                    f"{self._base_url}/api/embed",
+                    json={"model": self._model, "input": f"search_{task}: {content}", "keep_alive": self._keep_alive},
+                )
+            finally:
+                logger.debug("Embedding model call took %.3f s (task: %s)", time.perf_counter() - started, task)
             response.raise_for_status()
 
         data = response.json()

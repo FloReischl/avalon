@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from collections import defaultdict
 from datetime import datetime
 
@@ -36,12 +37,17 @@ class SemanticSearch:
         for attempt in range(3):
             try:
                 async with httpx.AsyncClient(timeout=120.0) as client:
-                    response = await client.post(f"{self._model.base_url.rstrip('/')}/api/chat", json={
-                        "model": self._model.model, "messages": [{"role": "user", "content": prompt}],
-                        "stream": False, "format": {"type": "array", "items": {"type": "string"}},
-                        "options": {"num_ctx": self._model.num_ctx},
-                        "keep_alive": settings.semantic_search_extraction_model_keep_alive,
-                    })
+                    started = time.perf_counter()
+                    try:
+                        response = await client.post(f"{self._model.base_url.rstrip('/')}/api/chat", json={
+                            "model": self._model.model, "messages": [{"role": "user", "content": prompt}],
+                            "stream": False, "format": {"type": "array", "items": {"type": "string"}},
+                            "options": {"num_ctx": self._model.num_ctx},
+                            "keep_alive": settings.semantic_search_extraction_model_keep_alive,
+                        })
+                    finally:
+                        logger.debug("Search term extraction model call took %.3f s (attempt %s)",
+                                     time.perf_counter() - started, attempt + 1)
                     response.raise_for_status()
                 result = json.loads(response.json()["message"]["content"])
                 if not isinstance(result, list) or not all(isinstance(item, str) for item in result):
