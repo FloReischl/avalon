@@ -76,10 +76,12 @@ class ModelsConfig(StrictModelsConfigModel):
             for model in server.models
         )
 
-    @property
-    def embedding_base_url(self) -> str:
-        """Return the centrally configured Ollama endpoint for embeddings."""
-        return self.ollama_servers[0].base_url
+    def model_by_key(self, key: str) -> LlmConfig:
+        """Resolve a configured model and its server by key."""
+        for model in self.llm_models:
+            if model.key == key:
+                return model
+        raise ValueError(f"Model key {key!r} is not configured.")
 
 
 _models_config: ModelsConfig | None = None

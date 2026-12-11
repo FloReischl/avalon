@@ -9,13 +9,15 @@ from avalon.backend.models_config import ModelsConfig
 class EmbeddingService:
     """Create validated embeddings without interacting with the chat runtime."""
 
-    def __init__(self, base_url: str, model: str = settings.embedding_model) -> None:
+    def __init__(self, base_url: str, model: str, keep_alive: str = settings.embeddings_model_keep_alive) -> None:
         self._base_url = base_url.rstrip("/")
         self._model = model
+        self._keep_alive = keep_alive
 
     @classmethod
     def from_models_config(cls, models_config: ModelsConfig) -> "EmbeddingService":
-        return cls(models_config.embedding_base_url)
+        model = models_config.model_by_key(settings.embeddings_model_key)
+        return cls(model.base_url, model.model)
 
     async def embed(self, content: str) -> list[float]:
         if not content.strip():
@@ -24,7 +26,7 @@ class EmbeddingService:
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(
                 f"{self._base_url}/api/embed",
-                json={"model": self._model, "input": content},
+                json={"model": self._model, "input": content, "keep_alive": self._keep_alive},
             )
             response.raise_for_status()
 

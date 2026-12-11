@@ -24,7 +24,11 @@ class Settings:
     tts_chatterbox_model_revision: str = "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
 
     tts_idle_unload_seconds: float = 300.0
-    embedding_model: str = "nomic-embed-text:latest"
+    embeddings_model_key: str = "avalon_embeddings"
+    embeddings_model_keep_alive: str = "15m"
+    semantic_search_extraction_model_key: str = "avalon_search_extraction_model"
+    semantic_search_extraction_model_keep_alive: str = "15m"
+    semantic_search_min_similarity: float = 0.5
     embedding_dimension: int = 768
     memory_min_similarity: float = 0.5
     memory_search_limit: int = 5
