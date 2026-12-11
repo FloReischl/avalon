@@ -54,7 +54,7 @@ class SemanticSearch:
 
     async def semantic(self, query, **filters):
         try:
-            embedding = await self._embeddings.embed(query)
+            embedding = await self._embeddings.embed(query, task="query")
             return self._repository.search(embedding, **filters)
         except Exception:
             logger.exception("Semantic chat search failed")

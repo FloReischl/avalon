@@ -26,7 +26,8 @@ class Embeddings:
     def __init__(self):
         self.inputs = []
 
-    async def embed(self, content):
+    async def embed(self, content, *, task):
+        assert task == "document"
         self.inputs.append(content)
         return [1.0] * 768
 
@@ -61,10 +62,10 @@ async def test_changed_during_embedding_remains_pending(repositories):
     chat = chats.create_chat("old")
 
     class Changing(Embeddings):
-        async def embed(self, content):
+        async def embed(self, content, *, task):
             with factory.begin() as session:
                 session.execute(text("UPDATE chats SET title = 'new' WHERE id = :id"), {"id": chat.id})
-            return await super().embed(content)
+            return await super().embed(content, task=task)
 
     await index_chat_embeddings(index, Changing())
     assert len(index.pending()) == 1
@@ -77,7 +78,7 @@ async def test_five_errors_stop_and_fail_task(repositories, caplog):
         chats.create_chat(f"chat {i}")
 
     class Failing(Embeddings):
-        async def embed(self, content):
+        async def embed(self, content, *, task):
             self.inputs.append(content)
             raise ValueError("underlying error")
 

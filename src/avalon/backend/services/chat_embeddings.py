@@ -13,7 +13,7 @@ async def index_chat_embeddings(repository, embeddings):
             content = document.content
             if len(content) > limit:
                 content = content[:limit] + "..."
-            vector = await embeddings.embed(content)
+            vector = await embeddings.embed(content, task="document")
             repository.store(document, vector)
         except Exception:
             failures += 1

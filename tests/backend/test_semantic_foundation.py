@@ -30,8 +30,13 @@ async def test_embedding_uses_model_key_host_and_keep_alive(monkeypatch):
         return httpx.Response(200, json={"embeddings": [[1.0] * 768]}, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
-    assert len(await EmbeddingService.from_models_config(config).embed("test")) == 768
-    assert calls == [("http://second/api/embed", {"model": "embed-v2", "input": "test", "keep_alive": "15m"})]
+    service = EmbeddingService.from_models_config(config)
+    assert len(await service.embed("test", task="document")) == 768
+    assert len(await service.embed("frage", task="query")) == 768
+    assert calls == [
+        ("http://second/api/embed", {"model": "embed-v2", "input": "search_document: test", "keep_alive": "15m"}),
+        ("http://second/api/embed", {"model": "embed-v2", "input": "search_query: frage", "keep_alive": "15m"}),
+    ]
 
 
 def test_migration_removes_only_memories(tmp_path):

@@ -1,6 +1,7 @@
 """Backend coverage for persistent agent long-term memory."""
 
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import event, text
@@ -78,10 +79,21 @@ def test_invalid_embedding_does_not_persist_partial_memory(repository: MemoryRep
 
 
 class FakeEmbeddings:
-    async def embed(self, content: str) -> list[float]:
+    async def embed(self, content: str, *, task: str) -> list[float]:
         if content == "failure":
             raise RuntimeError("Ollama unavailable")
         return vector(1)
+
+
+@pytest.mark.asyncio
+async def test_memory_uses_document_and_query_embedding_tasks(repository: MemoryRepository) -> None:
+    embeddings = FakeEmbeddings()
+    embeddings.embed = AsyncMock(return_value=vector(1))
+    service = MemoryService(repository, embeddings)
+    memory = await service.create(1, "old")
+    await service.search(1, "question")
+    await service.update(1, memory.id, "new")
+    assert [call.kwargs["task"] for call in embeddings.embed.await_args_list] == ["document", "query", "document"]
 
 
 @pytest.mark.asyncio

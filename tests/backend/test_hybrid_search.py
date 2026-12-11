@@ -52,7 +52,7 @@ async def test_real_index_search_filters_and_recall(tmp_path):
 
     class Embeddings:
         num_ctx = 512
-        async def embed(self, _):
+        async def embed(self, _, *, task):
             return [1.0] * 768
 
     await index_chat_embeddings(index, Embeddings())
@@ -91,4 +91,5 @@ async def test_semantic_failure_still_returns_deterministic_results(caplog):
     repository = Mock()
     repository.search_chats.return_value = [{"chat_id": 1, "title": "A", "last_message_at": None, "snippet": "exact"}]
     assert len(await search.user_search("search", "relevance", repository)) == 1
+    embeddings.embed.assert_awaited_once_with("search", task="query")
     assert "embedding offline" in caplog.text

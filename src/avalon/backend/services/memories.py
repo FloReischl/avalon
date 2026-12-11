@@ -15,7 +15,7 @@ class MemoryService:
     async def create(
         self, agent_id: int, content: str, category: str | None = None, tags: list[str] | None = None
     ) -> MemoryResponse:
-        embedding = await self._embeddings.embed(content)
+        embedding = await self._embeddings.embed(content, task="document")
         return MemoryResponse.from_memory(
             self._repository.create(agent_id, content, embedding, category, tags)
         )
@@ -23,7 +23,7 @@ class MemoryService:
     async def search(
         self, agent_id: int, query: str, category: str | None = None, tags: list[str] | None = None
     ) -> MemorySearchResponse:
-        embedding = await self._embeddings.embed(query)
+        embedding = await self._embeddings.embed(query, task="query")
         return MemorySearchResponse(
             memories=[
                 MemorySearchResult(**MemoryResponse.from_memory(memory).model_dump(), similarity=similarity)
@@ -37,7 +37,7 @@ class MemoryService:
     ) -> MemoryResponse:
         existing = self._repository.get(agent_id, memory_id)
         embedding = (
-            await self._embeddings.embed(content)
+            await self._embeddings.embed(content, task="document")
             if content is not None and content != existing.content
             else None
         )
