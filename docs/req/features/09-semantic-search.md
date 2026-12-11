@@ -36,7 +36,7 @@ Extrahiere Kern-Suchbegriffe (für eine deterministische Suche) aus der Anfrage.
 Anfrage: {query}
 ```
 
-Die Antwort wird über die strukturierte JSON-Ausgabe der Ollama-API angefordert. Die extrahierten Begriffe werden an die bestehende deterministische Suche übergeben. Aus der Anfrage wird kein Zeitraum für `days_back` extrahiert.
+Die Antwort wird über die strukturierte JSON-Ausgabe der Ollama-API als einfaches Array von Strings angefordert, beispielsweise `["wert1", "wert2"]`. Die extrahierten Begriffe werden an die bestehende deterministische Suche übergeben. Ein gültiges leeres Array liefert keine deterministischen Treffer; die semantische Suche wird dennoch ausgeführt. Aus der Anfrage wird kein Zeitraum für `days_back` extrahiert.
 
 Die ursprüngliche Anfrage dient als Eingabe für das Abfrage-Embedding. Das Extraktionsmodell und das Embedding-Modell erfüllen getrennte Aufgaben; das Extraktionsmodell erzeugt keine Embedding-Vektoren.
 
@@ -64,6 +64,7 @@ Bei einem Fehler im semantischen Suchpfad wird der technische Fehler protokollie
 - Das Interface lautet `recall_memory(query, days_back, max_results)`. `max_results` ersetzt `limit_chats` vollständig; für Standardwert und Wertebereich gelten die bisherigen Vorgaben von `limit_chats` weiter.
 - Die bestehende Tool-Description wird an die natürlichsprachliche Suche angepasst. Aus `query` wird kein `days_back` abgeleitet.
 - Agentenfilter, Ausschluss des aktuellen Chats und Zeitraumfilter gelten für **beide** Suchpfade. Die bisherigen Zeitstempel und die Behandlung von `days_back` bleiben unverändert: `chat.updated_at` für Titel/Summary und der Zeitstempel der Agent-Nachricht für Tupel.
+- Vier Rankings gehen gleich gewichtet in RRF ein: deterministisch Titel/Summary, deterministisch Nachrichtentupel, semantisch Titel/Summary und semantisch Nachrichtentupel. Jedes Ranking trägt höchstens einmal pro Chat bei; der beste Treffer des Chats bestimmt seine Position im jeweiligen Ranking.
 - Nach der Zusammenführung bleibt der bisherige Zeit-Boost erhalten. Die Ausgabe wird auf `max_results` Chats begrenzt.
 - Pro Chat werden weiterhin höchstens drei Nachrichtentupel mit dem bestehenden Vorlauf, den bisherigen Kürzungsregeln, Metadaten und Datumsangaben ausgegeben. Semantische Tupeltreffer haben bei der Auswahl Vorrang; deterministische Treffer füllen verbleibende Plätze. Doppelte Tupel erscheinen nur einmal.
 - Übriges Ausgabeformat, historische Leitplanke, ephemere Behandlung des Tool-Payloads und bestehende Berechtigungen bleiben unverändert.
@@ -72,7 +73,7 @@ Bei einem Fehler im semantischen Suchpfad wird der technische Fehler protokollie
 
 - Beide Pfade durchsuchen den für die bestehende User-Suche verfügbaren Chat-Bestand; der Agentenfilter von Recall wird nicht angewendet.
 - Der Server unterstützt weiterhin `relevance` und `newest`. Die Sortierung erfolgt vor der Begrenzung auf höchstens 100 Chats; dadurch können sich die zurückgegebenen Chats je nach Sortierung unterscheiden.
-- Bei Treffern beider Pfade hat der deterministische Nachrichtenausschnitt Vorrang. Falls kein deterministischer Nachrichtenausschnitt vorhanden ist, wird der passende semantische Nachrichtenausschnitt angezeigt, auch wenn dieser keinen extrahierten Suchbegriff enthält.
+- Bei Treffern beider Pfade hat der deterministische Nachrichtenausschnitt Vorrang. Falls kein deterministischer Nachrichtenausschnitt vorhanden ist, wird der passende semantische Nachrichtenausschnitt angezeigt, auch wenn dieser keinen extrahierten Suchbegriff enthält. Bei einem Tupel wird der Inhalt der chronologisch ersten enthaltenen Nachricht für den Ausschnitt verwendet.
 
 ## Indexierung und Lebenszyklus
 
@@ -89,17 +90,12 @@ Agent-Memories verwenden künftig ebenfalls das über `embeddings_model_key` kon
 ## Akzeptanz und Prüfung
 
 - Modellauflösung anhand beider Keys, zugehöriger Hosts und `num_ctx` sowie Übergabe der Keep-alive-Werte prüfen.
-- Extraktion über strukturiertes JSON, AND-Suche, zwei Wiederholungen und Fehler nach dem dritten Fehlversuch für beide Suchfunktionen prüfen.
+- Extraktion als JSON-String-Array, leeres Array, AND-Suche, zwei Wiederholungen und Fehler nach dem dritten Fehlversuch für beide Suchfunktionen prüfen.
 - Initiale und inkrementelle Indexierung, bestehende Tupelbildung, einfache Zeichenkürzung, Änderungen während der Verarbeitung und Löschen zugehöriger Embeddings prüfen.
 - Cosinus-Schwelle, Treffer aus nur einem Pfad und RRF-Zusammenführung vor der Ergebnisbegrenzung prüfen.
-- Bei Recall Agenten-, Zeit- und aktuellen Chat-Filter für beide Pfade, `max_results`, Zeit-Boost und Vorrang semantischer Tupel prüfen.
+- Bei Recall Agenten-, Zeit- und aktuellen Chat-Filter für beide Pfade, die vier gleich gewichteten Rankings, `max_results`, Zeit-Boost und Vorrang semantischer Tupel prüfen.
 - Bei der User-Suche serverseitige Sortierung, Grenze von 100 Chats, unterschiedliche Ergebnisse je Sortierung und Vorrang deterministischer Ausschnitte prüfen.
 - Ausfall des semantischen Pfads, technische Fehlerprotokollierung, Task-Status, Abbruch beim fünften Fehler und Fortsetzung im nächsten Lauf prüfen.
 - Migration: Nur Agent-Memories und ihre Embeddings werden gelöscht; Chat-Daten bleiben erhalten.
 - Die abschließende Abnahme erfolgt durch Flo.
 
-## Offene Punkte vor Freigabe
-
-- Recall besitzt bereits zwei getrennte deterministische Rankings, die per RRF zusammengeführt werden. Die genaue Zusammenführung dieser bestehenden Rankings mit den semantischen Titel/Summary- und Tupel-Rankings sowie gegebenenfalls deren Gewichtung ist noch festzulegen.
-- Das genaue JSON-Schema und das Verhalten bei einer gültigen Extraktion ohne Suchbegriffe sind noch festzulegen.
-- Bei einer semantischen Fundstelle eines Tupels mit zwei Nachrichten ist noch festzulegen, welcher Inhalt als User-Such-Ausschnitt gezeigt wird.
