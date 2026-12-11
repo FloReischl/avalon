@@ -24,14 +24,14 @@ def register_recall_memory_tool(
         query: StrictStr,
         ctx: Context,
         days_back: Annotated[StrictInt, Field(ge=-1)] = 100,
-        limit_chats: Annotated[StrictInt, Field(ge=1)] = 5,
+        max_results: Annotated[StrictInt, Field(ge=1)] = 5,
     ) -> dict:
         """Search prior Avalon conversations when the user refers to past discussions,
         decisions, their hardware, projects, configurations or personal preferences
         absent from the current conversation. Do not call for general knowledge or
-        small talk. Use two to four concise keywords, not a complete question.
+        small talk. Describe the information to retrieve in natural language.
         """
-        logger.info("tool=recall_memory query=%r days_back=%s limit_chats=%s", query, days_back, limit_chats)
+        logger.info("tool=recall_memory query=%r days_back=%s max_results=%s", query, days_back, max_results)
         if not query.strip():
             raise ToolError("Recall query must not be empty.")
         execution_context = (ctx.request_context.meta or {}).get("avalon/execution_context")
@@ -50,7 +50,7 @@ def register_recall_memory_tool(
             since = datetime.combine(now.date(), time.min, tzinfo=now.tzinfo).astimezone(timezone.utc).replace(tzinfo=None)
         else:
             since = (now - timedelta(days=days_back)).astimezone(timezone.utc).replace(tzinfo=None)
-        results = service.search(query, chat_id, agent_id, since, limit_chats)
+        results = await service.search(query, chat_id, agent_id, since, max_results)
         for result in results:
             ids = [message["message_id"] for hit in result["hits"] for message in hit["messages"]]
             logger.debug("recall_memory chat_id=%s title=%r message_ids=%s", result["session_id"], result["title"], ids)

@@ -3,6 +3,9 @@
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
+from unittest.mock import AsyncMock
+
+import pytest
 
 from avalon.backend.services.recall_memory import RecallMemoryService, _truncate
 
@@ -19,7 +22,8 @@ def message(message_id, role, content):
     return SimpleNamespace(id=message_id, role=role, content=content, created_at=NOW)
 
 
-def test_fusion_boost_and_summary_only():
+@pytest.mark.asyncio
+async def test_fusion_boost_and_summary_only():
     repo = Mock()
     repo.search_recall_chats.return_value = [{"chat_id": 1}, {"chat_id": 2}, {"chat_id": 3}]
     repo.search_recall_messages.return_value = [
@@ -29,13 +33,15 @@ def test_fusion_boost_and_summary_only():
     chats = {1: chat(1, age=1000), 2: chat(2), 3: chat(3, summary="")}
     repo.get_chat.side_effect = chats.get
     repo.get_text_messages.return_value = [message(20, "assistant", "A."), message(21, "assistant", "B.")]
-    results = RecallMemoryService(repo).search("Projekt Solar", 9, 1, datetime(2000, 1, 1), 3, now=NOW)
+    semantic = Mock(extract=AsyncMock(side_effect=lambda q: q), semantic=AsyncMock(return_value=[]))
+    results = await RecallMemoryService(repo, semantic).search("Projekt Solar", 9, 1, datetime(2000, 1, 1), 3, now=NOW)
     assert [r["session_id"] for r in results] == [2, 3, 1]
     assert results[1] == {"session_id": 3, "date": "2026-12-10", "title": "Chat 3", "summary": "", "hits": []}
-    assert len(RecallMemoryService(repo).search("x", 9, 1, datetime(2000, 1, 1), 1, now=NOW)) == 1
+    assert len(await RecallMemoryService(repo, semantic).search("x", 9, 1, datetime(2000, 1, 1), 1, now=NOW)) == 1
 
 
-def test_windowing_and_three_turn_limit():
+@pytest.mark.asyncio
+async def test_windowing_and_three_turn_limit():
     repo = Mock()
     repo.search_recall_chats.return_value = []
     repo.search_recall_messages.return_value = [
@@ -46,7 +52,8 @@ def test_windowing_and_three_turn_limit():
     repo.get_text_messages.return_value = [message(1, "user", "Vorlauf."),
         message(2, "user", "Frage."), message(3, "assistant", "Antwort."),
         *[message(n, "assistant", f"Antwort {n}.") for n in (4, 5, 6)]]
-    result = RecallMemoryService(repo).search("x", 9, 1, datetime(2000, 1, 1), now=NOW)[0]
+    semantic = Mock(extract=AsyncMock(side_effect=lambda q: q), semantic=AsyncMock(return_value=[]))
+    result = (await RecallMemoryService(repo, semantic).search("x", 9, 1, datetime(2000, 1, 1), now=NOW))[0]
     assert len(result["hits"]) == 3
     hit = result["hits"][0]
     assert hit["date"] == "2026-12-10"

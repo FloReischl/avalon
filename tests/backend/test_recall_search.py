@@ -77,14 +77,17 @@ def test_migration_indexes_existing_summaries(tmp_path):
     engine.dispose()
 
 
-def test_recall_service_combines_real_search_results(repository):
+@pytest.mark.asyncio
+async def test_recall_service_combines_real_search_results(repository):
     from avalon.backend.services.recall_memory import RecallMemoryService
+    from unittest.mock import AsyncMock, Mock
 
     historical = repository.create_chat("Projekt Solar")
     current = repository.create_chat("Aktuell")
     user = repository.add_message(historical.id, "user", "Projekt Xaver")
     agent = repository.add_message(historical.id, "assistant", "Solar ist installiert.")
-    results = RecallMemoryService(repository).search(
+    semantic = Mock(extract=AsyncMock(side_effect=lambda q: q), semantic=AsyncMock(return_value=[]))
+    results = await RecallMemoryService(repository, semantic).search(
         "Projekt Solar", current.id, current.agent_id, datetime(2000, 1, 1),
     )
     assert len(results) == 1
@@ -102,13 +105,15 @@ async def test_recall_tool_loop_with_sqlite_history(repository):
     from avalon.backend.mcp.security import current_agent_id
     from avalon.backend.services.recall_memory import RecallMemoryService
     from avalon.backend.services.tool_runner import ToolRunner
+    from unittest.mock import AsyncMock, Mock
 
     historical = repository.create_chat("Projekt Solar")
     repository.add_message(historical.id, "user", "Projekt Xaver")
     repository.add_message(historical.id, "assistant", "Solar ist installiert.")
     current = repository.create_chat("Aktuell")
     server = MCPServer("recall integration")
-    register_recall_memory_tool(server, RecallMemoryService(repository), repository)
+    semantic = Mock(extract=AsyncMock(side_effect=lambda q: q), semantic=AsyncMock(return_value=[]))
+    register_recall_memory_tool(server, RecallMemoryService(repository, semantic), repository)
     context = Context(request_context=SimpleNamespace(meta={"avalon/execution_context": {"chat_id": current.id}}))
 
     class Client:

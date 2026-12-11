@@ -36,6 +36,10 @@ from avalon.backend.runtime.ollama import OllamaRuntime
 from avalon.backend.state import get_avalon_state
 
 from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.chat_embedding_repository import ChatEmbeddingRepository
+from avalon.backend.services.embeddings import EmbeddingService
+from avalon.backend.services.semantic_search import SemanticSearch
+from avalon.backend.models_config import get_models_config
 from avalon.backend.persistence.models import TechnicalMessage, TextMessage
 from avalon.backend.persistence.database import (
     create_database_engine,
@@ -110,7 +114,7 @@ def list_chats(
 
 
 @router.get("/search", response_model=ChatSearchResponse)
-def search_chats(
+async def search_chats(
     q: str = "",
     sort: str = "relevance",
     repository: ChatRepository = Depends(get_chat_repository),
@@ -118,7 +122,10 @@ def search_chats(
     """Search persisted chat titles and normal message contents."""
     if sort not in {"relevance", "newest"}:
         raise HTTPException(status_code=422, detail="sort must be 'relevance' or 'newest'.")
-    results = repository.search_chats(q, sort)
+    models_config = get_models_config()
+    search = SemanticSearch(models_config, EmbeddingService.from_models_config(models_config),
+                            ChatEmbeddingRepository(repository._session_factory))
+    results = await search.user_search(q, sort, repository)
     return ChatSearchResponse(total=len(results), results=results)
 
 

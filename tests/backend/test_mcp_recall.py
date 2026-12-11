@@ -4,7 +4,7 @@ import asyncio
 import logging
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from mcp.server import MCPServer
@@ -21,13 +21,13 @@ def test_recall_contract_context_and_logging(caplog):
     mcp = MCPServer("test")
     repo = Mock()
     repo.get_chat.return_value = SimpleNamespace(agent_id=7)
-    service = Mock()
+    service = Mock(search=AsyncMock())
     service.search.return_value = [{"session_id": 4, "title": "Projekt", "hits": [
         {"messages": [{"message_id": 5}, {"message_id": 6}]}]}]
     register_recall_memory_tool(mcp, service, repo)
     tools = asyncio.run(mcp.list_tools())
     tool = next(t for t in tools if t.name == "recall_memory")
-    assert set(tool.input_schema["properties"]) == {"query", "days_back", "limit_chats"}
+    assert set(tool.input_schema["properties"]) == {"query", "days_back", "max_results"}
     context = Context(request_context=SimpleNamespace(meta={"avalon/execution_context": {"chat_id": 42}}))
     token = current_agent_id.set(7)
     try:
@@ -52,7 +52,7 @@ def test_recall_rejects_mismatched_agent_and_invalid_inputs():
     token = current_agent_id.set(7)
     try:
         for arguments in ({"query": "Test"}, {"query": "Test", "days_back": "viele"},
-                          {"query": "Test", "limit_chats": 0}):
+                          {"query": "Test", "max_results": 0}):
             with pytest.raises(ToolError):
                 asyncio.run(mcp.call_tool("recall_memory", arguments, context))
     finally:

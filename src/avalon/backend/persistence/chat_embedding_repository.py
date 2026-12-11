@@ -6,6 +6,8 @@ from dataclasses import dataclass
 import sqlite_vec
 from sqlalchemy import text
 
+from avalon.backend.config import settings
+
 
 @dataclass(frozen=True)
 class EmbeddingDocument:
@@ -64,6 +66,29 @@ class ChatEmbeddingRepository:
                   (r["user_message_id"], r["content_hash"]) for r in stored}
         return [d for d in documents if hashes.get((d.chat_id, d.kind, d.agent_message_id))
                 != (d.user_message_id, d.content_hash)]
+
+    def search(self, embedding, *, current_chat_id=None, agent_id=None, since=None):
+        with self._session_factory() as session:
+            rows = session.execute(text("""
+                SELECT d.chat_id, d.document_type, d.agent_message_id, d.user_message_id,
+                       c.title, c.updated_at, m.created_at,
+                       (SELECT max(created_at) FROM messages WHERE chat_id = c.id) AS last_message_at,
+                       COALESCE(u.content, a.content) AS snippet,
+                       vec_distance_cosine(v.embedding, :embedding) AS distance
+                FROM chat_embedding_documents d
+                JOIN chat_embeddings v ON v.rowid = d.id
+                JOIN chats c ON c.id = d.chat_id
+                LEFT JOIN messages m ON m.id = d.agent_message_id
+                LEFT JOIN text_messages u ON u.message_id = d.user_message_id
+                LEFT JOIN text_messages a ON a.message_id = d.agent_message_id
+                WHERE (:agent_id IS NULL OR c.agent_id = :agent_id)
+                  AND (:current_chat_id IS NULL OR c.id != :current_chat_id)
+                  AND (:since IS NULL OR (CASE WHEN d.document_type = 'chat'
+                       THEN c.updated_at ELSE m.created_at END) >= :since)
+                ORDER BY distance, d.chat_id, d.id
+            """), {"embedding": sqlite_vec.serialize_float32(embedding), "agent_id": agent_id,
+                   "current_chat_id": current_chat_id, "since": since}).mappings().all()
+        return [dict(row) for row in rows if 1.0 - row["distance"] >= settings.semantic_search_min_similarity]
 
     def store(self, document, embedding):
         with self._session_factory.begin() as session:

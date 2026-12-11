@@ -41,6 +41,7 @@ from avalon.backend.services.recall_memory import RecallMemoryService
 from avalon.backend.services.embeddings import EmbeddingService
 from avalon.backend.services.chat_summary import ChatSummaryService, summarize_dirty_chats
 from avalon.backend.services.chat_embeddings import index_chat_embeddings
+from avalon.backend.services.semantic_search import SemanticSearch
 from avalon.backend.persistence.chat_embedding_repository import ChatEmbeddingRepository
 from avalon.backend.persistence.scheduled_task_repository import EMBEDDING_TASK_NAME, SUMMARY_TASK_NAME
 
@@ -235,7 +236,11 @@ def create_app() -> FastAPI:
             MemoryRepository(workflow_session_factory),
             EmbeddingService.from_models_config(models_config),
         ),
-        recall_service=RecallMemoryService(ChatRepository(workflow_session_factory)),
+        recall_service=RecallMemoryService(
+            ChatRepository(workflow_session_factory),
+            SemanticSearch(models_config, EmbeddingService.from_models_config(models_config),
+                           ChatEmbeddingRepository(workflow_session_factory)),
+        ),
         recall_repository=ChatRepository(workflow_session_factory),
     )
     application.state.workflow_engine = workflow_engine
