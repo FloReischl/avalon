@@ -26,7 +26,7 @@ def agent(key):
 
 class Repository:
     def get_agent_by_key(self, key):
-        return SimpleNamespace(id=1) if key == "default" else None
+        return SimpleNamespace(id={"default": 1, "other": 2}[key]) if key in ("default", "other") else None
 
     def get_agent_by_id(self, agent_id):
         return SimpleNamespace(id=1) if agent_id == 1 else None
@@ -35,7 +35,7 @@ class Repository:
 @pytest.fixture
 def application(monkeypatch):
     agents = {key: agent(key) for key in ("default", "other")}
-    state = SimpleNamespace(get_agent=agents.get, user_config=SimpleNamespace(name="Example", chat_default_agent_key="default"))
+    state = SimpleNamespace(get_agent=agents.get, user_config=SimpleNamespace(name="Example", chat=SimpleNamespace(agent_key="other")))
     monkeypatch.setattr(ui, "get_avalon_state", lambda: state)
     monkeypatch.setattr(ui, "get_user_settings", lambda: SimpleNamespace(avatar_zoom=1.0))
     app = FastAPI()
@@ -52,7 +52,8 @@ def test_ui_config_uses_requested_agent_and_exposes_only_ui_data(application):
             responses = [await client.get("/api/v1/ui/config", params={"agent_key": key}) for key in ("default", "other", "missing")]
             assert all(response.status_code == 200 for response in responses)
             default, other, missing = [response.json() for response in responses]
-            assert agent_from_authorization(f"Bearer {default['agentBearerToken']}") == 1
+            assert agent_from_authorization(f"Bearer {default['agentBearerToken']}") == 2
+            assert all(config["defaultAgentKey"] == "other" for config in (default, other, missing))
             assert "private persona" not in responses[0].text
             assert "private instructions" not in responses[0].text
             for config, key in ((default, "default"), (other, "other"), (missing, "default")):

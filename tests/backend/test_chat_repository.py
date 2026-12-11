@@ -27,7 +27,7 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     run_migrations(path)
 
     mock_config = MagicMock()
-    mock_config.chat_default_agent_key = "default"
+    mock_config.chat.agent_key = "default"
     monkeypatch.setattr(user_config_mod, "_user_config", mock_config)
 
     engine = create_database_engine(path)

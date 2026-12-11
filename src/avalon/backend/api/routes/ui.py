@@ -59,7 +59,7 @@ async def ui_config(
     """Return only configuration intentionally exposed to the frontend."""
     state = get_avalon_state()
     avatar = state.get_agent(agent_key) or state.get_agent("default")
-    agent = repository.get_agent_by_key(state.user_config.chat_default_agent_key)
+    agent = repository.get_agent_by_key(state.user_config.chat.agent_key)
     if agent is None:
         raise RuntimeError("Configured default chat agent does not exist.")
     agent_token = bearer_token_for_agent(agent.id)
@@ -67,7 +67,7 @@ async def ui_config(
     return UiConfigResponse(
         name=state.user_config.name,
         agentBearerToken=agent_token,
-        defaultAgentKey=state.user_config.chat_default_agent_key,
+        defaultAgentKey=state.user_config.chat.agent_key,
         avatarZoom=get_user_settings().avatar_zoom,
         avatar=UiAvatarResponse(
             greetingAudioUrl=_avatar_asset_url(

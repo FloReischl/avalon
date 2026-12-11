@@ -73,7 +73,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
                 repository = AuthorizationRepository(create_session_factory(engine))
                 repository.reconcile_agents_permissions(agents_config)
                 factory = create_session_factory(engine)
-                agent = ChatRepository(factory).get_agent_by_key(user_config.chat_default_agent_key)
+                agent = ChatRepository(factory).get_agent_by_key(user_config.chat.agent_key)
                 task_repository = ScheduledTaskRepository(factory)
                 task_repository.ensure_summary_task(agent.id)
                 task_repository.ensure_embedding_task(agent.id)

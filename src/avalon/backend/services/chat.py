@@ -98,7 +98,7 @@ class ChatService:
             title = datetime.now().strftime("New %Y-%m-%d %H:%M:%S")
             if agent_key is None:
                 try:
-                    agent_key = get_user_config().chat_default_agent_key
+                    agent_key = get_user_config().chat.agent_key
                 except RuntimeError:
                     agent_key = "default"
             if not any(

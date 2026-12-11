@@ -312,7 +312,7 @@ def list_proactive_permissions(
 ) -> list[ProactivePermissionResponse]:
     """Show active grants/configured permissions for one chat's agent."""
     return _proactive_permissions(
-        chat_id, repository, get_user_config().chat_default_agent_key
+        chat_id, repository, get_user_config().chat.agent_key
     )
 
 
@@ -352,7 +352,7 @@ def save_proactive_permission(
     return next(
         item
         for item in _proactive_permissions(
-            chat_id, repository, get_user_config().chat_default_agent_key
+            chat_id, repository, get_user_config().chat.agent_key
         )
         if item.id == permission_id
     )

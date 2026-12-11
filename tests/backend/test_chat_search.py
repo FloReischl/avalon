@@ -15,7 +15,7 @@ import avalon.backend.user_config as user_config_mod
 def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ChatRepository:
     path = tmp_path / "avalon.sqlite"
     run_migrations(path)
-    config = MagicMock(chat_default_agent_key="default")
+    config = MagicMock(chat=MagicMock(agent_key="default"))
     monkeypatch.setattr(user_config_mod, "_user_config", config)
     engine = create_database_engine(path)
     try:

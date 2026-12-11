@@ -40,7 +40,7 @@ def configured_avatar_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         user_config_mod,
         "_user_config",
-        SimpleNamespace(chat_default_agent_key="default"),
+        SimpleNamespace(chat=SimpleNamespace(agent_key="default")),
     )
 
 

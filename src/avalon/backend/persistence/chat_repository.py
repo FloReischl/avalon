@@ -285,7 +285,7 @@ class ChatRepository:
     def unload_agent(self, chat_id: int) -> bool:
         """Atomically restore the default agent."""
         with self._session_factory() as session:
-            default_agent_key = get_user_config().chat_default_agent_key
+            default_agent_key = get_user_config().chat.agent_key
             default_agent = session.scalar(select(Agent).where(Agent.key == default_agent_key))
             if default_agent is None:
                 return False
@@ -838,7 +838,7 @@ class ChatRepository:
         if agent_id is not None:
             return agent_id
         try:
-            default_agent_key = get_user_config().chat_default_agent_key
+            default_agent_key = get_user_config().chat.agent_key
         except RuntimeError:
             default_agent_key = "default"
         agent = session.scalar(select(Agent).where(Agent.key == default_agent_key))

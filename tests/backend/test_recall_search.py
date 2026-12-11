@@ -18,7 +18,7 @@ from avalon.backend.persistence.migrations import migration_script_location, run
 def repository(tmp_path, monkeypatch):
     path = tmp_path / "recall.sqlite"
     run_migrations(path)
-    monkeypatch.setattr(user_config_mod, "_user_config", MagicMock(chat_default_agent_key="default"))
+    monkeypatch.setattr(user_config_mod, "_user_config", MagicMock(chat=MagicMock(agent_key="default")))
     engine = create_database_engine(path)
     yield ChatRepository(create_session_factory(engine))
     engine.dispose()

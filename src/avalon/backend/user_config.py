@@ -126,11 +126,6 @@ class UserConfig(StrictConfigModel):
     tts: TtsUserConfig
     ui: UiUserConfig
 
-    @property
-    def chat_default_agent_key(self) -> str:
-        """Return the configured default chat agent key."""
-        return self.chat.agent_key
-
 
 _user_config: UserConfig | None = None
 
