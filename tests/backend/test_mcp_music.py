@@ -73,7 +73,7 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
     monkeypatch.setattr(
         main_module,
         "initialize_user_config",
-        lambda: SimpleNamespace(chat=object(), hosting=SimpleNamespace(host="avalon.test")),
+        lambda: SimpleNamespace(chat=SimpleNamespace(agent_key="default"), hosting=SimpleNamespace(host="avalon.test")),
     )
     monkeypatch.setattr(
         main_module,
@@ -98,6 +98,24 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
             reconcile_chat_permissions=lambda _: None,
             reconcile_agents_permissions=lambda _: None,
         ),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "ChatRepository",
+        lambda _: SimpleNamespace(get_agent_by_key=lambda _: SimpleNamespace(id=1)),
+    )
+    monkeypatch.setattr(
+        main_module,
+        "ScheduledTaskRepository",
+        lambda _: SimpleNamespace(ensure_summary_task=lambda _: None, ensure_embedding_task=lambda _: None),
+    )
+    async def stop_scheduler():
+        pass
+
+    monkeypatch.setattr(
+        main_module,
+        "ScheduledTaskScheduler",
+        lambda *_: SimpleNamespace(start=lambda: None, stop=stop_scheduler),
     )
 
     async def request_mcp():
