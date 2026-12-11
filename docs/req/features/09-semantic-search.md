@@ -72,6 +72,7 @@ Bei einem Fehler im semantischen Suchpfad wird der technische Fehler protokollie
 ## User-Chat-Suche
 
 - Beide Pfade durchsuchen den für die bestehende User-Suche verfügbaren Chat-Bestand; der Agentenfilter von Recall wird nicht angewendet.
+- Drei Rankings gehen gleich gewichtet in RRF ein: die bestehende deterministische User-Suche, semantisch Titel/Summary und semantisch Nachrichtentupel. Jedes Ranking trägt höchstens einmal pro Chat bei; der beste Treffer des Chats bestimmt seine Position im jeweiligen Ranking.
 - Der Server unterstützt weiterhin `relevance` und `newest`. Die Sortierung erfolgt vor der Begrenzung auf höchstens 100 Chats; dadurch können sich die zurückgegebenen Chats je nach Sortierung unterscheiden.
 - Bei Treffern beider Pfade hat der deterministische Nachrichtenausschnitt Vorrang. Falls kein deterministischer Nachrichtenausschnitt vorhanden ist, wird der passende semantische Nachrichtenausschnitt angezeigt, auch wenn dieser keinen extrahierten Suchbegriff enthält. Bei einem Tupel wird der Inhalt der chronologisch ersten enthaltenen Nachricht für den Ausschnitt verwendet.
 
@@ -94,7 +95,7 @@ Agent-Memories verwenden künftig ebenfalls das über `embeddings_model_key` kon
 - Initiale und inkrementelle Indexierung, bestehende Tupelbildung, einfache Zeichenkürzung, Änderungen während der Verarbeitung und Löschen zugehöriger Embeddings prüfen.
 - Cosinus-Schwelle, Treffer aus nur einem Pfad und RRF-Zusammenführung vor der Ergebnisbegrenzung prüfen.
 - Bei Recall Agenten-, Zeit- und aktuellen Chat-Filter für beide Pfade, die vier gleich gewichteten Rankings, `max_results`, Zeit-Boost und Vorrang semantischer Tupel prüfen.
-- Bei der User-Suche serverseitige Sortierung, Grenze von 100 Chats, unterschiedliche Ergebnisse je Sortierung und Vorrang deterministischer Ausschnitte prüfen.
+- Bei der User-Suche die drei gleich gewichteten Rankings, serverseitige Sortierung, Grenze von 100 Chats, unterschiedliche Ergebnisse je Sortierung und Vorrang deterministischer Ausschnitte prüfen.
 - Ausfall des semantischen Pfads, technische Fehlerprotokollierung, Task-Status, Abbruch beim fünften Fehler und Fortsetzung im nächsten Lauf prüfen.
 - Migration: Nur Agent-Memories und ihre Embeddings werden gelöscht; Chat-Daten bleiben erhalten.
 - Die abschließende Abnahme erfolgt durch Flo.
