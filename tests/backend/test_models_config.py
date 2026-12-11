@@ -77,8 +77,8 @@ def test_rejects_duplicate_model_keys_across_servers() -> None:
         )
 
 
-def test_initialize_once(tmp_path: Path) -> None:
-    models_config_module._models_config = None
+def test_initialize_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(models_config_module, "_models_config", None)
     first = write_models(tmp_path / "first.yaml", valid_models())
     second = write_models(tmp_path / "second.yaml", valid_models().replace("test:default", "test:second"))
     initialized = initialize_models_config(first)
