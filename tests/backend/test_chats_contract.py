@@ -5,7 +5,7 @@ from datetime import datetime
 
 from httpx import ASGITransport, AsyncClient
 
-from avalon.backend.api.routes.chats import get_chat, get_chat_repository
+from avalon.backend.api.routes.chats import get_chat, get_chat_repository, get_chat_search_service
 from avalon.backend.main import create_app
 from avalon.backend.mcp.security import bearer_token_for_agent
 from avalon.backend.persistence.models import Chat, TechnicalMessage, TextMessage, WorkflowExecution
@@ -404,6 +404,10 @@ def test_search_route_requires_authentication_and_preserves_route_precedence() -
     async def send(headers=None, params=None):
         application = create_app()
         application.dependency_overrides[get_chat_repository] = SearchRepository
+        class SearchService:
+            async def user_search(self, query, sort, repository):
+                return repository.search_chats(query, sort)
+        application.dependency_overrides[get_chat_search_service] = SearchService
         async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
             return await client.get("/api/v1/chats/search", headers=headers, params=params)
 

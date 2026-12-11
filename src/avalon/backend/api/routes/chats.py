@@ -60,6 +60,12 @@ def get_chat_repository():
         engine.dispose()
 
 
+def get_chat_search_service(repository: ChatRepository = Depends(get_chat_repository)) -> SemanticSearch:
+    models_config = get_models_config()
+    return SemanticSearch(models_config, EmbeddingService.from_models_config(models_config),
+                          ChatEmbeddingRepository(repository._session_factory))
+
+
 def get_chat_deletion_service(
     repository: ChatRepository = Depends(get_chat_repository),
 ) -> ChatService:
@@ -118,13 +124,11 @@ async def search_chats(
     q: str = "",
     sort: str = "relevance",
     repository: ChatRepository = Depends(get_chat_repository),
+    search: SemanticSearch = Depends(get_chat_search_service),
 ) -> ChatSearchResponse:
     """Search persisted chat titles and normal message contents."""
     if sort not in {"relevance", "newest"}:
         raise HTTPException(status_code=422, detail="sort must be 'relevance' or 'newest'.")
-    models_config = get_models_config()
-    search = SemanticSearch(models_config, EmbeddingService.from_models_config(models_config),
-                            ChatEmbeddingRepository(repository._session_factory))
     results = await search.user_search(q, sort, repository)
     return ChatSearchResponse(total=len(results), results=results)
 
