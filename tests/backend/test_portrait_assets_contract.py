@@ -189,3 +189,7 @@ def test_portraits_do_not_require_authorization_header(portrait_environment) -> 
 
     agent_res = _request("/api/v1/assets/portraits/agents/hedwig")
     assert agent_res.status_code == 200
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v", "-s", "--capture=no" ])
