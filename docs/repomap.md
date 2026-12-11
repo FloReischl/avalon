@@ -268,7 +268,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │       ├── 0022_add_chat_summary.py
 │       │       ├── 0023_add_system_task_type.py
 │       │       ├── 0024_add_chat_updated_at.py
-│       │       └── 0025_add_recall_chat_search.py
+│       │       ├── 0025_add_recall_chat_search.py
+│       │       └── 0026_clear_agent_memories.py
 │       ├── backend
 │       │   ├── agents_config.py
 │       │   ├── api
@@ -349,6 +350,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── persistence
 │       │   │   ├── attachment_repository.py
 │       │   │   ├── authorization_repository.py
+│       │   │   ├── chat_embedding_repository.py
 │       │   │   ├── chat_repository.py
 │       │   │   ├── database.py
 │       │   │   ├── memory_repository.py
@@ -372,6 +374,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── audio_text_chat.py
 │       │   │   ├── avatar_events.py
 │       │   │   ├── chat_events.py
+│       │   │   ├── chat_embeddings.py
 │       │   │   ├── chat_operations.py
 │       │   │   ├── chat_summary.py
 │       │   │   ├── chat.py
@@ -384,6 +387,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── recall_memory.py
 │       │   │   ├── scheduled_task_executor.py
 │       │   │   ├── scheduled_tasks.py
+│       │   │   ├── semantic_search.py
 │       │   │   ├── tavily_news.py
 │       │   │   ├── tool_runner.py
 │       │   │   ├── tts.py
@@ -503,6 +507,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_avatars_config.py
 │   │   ├── test_build_audio8_container.py
 │   │   ├── test_chat_contract.py
+│   │   ├── test_chat_embeddings.py
 │   │   ├── test_chat_permission_reconcile.py
 │   │   ├── test_chat_repository.py
 │   │   ├── test_chats_contract.py
@@ -530,10 +535,12 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_mcp_web.py
 │   │   ├── test_mcp_workflow.py
 │   │   ├── test_memories.py
+│   │   ├── test_hybrid_search.py
 │   │   ├── test_message_agent_migration.py
 │   │   ├── test_models_config.py
 │   │   ├── test_recall_memory.py
 │   │   ├── test_recall_search.py
+│   │   ├── test_semantic_foundation.py
 │   │   ├── test_music_adapters.py
 │   │   ├── test_music_repository.py
 │   │   ├── test_music_service.py
@@ -764,7 +771,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `routes/runtime.py`: `POST /api/v1/runtime/warm-up`, stateless best-effort, Inhalt verwerfen.
 - `routes/chat.py`: request-scoped ChatService mit Ollama/Persistenz und ToolRunner; `format_sse_event`, Chat-/Authorization-SSE und Fehlerabbildung; Cancellation unverändert.
 - `routes/agents.py`: `GET /agents`, tokenfrei, liefert alle reconciliierten Agenten mit id, key, name, icon und portrait_url.
-- `routes/chats.py`: `GET /chats`, `GET /chats/search` (FTS5, relevance/newest), `GET /chats/{id}`, `PATCH /chats/{id}`, `PATCH /chats/{id}/pinned`, `DELETE /chats/{id}`.
+- `routes/chats.py`: `GET /chats`, `GET /chats/search` (hybride Suche, relevance/newest), `GET /chats/{id}`, `PATCH /chats/{id}`, `PATCH /chats/{id}/pinned`, `DELETE /chats/{id}`.
 - `routes/attachments.py`: `POST /messages/{message_id}/attachments` (Multipart-Copy-in) und `GET /attachments/{id}/download`.
 - `routes/audio.py`: Call status/start/end/turn-complete/speech-consume; recording start/abort/stop; dialog turn. Nutzt `AudioChatService`, `AudioCallState`, `ChatRepository`.
 - `routes/tts.py`: Synthese und Playback-Lifecycle; `TtsService`, Factory.
