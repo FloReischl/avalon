@@ -1,0 +1,7 @@
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch==2.5.1+cu124
+faster-qwen3-tts==0.5.4
+transformers==5.15.1
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+soundfile>=0.12,<1
