@@ -279,6 +279,50 @@ async def _create_gmail_labels(workflow: AvalonWorkflowClient) -> None:
         "Wertlos", "Unkategorisiert",
     ]
 
+# Ingrid
+# # # Finanzen
+# # # Finanzen/BMW Bank
+# # # Finanzen/C24 Bank
+# # # Finanzen/DKB Bank
+# # # Finanzen/Finanzen Zero
+# # # Finanzen/S Broker
+# # # Finanzen/Scalable
+# # # Finanzen/Sparkasse
+# # # Finanzen/Finanzamt
+# # # Business
+# # # Business/BMW
+# # # Jahre
+# # # Jahre/2022
+# # # Jahre/2023
+# # # Jahre/2024
+# # # Jahre/2025
+# # # Jahre/2026
+# # # Sport             (Veranstaltunge, Osteopathie)
+# # # Privat
+# # # Privat/Todesfälle
+# # # Wohnung
+# # # Wohnung/Ausgaben
+# # # Versicherungen
+# # # Verträge                   (Vodaphone)
+# # # Verträge/ADAC
+# # # Verträge/AI
+# # # Verträge/Fitstar
+# # # Verträge/Klarmobil
+# # # Verträge/Office 365
+# # # Ausgaben
+# # # Ausgaben/MVG
+# # # Ausgaben/Osteopathie
+# # # Ausgaben/Shopping
+# # # Ausgaben/Shopping/Büromaterial
+# # # Ausgaben/Shopping/Outdoor
+# # # Urlaub
+# # # Werbung
+# # # Werbung/Gutscheine
+
+# # # Unkategorisiert
+# # # Wertlos
+
+
     workflow.model_context = None  # Kein störender Chat-Kontext
     mail = workflow.client.mcp.mail
 
