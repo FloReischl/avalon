@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, field_validator, model_validator
+from avalon.backend.tts.base import get_voice_name
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -175,6 +176,10 @@ def initialize_agents_config(path: Path = AGENTS_CONFIG_PATH) -> AgentsConfig:
         if not any(agent.key.casefold() == "default" for agent in config.agents):
             raise ValueError("Required agent 'default' is missing.")
         for agent in config.agents:
+            try:
+                get_voice_name(agent.audio.voice)
+            except KeyError as exc:
+                raise ValueError(f"Unknown voice '{agent.audio.voice}' for agent '{agent.key}'.") from exc
             for asset in (agent.images.default, *(animation.sprite_set for animation in agent.images.animations)):
                 if not asset.is_file():
                     raise ValueError(f"Agent image is missing: {asset}")

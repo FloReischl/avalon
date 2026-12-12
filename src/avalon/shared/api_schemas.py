@@ -353,6 +353,7 @@ class TtsRequest(BaseModel):
     """Plain text to synthesize as local speech."""
 
     text: str = Field(min_length=1)
+    agent_id: int | None = None
 
 
 class TtsPlaybackEndedRequest(BaseModel):

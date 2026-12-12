@@ -25,6 +25,7 @@ import {
 } from "../services/backend";
 
 import type { ChatMessage } from "../types/chat";
+import { agents } from "../services/agents";
 
 export type ChatStreamer = (
   request: ChatStreamRequest,
@@ -492,6 +493,8 @@ export function useTransientChat(
       {
         role: "assistant",
         content: "",
+        agent_id: chatSummaries.value.find((chat) => chat.id === state.chatId)?.agent_id
+          ?? agents.value.find((agent) => agent.key === agentKey)?.id,
       },
     );
 
@@ -607,6 +610,7 @@ export function useTransientChat(
       {
         role: "assistant",
         content: "",
+        agent_id: chatSummaries.value.find((chat) => chat.id === state.chatId)?.agent_id,
       },
     );
 
@@ -730,6 +734,7 @@ export function useTransientChat(
         {
           role: "assistant",
           content: "",
+          agent_id: chatSummaries.value.find((chat) => chat.id === state.chatId)?.agent_id,
         },
       );
     }

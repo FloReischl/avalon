@@ -1,10 +1,13 @@
 """Tests for the local TTS HTTP contract."""
 
 import asyncio
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from httpx import ASGITransport, AsyncClient
 
 from avalon.backend.api.routes.tts import get_tts_service
+from avalon.backend.api.routes.chats import get_authorization_repository
 from avalon.backend.main import create_app
 from avalon.backend.mcp.security import bearer_token_for_agent
 from avalon.backend.services.tts import TtsBusyError, TtsResult
@@ -41,6 +44,9 @@ def request(
     async def send_request():
         application = create_app()
         application.dependency_overrides[get_tts_service] = lambda: service
+        application.dependency_overrides[get_authorization_repository] = lambda: SimpleNamespace(
+            get_agent_by_id=lambda agent_id: SimpleNamespace(key={1: "first", 2: "second"}[agent_id]) if agent_id in (1, 2) else None
+        )
 
         transport = ASGITransport(app=application)
         async with AsyncClient(
@@ -49,7 +55,9 @@ def request(
         ) as client:
             headers = kwargs.pop("headers", {})
             headers.setdefault("Authorization", f"Bearer {bearer_token_for_agent(1)}")
-            return await client.request(method, path, headers=headers, **kwargs)
+            state = SimpleNamespace(get_agent=lambda key: SimpleNamespace(audio=SimpleNamespace(voice={"first": "josie", "second": "luise"}[key])))
+            with patch("avalon.backend.api.routes.tts.get_avalon_state", return_value=state):
+                return await client.request(method, path, headers=headers, **kwargs)
 
     return asyncio.run(send_request())
 
@@ -75,6 +83,18 @@ def test_tts_returns_wav_and_playback_id() -> None:
     assert response.content == b"RIFFfake-WAVE"
     assert service.received_text == "Hallo Flo"
     assert service.received_voice == "josie"
+
+
+def test_tts_uses_message_agent_instead_of_bearer_agent() -> None:
+    service = FakeTtsService()
+    response = request("POST", "/api/v1/tts", service, json={"text": "Hallo", "agent_id": 2})
+    assert response.status_code == 200
+    assert service.received_voice == "luise"
+
+
+def test_tts_rejects_unknown_message_agent() -> None:
+    response = request("POST", "/api/v1/tts", FakeTtsService(), json={"text": "Hallo", "agent_id": 99})
+    assert response.status_code == 404
 
 
 def test_tauri_production_origin_can_access_tts() -> None:

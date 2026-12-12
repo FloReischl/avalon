@@ -1116,9 +1116,14 @@ async function readMessageAloud(index: number) {
   let playbackId: string | undefined;
 
   try {
+    const message = messages.value[index];
+    if (message?.id !== undefined && message.agent_id == null) {
+      throw new Error("Message has no agent identity");
+    }
     const tts = await synthesizeSpeech(
       text,
       controller.signal,
+      message?.agent_id ?? selectedChat.value?.agent_id,
     );
 
     if (requestToken !== ttsRequestToken) {

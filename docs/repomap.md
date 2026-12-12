@@ -702,7 +702,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Contract `backend/app/tts/base.py:TextToSpeech`; Factory `create_tts_engine`; Lifecycle `TtsService`.
 - `deploy/faster_qwen3_tts/`: CUDA-Container mit `faster-qwen3-tts` und lokal eingebundenem Qwen3-TTS-1.7B-Base-Modell; beim Start werden alle Voice-Clone-Prompts vorbereitet. `GET /health` und `POST /synthesize` liefern Bereitschaft beziehungsweise WAV.
 - `deploy/build_faster_qwen3_tts_container.sh`: baut und startet den Container mit `tts.faster_qwen3_tts` aus der YAML-Konfiguration, prüft Bereitschaft und die Synthese von „Hallo“ und stoppt ihn anschließend.
-- Endpoints: `POST /api/v1/tts`, `POST /api/v1/tts/playback-ended`; vollständiges WAV, eine Synthese gleichzeitig, keine Queue. Playback-ID steuert den Idle-Lifecycle; Entladen stoppt den Container.
+- Endpoints: `POST /api/v1/tts`, `POST /api/v1/tts/playback-ended`; vollständiges WAV, eine Synthese gleichzeitig, keine Queue. Vorlesen verwendet die konfigurierte Stimme des Nachrichtenagenten; Agentenstimmen werden beim Start gegen das Voice-Mapping geprüft. Playback-ID steuert den Idle-Lifecycle; Entladen stoppt den Container.
 - Der Qwen-Adapter entfernt Emojis, zerlegt Text in Abschnitte bis 2000 Zeichen und fügt die WAV-Ergebnisse zusammen. Bei einem fehlgeschlagenen Syntheseaufruf startet er den Container neu und wiederholt den betreffenden Abschnitt einmal.
 - Das Frontend wandelt fertiges Markdown in Plaintext. Alle bestehenden Voice-Keys verwenden Qwen; `default`, `fast` und `podcast` verwenden Josie.
 

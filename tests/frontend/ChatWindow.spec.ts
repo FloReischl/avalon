@@ -1267,6 +1267,24 @@ describe("ChatWindow", () => {
     expect(wrapper.get('[data-testid="delete-message"]').attributes("disabled")).toBeDefined();
   });
 
+  it("uses the message author's agent when reading aloud", async () => {
+    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
+    getChatMock.mockResolvedValue({
+      id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01",
+      messages: [{ id: 1, kind: "text", role: "assistant", agent_id: 2, content: "Hallo", created_at: "2026-01-01", attachments: [] }],
+    });
+    synthesizeSpeechMock.mockRejectedValue(new Error("stop after request"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="read-aloud-message"]').trigger("click");
+    await flushPromises();
+    expect(synthesizeSpeechMock).toHaveBeenCalledWith("Hallo", expect.any(AbortSignal), 2);
+    error.mockRestore();
+  });
+
   it("reads rendered assistant text aloud and reports playback end", async () => {
     streamChatMessageMock.mockImplementation(
       async (_message, handlers) => {

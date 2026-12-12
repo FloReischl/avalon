@@ -76,6 +76,7 @@ describe("tts", () => {
     const result = await synthesizeSpeech(
       "Hallo Flo",
       new AbortController().signal,
+      42,
     );
 
     expect(result).toEqual({
@@ -88,6 +89,7 @@ describe("tts", () => {
         method: "POST",
         body: JSON.stringify({
           text: "Hallo Flo",
+          agent_id: 42,
         }),
       }),
     );

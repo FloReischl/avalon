@@ -34,6 +34,17 @@ def test_companion_sections_required(field):
         AgentsConfig.model_validate({"agents": [data]})
 
 
+@pytest.mark.parametrize("voice", [None, "", "   "])
+def test_voice_is_required_and_nonempty(voice):
+    data = agent()
+    if voice is None:
+        del data["audio"]["voice"]
+    else:
+        data["audio"]["voice"] = voice
+    with pytest.raises(ValidationError):
+        AgentsConfig.model_validate({"agents": [data]})
+
+
 @pytest.mark.parametrize("field", ["default", "portrait", "greeting", "sprite-set"])
 def test_companion_asset_paths_cannot_be_empty(field):
     data = agent()

@@ -637,6 +637,7 @@ export async function completeAudioCallTurn(): Promise<AudioCallStatus> {
 export async function synthesizeSpeech(
   text: string,
   signal: AbortSignal,
+  agentId?: number,
 ): Promise<TtsResponse> {
   const response = await authenticatedFetch(
     `${BACKEND_BASE_URL}/api/v1/tts`,
@@ -645,7 +646,7 @@ export async function synthesizeSpeech(
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, agent_id: agentId }),
       signal,
     },
   );

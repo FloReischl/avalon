@@ -164,12 +164,23 @@ def test_agent_portrait_expands_tilde_and_normalizes(
 
 def runtime_companion(tmp_path: Path) -> dict:
     data = companion(str(tmp_path / "portrait.png"))
+    data["audio"]["voice"] = "default"
     data["images"]["default"] = str(tmp_path / "default.png")
     for animation in data["images"]["animations"]:
         animation["sprite-set"] = str(tmp_path / (animation["key"] + ".png"))
     for file in [data["images"]["default"], *(item["sprite-set"] for item in data["images"]["animations"])]:
         Path(file).write_bytes(b"image")
     return data
+
+
+def test_initialization_rejects_unknown_voice(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data = {"name": "Test", "key": "default", "persona": "P", "instructions": "I", **runtime_companion(tmp_path)}
+    data["audio"]["voice"] = "unknown"
+    path = tmp_path / "agents.yaml"
+    path.write_text(yaml.safe_dump({"agents": [data]}), encoding="utf-8")
+    monkeypatch.setattr(agents_config_module, "_agents_config", None)
+    with pytest.raises(ValueError, match="Unknown voice 'unknown'.*default"):
+        initialize_agents_config(path)
 
 
 @pytest.mark.parametrize("failure", ["missing_default", "missing_image"])
