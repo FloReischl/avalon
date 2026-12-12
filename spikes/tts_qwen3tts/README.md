@@ -1,6 +1,6 @@
 # Qwen3-TTS Voice-Cloning-Spike
 
-Der Spike verwendet `Qwen/Qwen3-TTS-12Hz-1.7B-Base` vollständig auf der
+Der Spike verwendet `Qwen/Qwen3-TTS-12Hz-0.6B-Base` vollständig auf der
 CUDA-GPU in BF16 und setzt die Ausgabesprache auf Deutsch. Beim ersten Start
 werden die Modellgewichte heruntergeladen.
 
