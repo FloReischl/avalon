@@ -1,2 +1,2 @@
-qwen-tts
+faster-qwen3-tts>=0.5.4
 soundfile>=0.12
