@@ -9,3 +9,5 @@ Voraussetzungen sind Docker mit NVIDIA-GPU-Unterstützung, die Modellgewichte al
 ```
 
 Das Skript baut das Image, erstellt den Container, wartet bis zu 60 Sekunden auf dessen Bereitschaft und prüft eine Synthese von „Hallo“. Nach erfolgreicher Prüfung stoppt es den Container. Avalon startet ihn bei Bedarf erneut. Die Referenzaufnahmen und Transkripte unter `voices/` werden in das Image kopiert; die Voice-Clone-Prompts werden bei jedem Containerstart vorbereitet und im Speicher gehalten.
+
+Docker BuildKit hält den pip-Cache auf dem Docker-Host für spätere Builds vor. Er ist getrennt vom pip-Cache des Host-Benutzers und muss beim ersten Build befüllt werden.

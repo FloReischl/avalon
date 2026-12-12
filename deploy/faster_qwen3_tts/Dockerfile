@@ -5,12 +5,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
     TRANSFORMERS_OFFLINE=1
 
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends python3 python3-pip libsndfile1 \
+    && apt-get install --yes --no-install-recommends python3 python3-pip libsndfile1 sox \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY requirements.txt ./
-RUN python3 -m pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    python3 -m pip install 'numpy<3' typing_extensions \
+    && python3 -m pip install -r requirements.txt
 COPY app.py ./
 COPY voices/ ./voices/
 
