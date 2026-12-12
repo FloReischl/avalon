@@ -11,15 +11,17 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from faster_qwen3_tts import FasterQwen3TTS
 from pydantic import BaseModel
 
-MODEL_PATH = "/opt/models/qwen3-tts"
+MODEL_CACHE = Path("/opt/models/qwen3-tts")
 VOICES_DIR = Path(__file__).parent / "voices"
 VOICE_NAMES = ("annett_moeller", "gabriele_pietermann", "josie", "luise_helm")
 
 
 class QwenRuntime:
     def __init__(self) -> None:
+        revision = (MODEL_CACHE / "refs" / "main").read_text(encoding="utf-8").strip()
         self.model = FasterQwen3TTS.from_pretrained(
-            MODEL_PATH, device="cuda:0", dtype=torch.bfloat16, local_files_only=True
+            str(MODEL_CACHE / "snapshots" / revision),
+            device="cuda:0", dtype=torch.bfloat16, local_files_only=True,
         )
         self.prompts = {
             name: self.model.model.create_voice_clone_prompt(
