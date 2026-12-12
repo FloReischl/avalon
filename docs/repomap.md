@@ -13,11 +13,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ├── .codex
 │   ├── avalon-coder.md
 │   └── avalon-reviewer.md
-├── data
-│   └── tts
-│       └── chatterbox
-│           ├── hermine.wav
-│           └── odin1.wav
 ├── deploy
 │   ├── faster_qwen3_tts
 │   │   ├── app.py
