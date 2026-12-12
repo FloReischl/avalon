@@ -10,6 +10,7 @@ from faster_qwen3_tts import FasterQwen3TTS
 
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 REFERENCE_DIR = Path(__file__).resolve().parent.parent / "tts_audio8"
 OUTPUT_DIR = Path("~/dev/avalon/data/tts/qwen3tts").expanduser()
 

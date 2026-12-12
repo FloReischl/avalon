@@ -39,6 +39,7 @@ data/diff.txt
 data/patch.p2c
 data/agent-communication/
 data/tts/audio8/
+data/tts/qwen3tts/
 data/tts/models/
 data/tts/outputs/
 data/tts/samples/
@@ -54,6 +55,7 @@ deploy/blueprints/user.flo/
 # secure!
 spikes/imaplib/env_vars.sh
 spikes/imaplib/google_client_secret.json
+spikes/tts_qwen3tts/.venv-faster
 
 # docs
 docs/backlog.md
