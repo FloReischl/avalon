@@ -88,6 +88,7 @@ class TtsUserConfig(StrictConfigModel):
     chatterbox: ChatterboxUserConfig | None = None
     kokoro: KokoroUserConfig
     audio8: Audio8UserConfig
+    faster_qwen3_tts: Audio8UserConfig | None = None
 
 
 class ChatUserConfig(StrictConfigModel):

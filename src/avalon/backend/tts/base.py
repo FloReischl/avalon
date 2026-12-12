@@ -5,13 +5,13 @@ from typing import Protocol, Literal
 DEFAULT_VOICE = "default"
 
 _MAPPINGS = {
-    "default": { "tts": "audio8", "voice": "josie" },
-    "annett": { "tts": "audio8", "voice": "annett" },
-    "gabriele": { "tts": "audio8", "voice": "gabriele" },
-    "josie": { "tts": "audio8", "voice": "josie" },
-    "luise": { "tts": "audio8", "voice": "luise" },
-    "fast": { "tts": "kokoro", "voice": DEFAULT_VOICE },
-    "podcast": { "tts": "audio8", "voice": "josie" },
+    "default": { "tts": "faster_qwen3_tts", "voice": "josie" },
+    "annett": { "tts": "faster_qwen3_tts", "voice": "annett_moeller" },
+    "gabriele": { "tts": "faster_qwen3_tts", "voice": "gabriele_pietermann" },
+    "josie": { "tts": "faster_qwen3_tts", "voice": "josie" },
+    "luise": { "tts": "faster_qwen3_tts", "voice": "luise_helm" },
+    "fast": { "tts": "faster_qwen3_tts", "voice": "josie" },
+    "podcast": { "tts": "faster_qwen3_tts", "voice": "josie" },
 }
 
 
