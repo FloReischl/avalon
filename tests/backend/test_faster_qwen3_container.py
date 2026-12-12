@@ -52,9 +52,18 @@ def test_container_loads_all_voices_and_synthesizes_wav(
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.setattr(module, "MODEL_CACHE", tmp_path)
+    voices = tmp_path / "voices"
+    voices.mkdir()
+    for name in ("josie", "neue_stimme"):
+        (voices / f"{name}.wav").write_bytes(b"audio")
+        (voices / f"{name}.txt").write_text(f"Text für {name}", encoding="utf-8")
+    monkeypatch.setattr(module, "VOICES_DIR", voices)
 
     with TestClient(module.app) as client:
-        assert len(calls) == 4
+        assert {Path(path).stem: text for path, text in calls} == {
+            "josie": "Text für josie",
+            "neue_stimme": "Text für neue_stimme",
+        }
         assert client.get("/health").status_code == 200
         response = client.post("/synthesize", json={"text": "Hallo", "voice": "josie"})
         assert response.status_code == 200

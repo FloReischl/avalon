@@ -13,7 +13,6 @@ from pydantic import BaseModel
 
 MODEL_CACHE = Path("/opt/models/qwen3-tts")
 VOICES_DIR = Path(__file__).parent / "voices"
-VOICE_NAMES = ("annett_moeller", "gabriele_pietermann", "josie", "luise_helm")
 
 
 class QwenRuntime:
@@ -24,11 +23,11 @@ class QwenRuntime:
             device="cuda:0", dtype=torch.bfloat16, local_files_only=True,
         )
         self.prompts = {
-            name: self.model.model.create_voice_clone_prompt(
-                ref_audio=str(VOICES_DIR / f"{name}.wav"),
-                ref_text=(VOICES_DIR / f"{name}.txt").read_text(encoding="utf-8").strip(),
+            wav.stem: self.model.model.create_voice_clone_prompt(
+                ref_audio=str(wav),
+                ref_text=wav.with_suffix(".txt").read_text(encoding="utf-8").strip(),
             )
-            for name in VOICE_NAMES
+            for wav in sorted(VOICES_DIR.glob("*.wav"))
         }
 
 
