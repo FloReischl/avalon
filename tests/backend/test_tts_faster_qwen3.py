@@ -38,6 +38,24 @@ def test_chunk_limit_and_boundaries() -> None:
 
 
 @pytest.mark.asyncio
+async def test_removes_emojis_before_synthesis(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = FasterQwen3TextToSpeech(host="127.0.0.1", port=8000)
+    calls = []
+
+    async def ready() -> None:
+        pass
+
+    async def synthesize(text: str, voice: str) -> bytes:
+        calls.append((text, voice))
+        return wav()
+
+    monkeypatch.setattr(engine, "_ensure_ready", ready)
+    monkeypatch.setattr(engine, "_synthesize_chunk", synthesize)
+    assert (await engine.synthesize("Hallo 🙂 Welt", "default")).startswith(b"RIFF")
+    assert calls == [("Hallo  Welt", "josie")]
+
+
+@pytest.mark.asyncio
 async def test_retry_restarts_only_failed_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
     engine = FasterQwen3TextToSpeech(host="127.0.0.1", port=8000)
     calls = []

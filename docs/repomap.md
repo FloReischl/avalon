@@ -19,16 +19,12 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │           ├── hermine.wav
 │           └── odin1.wav
 ├── deploy
-│   ├── audio8
+│   ├── faster_qwen3_tts
 │   │   ├── app.py
 │   │   ├── Dockerfile
 │   │   ├── requirements.txt
-│   │   └── voices
-│   │       ├── annett.pt
-│   │       ├── default.pt
-│   │       ├── gabriele.pt
-│   │       ├── josie.pt
-│   │       └── luise.pt
+│   │   ├── README.md
+│   │   └── voices/ (WAV-Referenzen und TXT-Transkripte)
 │   ├── blueprints
 │   │   ├── desktop
 │   │   │   └── avalon.desktop
@@ -63,7 +59,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │       │   └── user-portrait.png
 │   │       ├── user-settings.yaml
 │   │       └── workflows.yaml
-│   ├── build_audio8_container.sh
+│   ├── build_faster_qwen3_tts_container.sh
 │   ├── dev
 │   │   └── install-editable-avalon.sh
 │   └── install-desktop-entry.sh
@@ -202,7 +198,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   └── memory_maintenance.md
 │   └── project.yml
 ├── spikes
-│   ├── audio8
+│   ├── tts_audio8
 │   │   ├── annett_moeller.pt
 │   │   ├── annett_moeller.txt
 │   │   ├── annett_moeller.wav
@@ -400,12 +396,10 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── __init__.py
 │       │   │   └── whisper.py
 │       │   ├── tts
-│       │   │   ├── audio8.py
 │       │   │   ├── base.py
-│       │   │   ├── chatterbox.py
 │       │   │   ├── factory.py
 │       │   │   ├── __init__.py
-│       │   │   └── kokoro.py
+│       │   │   └── faster_qwen3_tts.py
 │       │   ├── user_config.py
 │       │   ├── user_settings.py
 │       │   ├── workflow_confirmations.py
@@ -491,7 +485,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_agents_config.py
 │   │   ├── test_agent_security.py
 │   │   ├── test_attachments.py
-│   │   ├── test_audio8_app.py
 │   │   ├── test_audio_call.py
 │   │   ├── test_audio_capture.py
 │   │   ├── test_audio_chat_contract.py
@@ -505,7 +498,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_avatar_assets_contract.py
 │   │   ├── test_avatar_command.py
 │   │   ├── test_avatars_config.py
-│   │   ├── test_build_audio8_container.py
 │   │   ├── test_chat_contract.py
 │   │   ├── test_chat_embeddings.py
 │   │   ├── test_chat_permission_reconcile.py
@@ -560,12 +552,11 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_technical_messages.py
 │   │   ├── test_think_mode.py
 │   │   ├── test_tool_runner.py
-│   │   ├── test_tts_audio8.py
-│   │   ├── test_tts_blueprint.py
 │   │   ├── test_tts_comparison_spike.py
 │   │   ├── test_tts_contract.py
+│   │   ├── test_faster_qwen3_container.py
 │   │   ├── test_tts_factory.py
-│   │   ├── test_tts_kokoro.py
+│   │   ├── test_tts_faster_qwen3.py
 │   │   ├── test_tts_service.py
 │   │   ├── test_ui_config_contract.py
 │   │   ├── test_user_config.py
@@ -614,9 +605,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── hitl_client.py
 │       ├── hitl_tests.py
 │       ├── test_api_documentation.py
-│       ├── test_audio8_tts_integration.py
 │       ├── test_audio_capture_integration.py
-│       ├── test_chatterbox_tts_integration.py
 │       ├── test_ddgs_web_search_integration.py
 │       ├── test_hitl_chat_search.py
 │       ├── test_hitl_client.py
@@ -624,7 +613,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       ├── test_hitl_mcp_content.py
 │       ├── test_hitl_memories.py
 │       ├── test_hitl_token_smoke.py
-│       ├── test_kokoro_tts_integration.py
 │       ├── test_mcp_mail.py
 │       ├── test_mcp_ollama_tool_calling_spike.py
 │       ├── test_music_mcp.py
@@ -717,14 +705,11 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ### TTS
 
 - Contract `backend/app/tts/base.py:TextToSpeech`; Factory `create_tts_engine`; Lifecycle `TtsService`.
-- `deploy/audio8/`: eigenständiger CUDA-Container für Audio8. `app.py` lädt Processor, Modell und festes Voice-Profil beim Start und stellt `GET /health` sowie `POST /synthesize` mit WAV-Response bereit; das Dockerfile lädt Modellgewichte bereits beim Image-Build und erzwingt Offline-Runtime.
-- `deploy/build_audio8_container.sh`: baut und startet den Audio8-Container mit `tts.audio8` aus der YAML-Konfiguration, prüft `/health` und die Synthese jeweils auf HTTP 200 und stoppt ihn nach erfolgreichem Smoke-Test.
-- Endpoints: `POST /api/v1/tts`, `POST /api/v1/tts/playback-ended`; vollständiges WAV, eine Synthese gleichzeitig, keine Queue. Playback-ID steuert Idle-Lifecycle, stale ended ignorieren, Unload nach 300 s ohne Synthese/aktives Playback; Audio8 bleibt stattdessen bis zum Backend-Shutdown aktiv.
-- Frontend wandelt fertiges Markdown in Plaintext.
-- Kokoro (Default): `KokoroTextToSpeech`, Kikiri German Victoria/Kokoro-82M, 24 kHz, CUDA bevorzugt dann CPU; lokale Artefakte, kein Runtime-Download.
-- Chatterbox: `ChatterboxTextToSpeech`, Multilingual V2, 4-bit bitsandbytes; satzorientierte Chunks. V3 gewann Qualitätsvergleich, verfügbarer Adapter bleibt V2.
-- Audio8: `Audio8TextToSpeech` bereinigt Emojis, zerlegt Text maximal 600 Zeichen nach Absatz-/Satz-/Komma-/Wortgrenzen, synthetisiert sequenziell über den Container und führt WAV-Samples zusammen. Docker-CLI startet oder erstellt `avalon-audio8` lazy, wartet höchstens 60 Sekunden auf `/health` und stoppt ihn bei `unload()`.
-- Gemma bleibt GPU-resident; Kokoro ist wegen Ressourcen/Interaktion Default, Chatterbox bei gerechtfertigtem Qualitätsgewinn.
+- `deploy/faster_qwen3_tts/`: CUDA-Container mit `faster-qwen3-tts` und lokal eingebundenem Qwen3-TTS-1.7B-Base-Modell; beim Start werden alle Voice-Clone-Prompts vorbereitet. `GET /health` und `POST /synthesize` liefern Bereitschaft beziehungsweise WAV.
+- `deploy/build_faster_qwen3_tts_container.sh`: baut und startet den Container mit `tts.faster_qwen3_tts` aus der YAML-Konfiguration, prüft Bereitschaft und die Synthese von „Hallo“ und stoppt ihn anschließend.
+- Endpoints: `POST /api/v1/tts`, `POST /api/v1/tts/playback-ended`; vollständiges WAV, eine Synthese gleichzeitig, keine Queue. Playback-ID steuert den Idle-Lifecycle; Entladen stoppt den Container.
+- Der Qwen-Adapter entfernt Emojis, zerlegt Text in Abschnitte bis 2000 Zeichen und fügt die WAV-Ergebnisse zusammen. Bei einem fehlgeschlagenen Syntheseaufruf startet er den Container neu und wiederholt den betreffenden Abschnitt einmal.
+- Das Frontend wandelt fertiges Markdown in Plaintext. Alle bestehenden Voice-Keys verwenden Qwen; `default`, `fast` und `podcast` verwenden Josie.
 
 ### MCP-Fähigkeiten
 
@@ -742,7 +727,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `WorkflowExecution` ist die autoritative Lifecycle-Entität mit `running|pending|completed|failed|aborted`; terminale Executions sind unveränderlich. Exit 0 setzt eine noch nicht terminale Execution auf `completed`, Non-zero Exit auf `failed` und ergänzt sichtbaren technischen Progress; ein Prozess-Startfehler wird ebenfalls als `failed` mit verständlicher Progress-Meldung persistiert. Runtime-Updates werden über den Bearer-Agent identifiziert und nur akzeptiert, wenn die Execution zu einem Chat dieses Agents gehört; ein separater execution-spezifischer Runtime-Token existiert nicht mehr.
 - Workflow-Progress wird über die Runtime-API persistent als vollständiger Message-Stack der zugehörigen `ProgressMessage` aktualisiert. Tatsächliche Änderungen erzeugen eine `workflow_execution`-Notification über den zentralen SSE-Hub und Tauri Events; identische Updates sind idempotent und erzeugen kein Event. Eine laufende, dem Bearer-Agent zugeordnete Execution kann außerdem über `POST /workflow-executions/{execution_id}/agent-message` eine reguläre Assistant-Textnachricht im zugehörigen Chat persistieren; die vorhandene Chat-Persistenz löst dabei die bestehende `chats_changed`-Invalidierung aus. Das Frontend lädt nach Invalidation den persistenten Chat neu; die DB bleibt die autoritative Wahrheit.
 - `workflow.execute` ist kein generischer Python-Executor: `WorkflowExecutePermission` verlangt exakt einen Workflow-Key und dessen explizite Aufnahme in den `permission_set.scope`; leere Items, leerer/nicht passender Scope oder unbekannte Workflow-Keys erlauben keinen Prozessstart.
-- `content.create-audio(content, output_file)` erzeugt über die bestehende Kokoro-TTS eine MP3-Datei. `output_file` muss `.mp3` sein; Parent-Verzeichnisse werden angelegt, bestehende Ziele ersetzt. Die Capability erzeugt zunächst WAV und konvertiert per `ffmpeg` über eine temporäre MP3; das finale Ziel wird erst nach erfolgreicher Konvertierung ersetzt. `ContentCreateAudioPermission` begrenzt Zielpfade über `permission_set.scope`.
+- `content.create-audio(content, output_file)` erzeugt über die konfigurierte TTS-Engine eine MP3-Datei. `output_file` muss `.mp3` sein; Parent-Verzeichnisse werden angelegt, bestehende Ziele ersetzt. Die Capability erzeugt zunächst WAV und konvertiert per `ffmpeg` über eine temporäre MP3; das finale Ziel wird erst nach erfolgreicher Konvertierung ersetzt. `ContentCreateAudioPermission` begrenzt Zielpfade über `permission_set.scope`.
 - `file.copy(source, destination)` (`backend/app/mcp/file.py`) kopiert reguläre Dateien, Symlinks oder Verzeichnisbäume mit Merge-/Overwrite-Semantik; Dateien verwenden `copy2`, fehlende Ziel-Unterverzeichnisse werden angelegt. `FileCopyPermission` autorisiert gepaarte Source-/Destination-Verzeichnis-Roots aus `permission_set.scope`; der ausgewählte `FileCopyScope` wird explizit an `FileCopyService` übergeben. Pfade mit `..`, Scope-Escapes, Special Files sowie Source-/Destination-/kopierte Symlink-Escapes werden abgewiesen. Verzeichnis-Copies validieren den vollständigen Baum vor dem ersten Write; unerwartete I/O-Fehler haben bewusst keinen Rollback.
 - `mail.*` ist der erste providerneutrale, nur lesende Mail-Durchstich. Alle vier MCP-Tools sind über den gemeinsamen Katalogeintrag `mail.read` autorisiert. `MailProviderManager` hält die Prozessauswahl in `AvalonState.active_mail_provider` und trennt beim erfolgreichen Wechsel den bisherigen Provider. AP1 implementiert Gmail via IMAP/XOAUTH2, 500-ms-Command-Throttling, `INBOX`-Metadaten und Thread-Abfragen über `X-GM-THRID`; naive Zeitfilter werden als lokale Systemzeit interpretiert, nach UTC normalisiert und ein fehlendes `before` begrenzt auf die lokale Aufrufzeit. OAuth-Konfiguration liegt unter `mail.google`; Gmail „Alle Nachrichten“ wird über das `\\All`-Special-Use-Flag statt lokalisierter Ordnernamen ermittelt.
 
@@ -777,7 +762,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `routes/tts.py`: Synthese und Playback-Lifecycle; `TtsService`, Factory.
 - `routes/ui.py`: `GET /ui/config`, nur frontend-sichere effektive Standardavatar-Daten; fertige absolute Asset-URLs mit Prozess-Cache-Token, keine Persona/Instruktionen/Pfade/TTS.
 - `routes/assets.py`: Bilder `GET /assets/avatar/images/{key}`, Greeting `GET /assets/avatar/greeting`, Portraits `GET /assets/portraits/user` und `GET /assets/portraits/agents/{agent_key}`; case-insensitives Matching für Agent-Keys; fehlendes/unlesbares Portrait fällt mit Warning-Log auf `unknown_agent_portrait` zurück (HTTP 200); nur validierter effektiver Avatar für Avatar-Assets, keine Client-Pfade.
-- `backend/app/user_config.py`: `~/.avalon/config.yaml` einmal laden, immutable; unbekannte Felder ablehnen. `hosting.host` und `hosting.port` sind Pflichtfelder und bestimmen die Backend-URL. Relative Artefakte relativ zum Projekt; aktive Kokoro-Artefakte sowie Pflichtfeld `ui.unknown_agent_portrait` (existierende Datei) beim Start prüfen, inaktives Chatterbox-Referenzaudio nicht.
+- `backend/app/user_config.py`: `~/.avalon/config.yaml` einmal laden, immutable; unbekannte Felder ablehnen. `hosting.host` und `hosting.port` sind Pflichtfelder und bestimmen die Backend-URL. Qwen-Host und -Port sowie das Pflichtfeld `ui.unknown_agent_portrait` werden validiert.
 - `backend/app/user_settings.py`: veränderliche Benutzerpräferenzen aus `~/.avalon/user-settings.yaml`; fehlende Datei/Keys verwenden Defaults, syntaktisch oder semantisch ungültige vorhandene Werte lassen den Start fehlschlagen. `avatar_zoom` ist ein Faktor von `0.5` bis `1.5`, Default `1.0`; optionales `user_portrait` fällt in-memory auf `unknown_agent_portrait` zurück; Laufzeitänderungen werden persistiert, externe Änderungen während des Prozesses nicht nachgeladen.
 - `backend/app/avatars_config.py`: `~/.avalon/avatars.yaml` einmal laden, immutable; reine Darstellungs-/Asset-Konfiguration mit eindeutigen Avatar-Keys/Standardavatar/Animationen/Sprite-Regionen, Asset-Pfadgrenzen und Bilddateien. Persona/Instructions gehören ausschließlich zum Agenten; Greeting lazy/fehlend erlaubt.
 - `agents.yaml`, `backend/app/agents_config.py`: autoritative Agent-Konfiguration einschließlich Default-Agent, Pflichtfeld `portrait: Path` (Tilde-Expansion und Normalisierung), Persona/Instructions, optionalem Anzeige-`icon` und Permission-Catalog-Referenzen/-Sets; `icon` ist leer oder maximal ein Zeichen. Singleton-Lifecycle via `initialize_agents_config()` und `get_agents_config()`. Permission-Scopes dürfen strukturierte YAML-Werte enthalten und werden ohne Capability-spezifische Interpretation persistiert.
@@ -817,10 +802,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `backend/app/runtime/llama_cpp.py:LlamaCppRuntime`: geplanter text-only Stub.
 - `backend/app/stt/whisper.py`: `FasterWhisperSttService`, `StreamingPcmChunker`, `AudioChunk`, `merge_transcripts`; Whisper `small` strikt CPU/int8, `de`, beam 5; 10/2-Chunking, serialisierte blockierende Inferenz außerhalb des asyncio-Event-Loops, Lazy-/Idle-Lifecycle und Call-Residency.
 - `backend/app/audio/capture.py`: `CaptureError`, `CapturedAudio`, `_DialogTurnBuffer`, `PipeWireRecorder`; PTT/Dialog über 16-kHz-mono-S16-PCM, laufende volle STT-Fenster an Sink liefern, finalen Tail beim Stop erzeugen; Dialog ignoriert Stille vor Sprache und endet über konfigurierte Nachsprechstille; kein Duration-Limit; Abort/Cleanup und SIGINT→kill.
-- `backend/app/tts/base.py:TextToSpeech.synthesize(text)->bytes`, `unload()`; `tts/factory.py:create_tts_engine(engine_name?)` wählt Kokoro/Chatterbox/Audio8 oder lehnt ab.
-- `backend/app/tts/kokoro.py`: lazy Modell/Pipeline/Victoria, prüft lokale Artefakte, 24-kHz-WAV, unload gibt CUDA-Cache frei.
-- `backend/app/tts/chatterbox.py`: gepinnter Snapshot lazy, konfiguriertes Referenzaudio/deutsch, CPU-Chunks zusammenführen, unload/CUDA-Cache.
-- `backend/app/tts/audio8.py`: HTTP-/Docker-Adapter für den separaten NVIDIA-Audio8-Container einschließlich Chunking, WAV-Zusammenführung, Lazy-Start, 60-s-Readiness und Unload.
+- `backend/app/tts/base.py`: `TextToSpeech.synthesize(text, voice)->bytes`, `unload()` und Voice-Mappings; `tts/factory.py` wählt den Qwen-Adapter.
+- `backend/app/tts/faster_qwen3_tts.py`: HTTP-/Docker-Adapter mit Emoji-Filterung, Chunking, WAV-Zusammenführung, Containerstart, Readiness, einmaliger Wiederholung und Unload.
 
 ### Frontend
 
@@ -857,7 +840,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Chat: `tests/backend/test_chat_contract.py`, `test_chat_service.py`; Persistenz `test_chat_repository.py`, `test_chat_search.py`, `test_chats_contract.py`; Kontext `test_context_compression_service.py`; Summary `test_chat_summary.py`.
 - Runtime/LLM: `test_runtime_blueprint.py`, `test_ollama_runtime.py`, `test_llm_command.py`; reale Ollama-Integration `tests/integration/test_ollama_integration.py` (Marker, aktive lokale Gemma; Cancel bewusst nicht real).
 - Audio/STT: `test_audio_capture.py`, `test_audio_chat_contract.py`, `test_audio_dialog.py`, `test_audio_text_chat.py`, `test_whisper_stt.py`; reale faster-whisper-Transkription von `tests/data/german-transcription.wav` läuft im normalen Pytest-Lauf; Mikrofonintegration `tests/integration/test_audio_capture_integration.py` mit `AVALON_TEST_MICROPHONE=1`.
-- TTS: `test_tts_contract.py`, `test_tts_service.py`, `test_tts_factory.py`, `test_tts_kokoro.py`, `test_tts_blueprint.py`, `test_tts_audio8.py`; `tests/backend/test_audio8_app.py` prüft Audio8-HTTP-Vertrag und Inferenzparameter ohne GPU. Kokoro-Integration `tests/integration/test_kokoro_tts_integration.py` mit `AVALON_RUN_TTS_INTEGRATION=1` und Marker.
+- TTS: `test_tts_contract.py`, `test_tts_service.py`, `test_tts_factory.py`, `test_tts_faster_qwen3.py` und `test_faster_qwen3_container.py`; manueller HITL-Test über MCP `create_audio`.
 - HITL: `tests/integration/hitl_tests.py` aktiviert reale HITL-Tests ausschließlich über `AVALON_RUN_HITL_INTEGRATION`. Die Tests verwenden `HITLTestClient` für Token-Auflösung sowie REST- und MCP-Aufrufe. `test_hitl_token_smoke.py` prüft gegen ein laufendes Backend die Token-Auflösung für den Default-Agenten; `test_hitl_llm_switch.py` enthält getrennte Happy-Path-Tests für `/llm set qwen` und die direkte Qwen-Inferenz über die konfigurierte Runtime. `test_hitl_memories.py` führt mit Kenny über MCP den realen Save/Search/Update/Search/Forget-Lebenszyklus einer Memory aus. `test_serena_mcp.py` startet Serena direkt per stdio-MCP, lokalisiert `AvalonState` und gibt alle statisch auflösbaren Referenzen aus. Ohne Aktivierung werden sie übersprungen.
 - UI/User-Konfiguration: `test_ui_config_contract.py`, `test_portrait_assets_contract.py`, `test_user_config.py`, `test_config.py`, `test_health.py`.
 - Commands/MCP/Musik/Web/Workflow/Content/File/Mail: `test_commands.py`, `test_mcp_music.py`, `test_mcp_web.py`, `test_mcp_content.py`, `test_audio_creation_service.py`, `test_file_copy.py`, `test_mail.py`, Workflow-MCP-/Service-/Runtime-Contract-Tests, `test_web_search_service.py`, `test_music_service.py`, `test_music_repository.py`, `test_music_adapters.py`; Agent-/MCP-/ToolRunner-Tests prüfen Bearer→Agent-Auflösung, agent-spezifische Discovery, zentrale Authorization, generischen Dispatch, Request-`_meta`-Kontext, Caching und Call-Deduplizierung. Mail-Tests prüfen Providerwechsel, Gmail-Metadaten/Thread-Suche, Special-Use-Ordner und Zeitgrenzen per Fake-IMAP. Tavily-Tests: `test_tavily_news_service.py` sowie MCP-/Authorization-Tests in `test_mcp_web.py`; HITL gegen die echte Tavily-API über `tests/integration/test_tavily_news_integration.py` mit dem gemeinsamen HITL-Aktivierungsmechanismus. Integrationen: `tests/integration/test_music_mcp.py`; `test_api_documentation.py` generiert deterministisch `docs/api/openapi.json`, `fastapi.md` und `mcp.md` aus den tatsächlichen FastAPI- und MCP-Contracts; opt-in MCP/Ollama-Spike `test_mcp_ollama_tool_calling_spike.py` mit bewusst volatiler lokaler Modellmatrix.
@@ -877,7 +860,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 | Commands/Help oder LLM-Auswahl | `commands/base.py`, Parser, Registry, Factory, betroffene Commands einschließlich `help.py`, `state.py`; bei LLM-Auswahl zusätzlich `ollama.py`/`config.py`; Command-/LLM-/State-/Ollama-Tests |
 | Audio-Chat/Dialog/STT | `audio/capture.py`, `stt/whisper.py`, `services/audio_text_chat.py`, Audio-Call/State, Audio-Route/Router/Schemas, ChatWindow/Hook/backend/types, Audio-/STT-/Dialog-/Frontendtests; bei LLM-Grenze `runtime/base.py`/`ollama.py` |
 | Avatar-Feedback | Audio-Service/Route, Frontend Backend/Hook/ChatWindow/AvatarState/CallEvents/Warmup/App/Styles/UIConfig, Audio- und Dialog-/App-Tests |
-| TTS | `tts/base.py`, Factory, Kokoro/Chatterbox, TtsService/Route, Config und TTS-Tests; optional reale Integrationen |
+| TTS | `tts/base.py`, Factory, Qwen-Adapter und Container, TtsService/Route, Config und TTS-Tests; optional reale Integrationen |
 | Netzwerk/CORS | `config.py`, `main.py`, Startscript, Frontend `backend.ts`, Config/Health-Tests |
 | Agent-Identifikation/HTTP | `main.py`, `mcp/security.py`, API-Agent-Dependency/Wiring, `mcp/server.py`, `services/tool_runner.py`, Workflow-Service/-Runtime-Route, `routes/ui.py`, `frontend/src/uiConfig.ts`, `services/backend.ts`, Agent-/UI-/API-/MCP-/Workflow-Tests |
 | Frontend-Chat | ChatWindow, Hook, Backend, Types, Markdown-Komponenten, Links, ChatWindow-Service/Main, Frontendtests, Chat-Schemas/Route |
@@ -895,10 +878,10 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Modell, Audio und TTS bleiben im Python-Backend — `docs/adrs/03-backend-fastapi.md`.
 - Feste Loopback-Bindung — `docs/adrs/05-loopback-http-communication.md`.
 - Nativer Gemma-Audiopfad ist abgelöst: Audio wird lokal mit faster-whisper transkribiert und danach ausschließlich über den text-only `ModelRuntime` verarbeitet. `docs/adrs/06-native-gemma-audio.md` beschreibt damit eine überholte frühere Entscheidung.
-- TTS hinter austauschbarem Python-Adapter — `docs/adrs/07-tts-output.md`.
+- TTS hinter Python-Adapter — `docs/adrs/07-tts-output.md` (historische Engine-Entscheidung); aktuelle Umstellung: `docs/req/features/10-faster-qwen3-tts.md`.
 - Dieser Index ist kompakt, nicht autoritativ — `docs/adrs/08-incremental-repo-map-as-ai-working-index.md`.
 - Kleine lokale Patches erst nach genauer Quellprüfung, dann Finaldiff/Testreview — `docs/adrs/09-prompt2code-source-patching.md`.
 - MCP ist die einheitliche Capability-Grenze; Capability-Verträge, agent-spezifische Discovery und Authorization gelten transportunabhängig. Inter-Process-MCP bleibt erforderlich, ein späterer In-Process-Pfad darf nur eine semantisch und sicherheitsseitig äquivalente Optimierung sein — `docs/adrs/10-mcp-as-unified-capability-interface.md`.
 - Implementiert: FastAPI/Health/Streaming-Chat, persistierte Chats/Kompression, abstrakte Conversation-Messages mit Text-/Workflow-Progress-Darstellung, WorkflowExecution-Lifecycle mit Runtime-API/SSE-Invalidierung, text-only Ollama-Runtime, Tauri-Shell/Backend-Lifecycle/Avatar-Interaktion/X11-Input-Shape, Chat-UI/Markdown, PTT/Dialog/Call mit CPU-faster-whisper-STT, MCP-Musik/Websuche/Web-Content/Workflow-Ausführung/Audio-Content-Erzeugung/File-Copy, lokales TTS inkl. Avatar Call read-aloud.
 - Verträge/Stubs: llama.cpp-Runtime. Nicht vorhanden: Production Packaging.
-- Offen: finale lokale LLM-Runtime und Chatterbox Ressourcen/Qualität.
+- Offen: finale lokale LLM-Runtime und manuelle Abnahme der Qwen-TTS-Integration.
