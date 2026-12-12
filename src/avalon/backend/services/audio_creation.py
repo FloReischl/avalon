@@ -1,4 +1,4 @@
-"""Application service for audio file creation using Kokoro TTS and ffmpeg."""
+"""Application service for audio file creation using TTS and ffmpeg."""
 
 from __future__ import annotations
 

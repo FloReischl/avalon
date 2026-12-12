@@ -10,10 +10,30 @@ import time
 import wave
 
 import httpx
+import regex
 
 from avalon.backend.tts.base import get_voice_name
-from avalon.backend.tts.kokoro import _remove_emojis
 from avalon.backend.user_config import get_user_config
+
+
+_EMOJI_PATTERN = regex.compile(
+    r"(?:"
+    r"\p{Regional_Indicator}{1,2}"
+    r"|[0-9#*]\uFE0F?\u20E3"
+    r"|\p{Extended_Pictographic}"
+    r"(?:\uFE0F|\p{Emoji_Modifier})?"
+    r"(?:\u200D\p{Extended_Pictographic}"
+    r"(?:\uFE0F|\p{Emoji_Modifier})?)+"
+    r"|\p{Extended_Pictographic}\uFE0F"
+    r"(?:\p{Emoji_Modifier})?"
+    r"|\p{Emoji_Presentation}"
+    r"(?:\p{Emoji_Modifier})?"
+    r")"
+)
+
+
+def _remove_emojis(text: str) -> str:
+    return _EMOJI_PATTERN.sub("", text)
 
 
 _CONTAINER_NAME = "avalon-faster-qwen3-tts"
@@ -204,8 +224,6 @@ class FasterQwen3TextToSpeech:
     def _address(self) -> tuple[str, int]:
         if self._host is None or self._port is None:
             config = get_user_config().tts.faster_qwen3_tts
-            if config is None:
-                raise RuntimeError("Missing tts.faster_qwen3_tts configuration.")
             return config.host, config.port
         return self._host, self._port
 

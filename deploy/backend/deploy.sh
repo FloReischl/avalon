@@ -12,9 +12,6 @@ sudo install -d -m 755 "$TARGET/src/avalon"
 sudo rsync -a --delete --exclude='__pycache__/' --exclude='*.pyc' \
     "$AVALON_ROOT/src/avalon/" "$TARGET/src/avalon/"
 sudo install -m 644 "$AVALON_ROOT/pyproject.toml" "$TARGET/pyproject.toml"
-sudo install -d -m 755 /opt/avalon/data/tts/kokoro_victoria
-sudo rsync -a --delete "$AVALON_ROOT/data/tts/kokoro_victoria/" /opt/avalon/data/tts/kokoro_victoria/
-sudo rsync -a --delete "$AVALON_ROOT/data/tts/chatterbox/" /opt/avalon/data/tts/chatterbox/
 
 sudo python3 -m venv "$TARGET/.venv"
 sudo "$TARGET/.venv/bin/python" -m pip install "$TARGET"

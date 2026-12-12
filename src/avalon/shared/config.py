@@ -18,10 +18,7 @@ class Settings:
     context_compression_protected_roundtrips: int = 2
     context_compression_max_attempts: int = 3
     tts_engine: str = "faster_qwen3_tts"
-    tts_device: str = "auto"
 
-    tts_chatterbox_reference_audio: str = "data/tts/chatterbox/frieda1.wav"
-    tts_chatterbox_model_revision: str = "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
 
     tts_idle_unload_seconds: float = 300.0
     embeddings_model_key: str = "avalon_embeddings"

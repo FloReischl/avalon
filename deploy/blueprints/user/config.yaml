@@ -9,12 +9,6 @@ chat:
 ui:
   unknown_agent_portrait: ~/.avalon/user/user-portrait.png
 tts:
-  chatterbox:
-    reference_audio: data/tts/chatterbox/frieda1.wav
-  kokoro:
-    model: data/tts/kokoro_victoria/kikiri_german_victoria_ep10.pth
-    voice: data/tts/kokoro_victoria/victoria.pt
-    config: data/tts/kokoro_victoria/config.json
-  audio8:
+  faster_qwen3_tts:
     host: 192.168.178.60
     port: 8000

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 
 
@@ -32,38 +32,6 @@ class StrictConfigModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ChatterboxUserConfig(StrictConfigModel):
-    """Reserved user-specific Chatterbox settings."""
-
-    reference_audio: Path
-
-
-class KokoroUserConfig(StrictConfigModel):
-    """User-specific Kokoro artifact locations."""
-
-    model: Path
-    voice: Path
-    config: Path
-
-    @field_validator("model", "voice", "config", mode="after")
-    @classmethod
-    def normalize_artifact_path(cls, value: Path) -> Path:
-        return _resolve_runtime_path(value)
-
-    @model_validator(mode="after")
-    def validate_artifacts(self) -> Self:
-        for description, path in (
-            ("model", self.model),
-            ("voice", self.voice),
-            ("config", self.config),
-        ):
-            if not path.is_file():
-                raise ValueError(
-                    f"Kokoro {description} artifact is missing: {path}"
-                )
-        return self
-
-
 class HostingUserConfig(StrictConfigModel):
     """Backend network settings."""
 
@@ -75,8 +43,8 @@ class HostingUserConfig(StrictConfigModel):
         return f"http://{self.host}:{self.port}"
 
 
-class Audio8UserConfig(StrictConfigModel):
-    """Audio8 container network settings."""
+class FasterQwen3TtsUserConfig(StrictConfigModel):
+    """Qwen TTS container network settings."""
 
     host: NonEmptyStr
     port: int = Field(ge=1, le=65535)
@@ -85,10 +53,7 @@ class Audio8UserConfig(StrictConfigModel):
 class TtsUserConfig(StrictConfigModel):
     """Editable TTS configuration."""
 
-    chatterbox: ChatterboxUserConfig | None = None
-    kokoro: KokoroUserConfig
-    audio8: Audio8UserConfig
-    faster_qwen3_tts: Audio8UserConfig | None = None
+    faster_qwen3_tts: FasterQwen3TtsUserConfig
 
 
 class ChatUserConfig(StrictConfigModel):

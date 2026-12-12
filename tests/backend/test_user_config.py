@@ -9,15 +9,6 @@ from avalon.backend.user_config import initialize_user_config, load_user_config
 
 
 def _valid_config(tmp_path: Path) -> tuple[dict, Path]:
-    tts_dir = tmp_path / "tts"
-    tts_dir.mkdir()
-    model_path = tts_dir / "model.pth"
-    voice_path = tts_dir / "voice.pt"
-    config_path = tts_dir / "config.json"
-    model_path.write_bytes(b"model")
-    voice_path.write_bytes(b"voice")
-    config_path.write_text("{}", encoding="utf-8")
-
     portrait_path = tmp_path / "unknown-portrait.png"
     portrait_path.write_bytes(b"portrait")
 
@@ -29,17 +20,7 @@ def _valid_config(tmp_path: Path) -> tuple[dict, Path]:
         "ui": {
             "unknown_agent_portrait": str(portrait_path),
         },
-        "tts": {
-            "chatterbox": {
-                "reference_audio": str(tmp_path / "missing-chatterbox.wav"),
-            },
-            "kokoro": {
-                "model": str(model_path),
-                "voice": str(voice_path),
-                "config": str(config_path),
-            },
-            "audio8": {"host": "127.0.0.1", "port": 8000},
-        },
+        "tts": {"faster_qwen3_tts": {"host": "127.0.0.1", "port": 8000}},
     }
 
     config_path_yaml = tmp_path / "config.yaml"
@@ -65,10 +46,9 @@ def test_loads_and_normalizes_valid_user_config(tmp_path: Path) -> None:
     assert config.hosting.port == 9123
     assert config.hosting.base_url == "http://192.168.1.25:9123"
     assert config.chat.agent_key == "default"
-    assert config.tts.kokoro.model == (tmp_path / "tts" / "model.pth").resolve()
     assert config.ui.unknown_agent_portrait == (tmp_path / "unknown-portrait.png").resolve()
-    assert config.tts.audio8.host == "127.0.0.1"
-    assert config.tts.audio8.port == 8000
+    assert config.tts.faster_qwen3_tts.host == "127.0.0.1"
+    assert config.tts.faster_qwen3_tts.port == 8000
 
 
 @pytest.mark.parametrize("hosting", [None, {}, {"host": "", "port": 8095}, {"host": "127.0.0.1", "port": 0}, {"host": "127.0.0.1", "port": 65536}])
@@ -149,28 +129,13 @@ def test_invalid_yaml_is_fatal(tmp_path: Path) -> None:
         load_user_config(config_path)
 
 
-def test_missing_kokoro_artifact_is_fatal(tmp_path: Path) -> None:
+@pytest.mark.parametrize("value", [{}, {"host": "", "port": 8000}, {"host": "127.0.0.1", "port": 0}])
+def test_invalid_tts_container_config_is_fatal(tmp_path: Path, value: dict) -> None:
     data, config_path = _valid_config(tmp_path)
-    Path(data["tts"]["kokoro"]["model"]).unlink()
+    data["tts"]["faster_qwen3_tts"] = value
     _write_config(config_path, data)
-
-    with pytest.raises(
-        ValidationError,
-        match="Kokoro model artifact is missing",
-    ):
+    with pytest.raises(ValidationError, match="faster_qwen3_tts"):
         load_user_config(config_path)
-
-
-def test_missing_inactive_chatterbox_artifact_is_allowed(
-    tmp_path: Path,
-) -> None:
-    data, config_path = _valid_config(tmp_path)
-    _write_config(config_path, data)
-
-    config = load_user_config(config_path)
-
-    assert config.tts.chatterbox is not None
-    assert not config.tts.chatterbox.reference_audio.is_file()
 
 
 def test_user_config_is_initialized_once(

@@ -6,13 +6,8 @@ import pytest
 def test_music_database_path_is_configured() -> None:
     assert settings.music_db_path == "/media/flo/2TB_SSD/music/mp3db.sqlite3"
 
-def test_chatterbox_tts_settings_are_recorded() -> None:
-    assert settings.tts_device == "auto"
-    assert settings.tts_chatterbox_reference_audio == "data/tts/chatterbox/frieda1.wav"
-    assert (
-        settings.tts_chatterbox_model_revision
-        == "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
-    )
+def test_tts_settings_are_recorded() -> None:
+    assert settings.tts_engine == "faster_qwen3_tts"
     assert settings.tts_idle_unload_seconds == 300.0
 
 
