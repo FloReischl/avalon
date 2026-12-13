@@ -15,7 +15,7 @@ Diese Spezifikation ergänzt `10-faster-qwen3-tts.md` um Streaming. Wo sich Auss
 - `deploy/faster_qwen3_tts` ersetzt seinen bisherigen Synthese-Endpunkt durch `synthesize_streaming`. Die Bereitschaftsprüfung und die Initialisierung des Modells und der Voice-Clone-Prompts bleiben bestehen.
 - Die fixierte Bibliothek `faster-qwen3-tts==0.5.4` stellt `generate_voice_clone_streaming` bereit. Der Service verwendet den vorhandenen vorberechneten Voice-Clone-Prompt, die angeforderte Stimme und Deutsch. Modell und bestehende Versionsfixierungen bleiben unverändert.
 - Die Bibliothek liefert Audio-Chunks mit Sample-Rate und Timing-Informationen. Jeder Audioblock wird als eigenständiges, vollständiges WAV bereitgestellt; Timing-Informationen müssen nicht an Avalon weitergegeben werden. Die WAV-Parameter eines Synthesevorgangs sind miteinander vereinbar.
-- Der Container sendet jedes WAV-Stück unmittelbar nach seiner Erzeugung. Ein HTTP-Lesevorgang ist nicht notwendigerweise ein vollständiger Audioblock: Die Übertragung muss die Grenzen der WAV-Stücke ausdrücklich erkennbar machen.
+- Der Container sendet jedes WAV-Stück unmittelbar nach seiner Erzeugung. Jedes Stück erhält ein Längenpräfix, damit der Empfänger seine Bytes unabhängig von den Grenzen einzelner HTTP-Lesevorgänge vollständig erkennen kann.
 - Bei Abbruch der Verbindung wird die laufende Generierung nach Möglichkeit beendet und werden keine weiteren Stücke angefordert. Die technische Umsetzung und die tatsächliche Abbruchlatenz sind zu verifizieren; eine garantierte sofortige Unterbrechung eines bereits laufenden Modellschritts wird nicht vorausgesetzt.
 
 ## Backend und vollständige Synthese
@@ -29,10 +29,10 @@ Diese Spezifikation ergänzt `10-faster-qwen3-tts.md` um Streaming. Wo sich Auss
 ## Avalon API und Client
 
 - Ein neuer Streaming-Endpunkt ergänzt den bestehenden TTS-Endpunkt. Er verwendet dieselbe Text- und Agentenauflösung, Stimme und Zugriffskontrolle wie der bestehende Endpunkt. Der bestehende Endpunkt liefert weiterhin ein vollständiges WAV und behält seinen bisherigen Vertrag.
-- Die Streaming-Antwort überträgt vollständige WAV-Stücke fortlaufend in der richtigen Reihenfolge. Das Transportformat muss Stückgrenzen unabhängig von HTTP-Transportblöcken erhalten und das reguläre Ende eindeutig von einem Fehler während der Übertragung unterscheidbar machen. Ein Fehler nach Beginn der Antwort darf nicht als erfolgreicher Abschluss erscheinen.
+- Die Streaming-Antwort überträgt vollständige WAV-Stücke fortlaufend in der richtigen Reihenfolge. Jedes Stück erhält ein Längenpräfix; der Empfänger liest die Länge und anschließend die entsprechende Anzahl Bytes. Stückgrenzen sind dadurch unabhängig von HTTP-Transportblöcken. Das reguläre Ende muss eindeutig von einem Fehler während der Übertragung unterscheidbar sein; ein Fehler nach Beginn der Antwort darf nicht als erfolgreicher Abschluss erscheinen.
 - Ungültige Anfragen und belegte Synthese werden vor Beginn der Streaming-Antwort entsprechend dem bestehenden API-Verhalten gemeldet, soweit der Fehler zu diesem Zeitpunkt bekannt ist. Spätere Fehler werden über den Streaming-Vertrag erkennbar gemacht und mit technischem Kontext protokolliert.
 - `AvalonClient` erhält eine entsprechende asynchrone Streaming-Methode, die die WAV-Stücke während des Empfangs bereitstellt. Ein vorzeitiges Beenden schließt den Stream und gibt zugehörige Ressourcen frei. Die vorhandenen Client-Methoden bleiben bestehen.
-- Endpunktpfad, konkretes Framing, Fehlerdarstellung innerhalb des Streams und Client-Signatur werden in der technischen Ausarbeitung festgelegt und vor Implementierung zur Freigabe vorgelegt. Sie müssen die hier beschriebenen Eigenschaften erfüllen und möglichst einfach bleiben.
+- Endpunktpfad, genaue Kodierung des Längenpräfixes, Fehlerdarstellung innerhalb des Streams und Client-Signatur werden in der technischen Ausarbeitung festgelegt und vor Implementierung zur Freigabe vorgelegt. Sie müssen die hier beschriebenen Eigenschaften erfüllen und möglichst einfach bleiben.
 
 ## Frontend
 
@@ -45,7 +45,9 @@ Diese Spezifikation ergänzt `10-faster-qwen3-tts.md` um Streaming. Wo sich Auss
 
 ## Fehler und Wiederholungen
 
-Die bisherige nicht streamende Synthese sieht bei einem fehlgeschlagenen Abschnitt einen Container-Neustart und genau einen erneuten Versuch vor. Bei Streaming darf eine Wiederholung keine bereits ausgegebenen Audiostücke erneut abspielen oder unbemerkt fehlende Audioinhalte überspringen. Das konkrete Verhalten vor und nach Ausgabe des ersten Stücks eines Abschnitts ist bei der technischen Ausarbeitung festzulegen und zur Freigabe vorzulegen; eine automatische Wiederholung nach bereits ausgegebenem Audio ist nicht vorausgesetzt.
+- Tritt bei einem Textabschnitt ein Synthesefehler auf, bevor für diesen Abschnitt ein Audio-Chunk ausgegeben wurde, startet Avalon den Container einmal neu und versucht den Abschnitt genau einmal erneut. Bereits abgeschlossene Abschnitte werden nicht wiederholt.
+- Tritt der Fehler auf, nachdem für den aktuellen Abschnitt bereits ein Audio-Chunk ausgegeben wurde, erfolgt kein erneuter Versuch. Das Frontend spielt die bereits empfangenen Stücke zu Ende und zeigt anschließend den Fehler an.
+- Schlägt der Neustart oder der erneute Versuch fehl, wird der Fehler mit technischem Kontext protokolliert und an den Aufrufer weitergegeben. Ein Nutzerabbruch löst keine Wiederholung aus.
 
 ## Akzeptanz und Prüfung
 
@@ -55,6 +57,7 @@ Die bisherige nicht streamende Synthese sieht bei einem fehlgeschlagenen Abschni
 - Tests prüfen Belegung und Freigabe der Synthese bei Erfolg, Fehler und Abbruch sowie den Schutz gegen verspätete Ereignisse und Wiedergabe-Abschlussmeldungen.
 - Frontend-Tests prüfen sofortigen Wiedergabestart, Warten und Fortsetzen, Stopp, erneutes Vorlesen derselben und einer anderen Nachricht, Anzeige des Stopp-Symbols und Wiederherstellung des Mauszeigers.
 - Fehler vor dem ersten Stück werden sofort angezeigt; Fehler nach Beginn erst nach dem Abspielen der empfangenen Stücke. Reguläres Stream-Ende, Übertragungsfehler und Nutzerabbruch sind unterscheidbar.
+- Tests prüfen den einmaligen Neustart und erneuten Versuch vor dem ersten Audio eines Abschnitts, ohne abgeschlossene Abschnitte zu wiederholen. Nach Ausgabe von Audio aus dem fehlgeschlagenen Abschnitt erfolgt kein erneuter Versuch; Nutzerabbruch löst keinen Neustart aus.
 - Ein manueller HITL-Test gegen den realen Container und das reale Frontend prüft hörbar den frühen Wiedergabebeginn, Reihenfolge, Unterbrechungen, Stopp und Neustart. Ein vorhandener MCP-HITL-Test prüft weiterhin die MP3-Erzeugung. HITL-Ausführung und Abnahme erfolgen durch Flo.
 
 ## Nicht im Umfang
