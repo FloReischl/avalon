@@ -5,6 +5,7 @@ import {
   deleteMessagesFollowing,
   getAgents,
   notifyTtsPlaybackEnded,
+  readTtsChunks,
   searchChats,
   startAudioRecording,
   startAudioCall,
@@ -12,6 +13,7 @@ import {
   streamChatMessage,
   streamAdminLogs,
   synthesizeSpeech,
+  synthesizeSpeechStreaming,
   setAgentBearerToken,
 } from "../../frontend/src/services/backend";
 
@@ -58,6 +60,25 @@ describe("tts", () => {
   beforeEach(() => setAgentBearerToken("test-token"));
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("reads fragmented streaming frames and reports a later error", async () => {
+    const bytes = new Uint8Array([0, 0, 0, 3, 1, 2, 3, 255, 255, 255, 255, 0, 0, 0, 3, 98, 97, 100]);
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
+        controller.close();
+      },
+    });
+    const response = new Response(body, { headers: { "X-Avalon-TTS-Playback-ID": "abc" } });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+    const result = await synthesizeSpeechStreaming("Hallo", new AbortController().signal);
+    const chunks: Uint8Array[] = [];
+    await expect((async () => {
+      for await (const chunk of readTtsChunks(result.response)) chunks.push(chunk);
+    })()).rejects.toThrow("bad");
+    expect(chunks).toEqual([new Uint8Array([1, 2, 3])]);
+    expect(fetch).toHaveBeenCalledWith("http://192.168.178.60:8095/api/v1/tts/streaming", expect.anything());
   });
 
   it("returns the WAV response as soon as headers and playback ID arrive", async () => {

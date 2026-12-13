@@ -23,7 +23,8 @@ import {
   abortAudioRecording as abortBackendAudioRecording,
   notifyTtsPlaybackEnded,
   startAudioRecording as startBackendAudioRecording,
-  synthesizeSpeech,
+  synthesizeSpeechStreaming,
+  readTtsChunks,
   startAudioCall,
   getAudioCallStatus,
   BACKEND_BASE_URL,
@@ -1062,150 +1063,140 @@ let ttsObjectUrl: string | undefined;
 let ttsPlaybackId: string | undefined;
 let ttsRequestToken = 0;
 let ttsCompletionResolver: (() => void) | undefined;
+let ttsRelease: Promise<void> = Promise.resolve();
+const isTtsWaiting = ref(false);
 
+watch(isTtsWaiting, (waiting) => {
+  document.body.classList.toggle("tts-waiting", waiting);
+}, { flush: "sync" });
 
 function cleanupTtsAudio() {
   isTtsPlaying.value = false;
-
   if (ttsAudio) {
     ttsAudio.onended = null;
     ttsAudio.onerror = null;
     ttsAudio.pause();
     ttsAudio = undefined;
   }
-
   if (ttsObjectUrl) {
     URL.revokeObjectURL(ttsObjectUrl);
     ttsObjectUrl = undefined;
   }
-
   const resolve = ttsCompletionResolver;
   ttsCompletionResolver = undefined;
   resolve?.();
 }
 
-function replaceCurrentTts() {
+function replaceCurrentTts(): Promise<void> {
   ttsRequestToken += 1;
   ttsAbortController?.abort();
   ttsAbortController = undefined;
   cleanupTtsAudio();
-
-  if (ttsPlaybackId) {
-    void notifyTtsPlaybackEnded(ttsPlaybackId).catch((error) => {
-      console.error("[tts] failed to notify playback end", error);
-    });
-    ttsPlaybackId = undefined;
+  isTtsSynthesizing.value = false;
+  isTtsWaiting.value = false;
+  const playbackId = ttsPlaybackId;
+  ttsPlaybackId = undefined;
+  if (playbackId) {
+    ttsRelease = ttsRelease.then(() => notifyTtsPlaybackEnded(playbackId));
+    void ttsRelease.catch((error) => console.error("[tts] failed to notify playback end", error));
   }
+  return ttsRelease;
 }
-
 
 async function readMessageAloud(index: number) {
   const text = messageRenderers.get(index)?.getPlainText().trim() ?? "";
-  if (!text || isTtsSynthesizing.value) {
-    return;
-  }
+  if (!text) return;
 
-  replaceCurrentTts();
-
+  const release = replaceCurrentTts();
   const requestToken = ttsRequestToken;
   const controller = new AbortController();
   ttsAbortController = controller;
   isTtsSynthesizing.value = true;
+  isTtsWaiting.value = true;
   errorMessage.value = undefined;
-
-  let playbackId: string | undefined;
+  let playback: Promise<void> = Promise.resolve();
+  let playbackError: unknown;
+  let networkError: unknown;
+  let receiving = true;
+  let queued = 0;
 
   try {
+    await release;
+    if (requestToken !== ttsRequestToken) return;
     const message = messages.value[index];
     if (message?.id !== undefined && message.agent_id == null) {
       throw new Error("Message has no agent identity");
     }
-    const tts = await synthesizeSpeech(
-      text,
-      controller.signal,
-      message?.agent_id ?? selectedChat.value?.agent_id,
+    const tts = await synthesizeSpeechStreaming(
+      text, controller.signal, message?.agent_id ?? selectedChat.value?.agent_id,
     );
-
     if (requestToken !== ttsRequestToken) {
+      await notifyTtsPlaybackEnded(tts.playbackId);
       return;
     }
-
-    playbackId = tts.playbackId;
     ttsPlaybackId = tts.playbackId;
 
-    // fetch() has received the HTTP response headers: synthesis is complete
-
-    // and WAV transfer has begun.
-    isTtsSynthesizing.value = false;
-
-    const audioBlob = await tts.response.blob();
-
-    if (requestToken !== ttsRequestToken) {
-      return;
+    try {
+      for await (const chunk of readTtsChunks(tts.response)) {
+        if (requestToken !== ttsRequestToken) break;
+        queued += 1;
+        playback = playback.then(async () => {
+          if (requestToken !== ttsRequestToken || playbackError) return;
+          isTtsWaiting.value = false;
+          const bytes = new Uint8Array(chunk);
+          ttsObjectUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+          const audio = new Audio(ttsObjectUrl);
+          ttsAudio = audio;
+          const ended = new Promise<void>((resolve, reject) => {
+            ttsCompletionResolver = resolve;
+            audio.onended = () => resolve();
+            audio.onerror = () => reject(new Error("TTS audio playback failed"));
+          });
+          isTtsPlaying.value = true;
+          await audio.play();
+          await ended;
+          if (requestToken === ttsRequestToken) {
+            cleanupTtsAudio();
+            queued -= 1;
+            if (queued === 0 && receiving) isTtsWaiting.value = true;
+          }
+        }).catch((error) => {
+          playbackError = error;
+          controller.abort();
+        });
+      }
+    } catch (error) {
+      networkError = error;
+    } finally {
+      receiving = false;
     }
 
-    ttsObjectUrl = URL.createObjectURL(audioBlob);
-    const audio = new Audio(ttsObjectUrl);
-    ttsAudio = audio;
-
-    const playbackCompleted = new Promise<void>((resolve) => {
-      ttsCompletionResolver = resolve;
-    });
-
-    audio.onended = () => {
-      if (requestToken !== ttsRequestToken) {
-        return;
-      }
-
-      cleanupTtsAudio();
-      ttsPlaybackId = undefined;
-      void notifyTtsPlaybackEnded(tts.playbackId).catch((error) => {
-        console.error("[tts] failed to notify playback end", error);
-      });
-    };
-
-    audio.onerror = () => {
-
-      if (requestToken !== ttsRequestToken) {
-        return;
-      }
-
-      console.error("[tts] audio playback failed", audio.error);
-      cleanupTtsAudio();
-      ttsPlaybackId = undefined;
-      errorMessage.value = "Vorlesen fehlgeschlagen.";
-      void notifyTtsPlaybackEnded(tts.playbackId).catch((error) => {
-        console.error("[tts] failed to notify playback end", error);
-      });
-    };
-
-
-    await audio.play();
-    isTtsPlaying.value = true;
-    await playbackCompleted;
+    await playback;
+    if (requestToken !== ttsRequestToken) return;
+    if (playbackError) throw playbackError;
+    if (networkError) throw networkError;
   } catch (error) {
-    if (
-      requestToken !== ttsRequestToken
-      || (
-        error instanceof DOMException
-        && error.name === "AbortError"
-      )
-    ) {
-      return;
-    }
-
+    if (requestToken !== ttsRequestToken || (error instanceof DOMException && error.name === "AbortError")) return;
     console.error("[tts] read aloud failed", error);
+    ttsRelease = Promise.resolve();
     errorMessage.value = "Vorlesen fehlgeschlagen.";
-
-    if (playbackId) {
-      void notifyTtsPlaybackEnded(playbackId).catch((notifyError) => {
-        console.error("[tts] failed to notify playback end", notifyError);
-      });
-    }
   } finally {
     if (requestToken === ttsRequestToken) {
+      cleanupTtsAudio();
+      isTtsWaiting.value = false;
       isTtsSynthesizing.value = false;
       ttsAbortController = undefined;
+      const playbackId = ttsPlaybackId;
+      ttsPlaybackId = undefined;
+      if (playbackId) {
+        ttsRelease = notifyTtsPlaybackEnded(playbackId);
+        try {
+          await ttsRelease;
+        } catch (error) {
+          console.error("[tts] failed to notify playback end", error);
+          ttsRelease = Promise.resolve();
+        }
+      }
     }
   }
 }
@@ -1454,7 +1445,7 @@ function toggleComposerExpanded() {
 }
 
 function sendComposerInput() {
-  if (!isChatIdentityReady.value || isAgentSwitching.value) return;
+  if (!isChatIdentityReady.value || isAgentSwitching.value || isTtsSynthesizing.value) return;
   const isLlmCommand = /^\/llm\s+set(?:\s|$)/i.test(input.value);
   void send(selectedChatId.value === undefined ? transientAgentKey.value : undefined, thinkMode.value)
     .then(async () => {
@@ -1473,6 +1464,7 @@ function handleInputKeydown(event: KeyboardEvent) {
   if (
     event.key !== "Enter"
     || isGenerating.value
+    || isTtsSynthesizing.value
     || isChatCompressionFailed.value
     || !isChatIdentityReady.value
     || isAgentSwitching.value
@@ -2170,7 +2162,7 @@ function handleInputKeydown(event: KeyboardEvent) {
                 data-testid="read-aloud-message"
                 aria-label="Vorlesen"
                 title="Vorlesen"
-                :disabled="isGenerating || isTtsSynthesizing"
+                :disabled="isGenerating"
                 @click="readMessageAloud(index)"
               >
 
@@ -2459,13 +2451,13 @@ function handleInputKeydown(event: KeyboardEvent) {
 
 
           <button
-            v-if="isGenerating && !isDialogActive"
+            v-if="(isGenerating || isTtsSynthesizing) && !isDialogActive"
             class="icon-button"
             type="button"
             data-testid="stop-chat"
-            aria-label="Antwort stoppen"
-            title="Antwort stoppen"
-            @click="stop"
+            :aria-label="isTtsSynthesizing ? 'Vorlesen stoppen' : 'Antwort stoppen'"
+            :title="isTtsSynthesizing ? 'Vorlesen stoppen' : 'Antwort stoppen'"
+            @click="isTtsSynthesizing ? replaceCurrentTts() : stop()"
           >
             <svg
               viewBox="0 0 24 24"
@@ -2499,6 +2491,10 @@ function handleInputKeydown(event: KeyboardEvent) {
 </template>
 
 <style scoped>
+:global(body.tts-waiting), :global(body.tts-waiting *) {
+  cursor: wait !important;
+}
+
 .chat-window {
   height: 100vh;
   display: flex;

@@ -37,6 +37,7 @@ const {
   streamChatMessageMock,
   streamDialogResponseMock,
   synthesizeSpeechMock,
+  readTtsChunksMock,
   startAudioCallMock,
   getAudioCallStatusMock,
   listenToBrokerEventMock,
@@ -67,6 +68,7 @@ const {
   streamChatMessageMock: vi.fn(),
   streamDialogResponseMock: vi.fn(),
   synthesizeSpeechMock: vi.fn(),
+  readTtsChunksMock: vi.fn(),
   startAudioCallMock: vi.fn(),
   getAudioCallStatusMock: vi.fn(),
   listenToBrokerEventMock: vi.fn(),
@@ -105,7 +107,8 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
     streamAudioResponse: streamAudioResponseMock,
     streamChatMessage: streamChatMessageMock,
     streamDialogResponse: streamDialogResponseMock,
-    synthesizeSpeech: synthesizeSpeechMock,
+    synthesizeSpeechStreaming: synthesizeSpeechMock,
+    readTtsChunks: readTtsChunksMock,
     startAudioCall: startAudioCallMock,
     getAudioCallStatus: getAudioCallStatusMock,
     loadAgentBearerToken: loadAgentBearerTokenMock,
@@ -249,6 +252,8 @@ describe("ChatWindow", () => {
     streamChatMessageMock.mockReset();
     streamDialogResponseMock.mockReset();
     synthesizeSpeechMock.mockReset();
+    readTtsChunksMock.mockReset();
+    readTtsChunksMock.mockImplementation(async function* () { yield new Uint8Array([1]); });
 
     startAudioCallMock.mockReset();
     startAudioCallMock.mockResolvedValue({
@@ -1455,6 +1460,110 @@ describe("ChatWindow", () => {
     );
 
     consoleErrorSpy.mockRestore();
+  });
+
+  it("plays received audio before showing a streaming error", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    streamChatMessageMock.mockImplementation(async (_message, handlers) => handlers.onChunk("Antwort"));
+    synthesizeSpeechMock.mockResolvedValue({ playbackId: "playback-123", response: new Response() });
+    readTtsChunksMock.mockImplementation(async function* () {
+      yield new Uint8Array([1]);
+      throw new Error("stream failed");
+    });
+    const audios: Array<{ onended: (() => void) | null; play: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn> }> = [];
+    class AudioMock {
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      constructor() { audios.push(this); }
+    }
+    vi.stubGlobal("Audio", AudioMock);
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:tts"), revokeObjectURL: vi.fn() });
+    try {
+      const wrapper = mount(ChatWindow);
+      await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+      await wrapper.get('[data-testid="send-chat"]').trigger("click");
+      await flushPromises();
+      await wrapper.get('[data-testid="read-aloud-message"]').trigger("click");
+      await flushPromises();
+      expect(audios[0].play).toHaveBeenCalled();
+      expect(wrapper.find('[data-testid="chat-error"]').exists()).toBe(false);
+      expect(wrapper.get('[data-testid="stop-chat"]').attributes("aria-label")).toBe("Vorlesen stoppen");
+      audios[0].onended?.();
+      await flushPromises();
+      expect(wrapper.get('[data-testid="chat-error"]').text()).toBe("Vorlesen fehlgeschlagen.");
+      expect(notifyTtsPlaybackEndedMock).toHaveBeenCalledWith("playback-123");
+      wrapper.unmount();
+    } finally {
+      vi.unstubAllGlobals();
+      consoleErrorSpy.mockRestore();
+    }
+  });
+
+  it("shows stop and a waiting cursor before the first audio and stops on click", async () => {
+    streamChatMessageMock.mockImplementation(async (_message, handlers) => handlers.onChunk("Antwort"));
+    synthesizeSpeechMock.mockImplementation((_text: string, signal: AbortSignal) => new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    }));
+    const wrapper = mount(ChatWindow);
+    await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+    await wrapper.get('[data-testid="send-chat"]').trigger("click");
+    await flushPromises();
+    await wrapper.get('[data-testid="read-aloud-message"]').trigger("click");
+    await flushPromises();
+    expect(document.body.classList.contains("tts-waiting")).toBe(true);
+    expect(wrapper.get('[data-testid="stop-chat"]').attributes("aria-label")).toBe("Vorlesen stoppen");
+    await wrapper.get('[data-testid="stop-chat"]').trigger("click");
+    await flushPromises();
+    expect(document.body.classList.contains("tts-waiting")).toBe(false);
+    expect(wrapper.find('[data-testid="send-chat"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="chat-error"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("resumes playback when the next audio chunk arrives", async () => {
+    streamChatMessageMock.mockImplementation(async (_message, handlers) => handlers.onChunk("Antwort"));
+    synthesizeSpeechMock.mockResolvedValue({ playbackId: "playback-123", response: new Response() });
+    let sendSecond!: () => void;
+    const second = new Promise<void>((resolve) => { sendSecond = resolve; });
+    readTtsChunksMock.mockImplementation(async function* () {
+      yield new Uint8Array([1]);
+      await second;
+      yield new Uint8Array([2]);
+    });
+    const audios: Array<{ onended: (() => void) | null; play: ReturnType<typeof vi.fn> }> = [];
+    class AudioMock {
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      play = vi.fn().mockResolvedValue(undefined);
+      pause = vi.fn();
+      constructor() { audios.push(this); }
+    }
+    vi.stubGlobal("Audio", AudioMock);
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:tts"), revokeObjectURL: vi.fn() });
+    try {
+      const wrapper = mount(ChatWindow);
+      await wrapper.get('[data-testid="chat-input"]').setValue("Frage");
+      await wrapper.get('[data-testid="send-chat"]').trigger("click");
+      await flushPromises();
+      await wrapper.get('[data-testid="read-aloud-message"]').trigger("click");
+      await flushPromises();
+      expect(audios).toHaveLength(1);
+      audios[0].onended?.();
+      await flushPromises();
+      expect(document.body.classList.contains("tts-waiting")).toBe(true);
+      sendSecond();
+      await flushPromises();
+      expect(audios).toHaveLength(2);
+      expect(audios[1].play).toHaveBeenCalled();
+      expect(document.body.classList.contains("tts-waiting")).toBe(false);
+      audios[1].onended?.();
+      await flushPromises();
+      wrapper.unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("copies Markdown source and rendered HTML together", async () => {

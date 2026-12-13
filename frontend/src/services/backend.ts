@@ -668,6 +668,62 @@ export async function synthesizeSpeech(
   };
 }
 
+export async function synthesizeSpeechStreaming(
+  text: string,
+  signal: AbortSignal,
+  agentId?: number,
+): Promise<TtsResponse> {
+  const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/tts/streaming`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, agent_id: agentId }),
+    signal,
+  });
+  if (!response.ok) throw new Error(`TTS request failed with ${response.status}`);
+  const playbackId = response.headers.get("X-Avalon-TTS-Playback-ID");
+  if (!playbackId) throw new Error("TTS response has no playback ID");
+  return { playbackId, response };
+}
+
+export async function* readTtsChunks(response: Response): AsyncGenerator<Uint8Array> {
+  if (!response.body) throw new Error("TTS response has no body");
+  const reader = response.body.getReader();
+  let buffer = new Uint8Array(0);
+
+  async function readExact(size: number): Promise<Uint8Array> {
+    while (buffer.length < size) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("TTS stream ended unexpectedly");
+      const combined = new Uint8Array(buffer.length + value.length);
+      combined.set(buffer);
+      combined.set(value, buffer.length);
+      buffer = combined;
+    }
+    const result = buffer.slice(0, size);
+    buffer = buffer.slice(size);
+    return result;
+  }
+
+  async function readLength(): Promise<number> {
+    const bytes = await readExact(4);
+    return new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0);
+  }
+
+  try {
+    while (true) {
+      const size = await readLength();
+      if (size === 0) return;
+      if (size === 0xffffffff) {
+        const detail = await readExact(await readLength());
+        throw new Error(new TextDecoder().decode(detail));
+      }
+      yield await readExact(size);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function notifyTtsPlaybackEnded(
   playbackId: string,
 ): Promise<void> {

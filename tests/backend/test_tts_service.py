@@ -250,3 +250,30 @@ async def test_stream_yields_before_synthesis_finishes() -> None:
         await anext(result.audio)
     await service.playback_ended(result.playback_id)
     await service.unload()
+
+
+@pytest.mark.asyncio
+async def test_playback_end_waits_until_stream_releases_engine() -> None:
+    release = asyncio.Event()
+
+    class StreamingEngine(FakeTextToSpeech):
+        async def synthesize_streaming(self, text: str, voice: str):
+            try:
+                yield b"first"
+                await asyncio.Event().wait()
+            finally:
+                await release.wait()
+
+    service = TtsService(StreamingEngine())
+    result = await service.synthesize_streaming("Hallo", "luise")
+    assert await anext(result.audio) == b"first"
+    close = asyncio.create_task(result.audio.aclose())
+    await asyncio.sleep(0)
+    ended = asyncio.create_task(service.playback_ended(result.playback_id))
+    await asyncio.sleep(0)
+    assert not ended.done()
+    release.set()
+    await close
+    await ended
+    assert await service.synthesize("Neue Nachricht", "luise")
+    await service.unload()

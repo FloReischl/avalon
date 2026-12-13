@@ -43,6 +43,7 @@ class TtsService:
         self._idle_unload_seconds = idle_unload_seconds
         self._state_lock = asyncio.Lock()
         self._synthesis_active = False
+        self._stream_finished: asyncio.Event | None = None
         self._active_playback_id: str | None = None
         self._idle_unload_task: asyncio.Task[None] | None = None
 
@@ -98,6 +99,8 @@ class TtsService:
                 raise TtsBusyError("TTS synthesis is already active.")
             self._synthesis_active = True
             playback_id = uuid4().hex
+            finished = asyncio.Event()
+            self._stream_finished = finished
             self._active_playback_id = playback_id
             self._cancel_idle_unload()
 
@@ -121,6 +124,8 @@ class TtsService:
                     finally:
                         async with self._state_lock:
                             self._synthesis_active = False
+                            self._stream_finished = None
+                            finished.set()
                             if not completed and not failed and self._active_playback_id == playback_id:
                                 self._active_playback_id = None
                             if self._active_playback_id is None:
@@ -130,6 +135,7 @@ class TtsService:
 
     async def playback_ended(self, playback_id: str) -> None:
         """Start the idle countdown only for the currently active playback."""
+        finished = None
         async with self._state_lock:
             if playback_id != self._active_playback_id:
                 return
@@ -137,6 +143,10 @@ class TtsService:
             self._active_playback_id = None
             if not self._synthesis_active:
                 self._schedule_idle_unload()
+            else:
+                finished = self._stream_finished
+        if finished is not None:
+            await finished.wait()
 
     def _cancel_idle_unload(self) -> None:
         task = self._idle_unload_task
