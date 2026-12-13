@@ -1,10 +1,14 @@
 """HTTP service for locally hosted faster-qwen3-tts."""
 
 from contextlib import asynccontextmanager
+import asyncio
 from io import BytesIO
 import logging
+import os
 from pathlib import Path
+import signal
 import struct
+import time
 from typing import AsyncIterator
 
 import soundfile as sf
@@ -17,6 +21,20 @@ from pydantic import BaseModel
 MODEL_CACHE = Path("/opt/models/qwen3-tts")
 VOICES_DIR = Path(__file__).parent / "voices"
 logger = logging.getLogger(__name__)
+IDLE_SECONDS = 3600
+
+
+class IdleMonitor:
+    def __init__(self) -> None:
+        self.active = 0
+        self.last_finished = time.monotonic()
+
+    async def watch(self) -> None:
+        while True:
+            await asyncio.sleep(1)
+            if self.active == 0 and time.monotonic() - self.last_finished >= IDLE_SECONDS:
+                os.kill(os.getpid(), signal.SIGTERM)
+                return
 
 
 class QwenRuntime:
@@ -43,10 +61,39 @@ class SynthesisRequest(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.runtime = QwenRuntime()
-    yield
+    app.state.idle = IdleMonitor()
+    task = asyncio.create_task(app.state.idle.watch())
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+class TrackSynthesis:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] != "/synthesize_streaming":
+            await self.app(scope, receive, send)
+            return
+        idle = scope["app"].state.idle
+        idle.active += 1
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            idle.active -= 1
+            idle.last_finished = time.monotonic()
+
+
+app.add_middleware(TrackSynthesis)
 
 
 @app.get("/health")

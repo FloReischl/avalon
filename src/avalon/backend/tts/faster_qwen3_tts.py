@@ -40,8 +40,6 @@ def _remove_emojis(text: str) -> str:
 
 
 _CONTAINER_NAME = "avalon-faster-qwen3-tts"
-_IMAGE_NAME = "avalon-faster-qwen3-tts:latest"
-_CONTAINER_PORT = 8000
 _MAX_CHUNK_LENGTH = 2000
 _READINESS_TIMEOUT_SECONDS = 60
 logger = logging.getLogger(__name__)
@@ -163,7 +161,6 @@ class FasterQwen3TextToSpeech:
 
         voice_name = get_voice_name(voice)
 
-        await self._ensure_ready()
         for chunk in chunks:
             async with aclosing(self._synthesize_with_retry(chunk, voice_name)) as stream:
                 async for audio in stream:
@@ -178,11 +175,11 @@ class FasterQwen3TextToSpeech:
                     yield audio
         except Exception:
             logger.exception("Qwen TTS synthesis failed")
-            if emitted:
-                raise
             try:
-                await self._docker("docker", "restart", _CONTAINER_NAME)
+                await self._docker("sudo", "-n", "/usr/bin/docker", "restart", _CONTAINER_NAME)
                 await self._wait_until_ready()
+                if emitted:
+                    raise
                 async with aclosing(self._synthesize_chunk(text, voice)) as stream:
                     async for audio in stream:
                         yield audio
@@ -191,40 +188,7 @@ class FasterQwen3TextToSpeech:
                 raise
 
     async def unload(self) -> None:
-        if await self._container_status() == "true":
-            await self._docker("docker", "stop", _CONTAINER_NAME)
-
-    async def _ensure_ready(self) -> None:
-        status = await self._container_status()
-        if status == "true":
-            pass
-        elif status == "false":
-            await self._docker("docker", "start", _CONTAINER_NAME)
-        else:
-            host, port = self._address()
-            await self._docker(
-                "docker", "run", "--detach", "--volume",
-                "/var/lib/models/Qwen3-TTS-12Hz-1.7B-Base:/opt/models/qwen3-tts:ro",
-                "--name", _CONTAINER_NAME, "--gpus", "all", "--publish",
-                f"{host}:{port}:{_CONTAINER_PORT}", _IMAGE_NAME,
-            )
-        await self._wait_until_ready()
-
-    async def _container_status(self) -> str | None:
-        try:
-            result = await asyncio.to_thread(
-                subprocess.run,
-                ["docker", "container", "inspect", "--format", "{{.State.Running}}", _CONTAINER_NAME],
-                capture_output=True,
-                text=True,
-            )
-        except FileNotFoundError as error:
-            raise RuntimeError("Docker CLI is unavailable.") from error
-        if result.returncode == 0:
-            return result.stdout.strip()
-        if "No such container" in result.stderr:
-            return None
-        raise RuntimeError(f"Unable to inspect Qwen TTS container: {result.stderr.strip()}")
+        pass
 
     async def _docker(self, *command: str) -> None:
         try:

@@ -56,12 +56,15 @@ async def test_failure_after_audio_does_not_retry(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(engine, "_synthesize_chunk", stream)
     monkeypatch.setattr(engine, "_docker", docker)
+    async def ready() -> None:
+        pass
+    monkeypatch.setattr(engine, "_wait_until_ready", ready)
     received = []
     with pytest.raises(RuntimeError, match="failed after audio"):
         async for chunk in engine._synthesize_with_retry("Hallo", "josie"):
             received.append(chunk)
     assert received == [wav()]
-    assert calls == []
+    assert calls == [("sudo", "-n", "/usr/bin/docker", "restart", "avalon-faster-qwen3-tts")]
 
 
 @pytest.mark.parametrize("key,voice", [
@@ -95,7 +98,6 @@ async def test_removes_emojis_before_synthesis(monkeypatch: pytest.MonkeyPatch) 
         calls.append((text, voice))
         yield wav()
 
-    monkeypatch.setattr(engine, "_ensure_ready", ready)
     monkeypatch.setattr(engine, "_synthesize_chunk", synthesize)
     assert (await engine.synthesize("Hallo 🙂 Welt", "default")).startswith(b"RIFF")
     assert calls == [("Hallo  Welt", "josie")]
@@ -118,7 +120,6 @@ async def test_retry_restarts_only_failed_chunk(monkeypatch: pytest.MonkeyPatch)
             raise RuntimeError("failed")
         yield wav()
 
-    monkeypatch.setattr(engine, "_ensure_ready", ready)
     monkeypatch.setattr(engine, "_wait_until_ready", ready)
     monkeypatch.setattr(engine, "_docker", docker)
     monkeypatch.setattr(engine, "_synthesize_chunk", synthesize)
@@ -126,7 +127,7 @@ async def test_retry_restarts_only_failed_chunk(monkeypatch: pytest.MonkeyPatch)
     assert result.startswith(b"RIFF")
     assert calls.count(("a" * 2000, "josie")) == 1
     assert calls.count(("b" * 100, "josie")) == 2
-    assert calls.count(("docker", "restart", "avalon-faster-qwen3-tts")) == 1
+    assert calls.count(("sudo", "-n", "/usr/bin/docker", "restart", "avalon-faster-qwen3-tts")) == 1
 
 
 @pytest.mark.asyncio
@@ -152,33 +153,14 @@ async def test_second_failure_is_logged_and_reraised(monkeypatch: pytest.MonkeyP
 
 
 @pytest.mark.asyncio
-async def test_container_creation_and_unload(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_unload_leaves_container_running(monkeypatch: pytest.MonkeyPatch) -> None:
     engine = FasterQwen3TextToSpeech(host="127.0.0.1", port=8001)
-    commands = []
 
-    async def absent() -> None:
-        return None
+    async def unexpected(*args: str) -> None:
+        pytest.fail("unload must not control the container")
 
-    async def running() -> str:
-        return "true"
-
-    async def docker(*args: str) -> None:
-        commands.append(args)
-
-    async def ready() -> None:
-        pass
-
-    monkeypatch.setattr(engine, "_container_status", absent)
-    monkeypatch.setattr(engine, "_docker", docker)
-    monkeypatch.setattr(engine, "_wait_until_ready", ready)
-    await engine._ensure_ready()
-    assert commands == [("docker", "run", "--detach", "--volume",
-        "/var/lib/models/Qwen3-TTS-12Hz-1.7B-Base:/opt/models/qwen3-tts:ro",
-        "--name", "avalon-faster-qwen3-tts", "--gpus", "all", "--publish",
-        "127.0.0.1:8001:8000", "avalon-faster-qwen3-tts:latest")]
-    monkeypatch.setattr(engine, "_container_status", running)
+    monkeypatch.setattr(engine, "_docker", unexpected)
     await engine.unload()
-    assert commands[-1] == ("docker", "stop", "avalon-faster-qwen3-tts")
 
 
 @pytest.mark.asyncio
