@@ -1314,7 +1314,175 @@ Play the supplied track IDs in their given order.
 }
 ```
 
-### `web.get_content`
+### `news.ai_fetch`
+
+Extract the full content of current-news articles through Tavily.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "urls": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Urls",
+      "type": "array"
+    }
+  },
+  "required": [
+    "urls",
+    "query"
+  ],
+  "title": "news_get_contentArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "$defs": {
+    "NewsContentResponse": {
+      "description": "Extracted content of one news article.",
+      "properties": {
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "content"
+      ],
+      "title": "NewsContentResponse",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/NewsContentResponse"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "title": "news_get_contentOutput",
+  "type": "object"
+}
+```
+
+### `news.ai_search`
+
+Search current news through Tavily.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "days": {
+      "default": 1,
+      "title": "Days",
+      "type": "integer"
+    },
+    "max_results": {
+      "default": 10,
+      "title": "Max Results",
+      "type": "integer"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "news_searchArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "$defs": {
+    "NewsSearchResult": {
+      "description": "One Tavily news search result.",
+      "properties": {
+        "published_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Published Date"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "snippet": {
+          "title": "Snippet",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "snippet",
+        "published_date",
+        "score"
+      ],
+      "title": "NewsSearchResult",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/NewsSearchResult"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "title": "news_searchOutput",
+  "type": "object"
+}
+```
+
+### `web.httpx_fetch`
 
 Fetch a web page or plain-text URL and return its extracted text, limited to 20,000 characters.
 
@@ -1365,175 +1533,7 @@ Fetch a web page or plain-text URL and return its extracted text, limited to 20,
 }
 ```
 
-### `web.news_get_content`
-
-Extract the full content of current-news articles through Tavily.
-
-**Input schema**
-
-```json
-{
-  "properties": {
-    "topic": {
-      "title": "Topic",
-      "type": "string"
-    },
-    "urls": {
-      "items": {
-        "type": "string"
-      },
-      "title": "Urls",
-      "type": "array"
-    }
-  },
-  "required": [
-    "urls",
-    "topic"
-  ],
-  "title": "news_get_contentArguments",
-  "type": "object"
-}
-```
-
-**Output schema**
-
-```json
-{
-  "$defs": {
-    "NewsContentResponse": {
-      "description": "Extracted content of one news article.",
-      "properties": {
-        "content": {
-          "title": "Content",
-          "type": "string"
-        },
-        "url": {
-          "title": "Url",
-          "type": "string"
-        }
-      },
-      "required": [
-        "url",
-        "content"
-      ],
-      "title": "NewsContentResponse",
-      "type": "object"
-    }
-  },
-  "properties": {
-    "result": {
-      "items": {
-        "$ref": "#/$defs/NewsContentResponse"
-      },
-      "title": "Result",
-      "type": "array"
-    }
-  },
-  "required": [
-    "result"
-  ],
-  "title": "news_get_contentOutput",
-  "type": "object"
-}
-```
-
-### `web.news_search`
-
-Search current news through Tavily.
-
-**Input schema**
-
-```json
-{
-  "properties": {
-    "days": {
-      "default": 1,
-      "title": "Days",
-      "type": "integer"
-    },
-    "max_results": {
-      "default": 10,
-      "title": "Max Results",
-      "type": "integer"
-    },
-    "topic": {
-      "title": "Topic",
-      "type": "string"
-    }
-  },
-  "required": [
-    "topic"
-  ],
-  "title": "news_searchArguments",
-  "type": "object"
-}
-```
-
-**Output schema**
-
-```json
-{
-  "$defs": {
-    "NewsSearchResult": {
-      "description": "One Tavily news search result.",
-      "properties": {
-        "published_date": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Published Date"
-        },
-        "score": {
-          "title": "Score",
-          "type": "number"
-        },
-        "teaser": {
-          "title": "Teaser",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "url": {
-          "title": "Url",
-          "type": "string"
-        }
-      },
-      "required": [
-        "title",
-        "url",
-        "teaser",
-        "published_date",
-        "score"
-      ],
-      "title": "NewsSearchResult",
-      "type": "object"
-    }
-  },
-  "properties": {
-    "result": {
-      "items": {
-        "$ref": "#/$defs/NewsSearchResult"
-      },
-      "title": "Result",
-      "type": "array"
-    }
-  },
-  "required": [
-    "result"
-  ],
-  "title": "news_searchOutput",
-  "type": "object"
-}
-```
-
-### `web.search`
+### `web.serp_search`
 
 Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snippets.
 
@@ -1542,6 +1542,10 @@ Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snip
 ```json
 {
   "properties": {
+    "keywords": {
+      "title": "Keywords",
+      "type": "string"
+    },
     "mode": {
       "default": "text",
       "enum": [
@@ -1549,10 +1553,6 @@ Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snip
         "news"
       ],
       "title": "Mode",
-      "type": "string"
-    },
-    "query": {
-      "title": "Query",
       "type": "string"
     },
     "timelimit": {
@@ -1579,7 +1579,7 @@ Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snip
     }
   },
   "required": [
-    "query"
+    "keywords"
   ],
   "title": "searchArguments",
   "type": "object"
@@ -1635,7 +1635,6 @@ Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snip
   "type": "object"
 }
 ```
-
 ### `workflow.execute`
 
 Execute one registered workflow with a JSON payload.

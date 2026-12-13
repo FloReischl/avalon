@@ -29,10 +29,10 @@ def test_mcp_server_exposes_music_and_web_tools():
 
     assert [tool.name for tool in tools] == [
         "music.play_tracks",
-        "web.search",
-        "web.get_content",
-        "web.news_search",
-        "web.news_get_content",
+        "web.serp_search",
+        "web.httpx_fetch",
+        "news.ai_search",
+        "news.ai_fetch",
         "workflow.execute",
         "content.create-audio",
         "file.copy",

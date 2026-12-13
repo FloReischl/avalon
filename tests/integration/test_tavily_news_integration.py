@@ -35,7 +35,7 @@ def test_tavily_news_search_happy_path() -> None:
     assert all(
         isinstance(result.title, str)
         and isinstance(result.url, str)
-        and isinstance(result.teaser, str)
+        and isinstance(result.snippet, str)
         and isinstance(result.published_date, str)
         for result in results
     )

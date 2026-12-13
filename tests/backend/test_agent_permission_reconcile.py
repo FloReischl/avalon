@@ -1,4 +1,6 @@
 from pathlib import Path
+from datetime import datetime, timedelta
+import asyncio
 
 import pytest
 from sqlalchemy import select
@@ -66,6 +68,53 @@ def test_reconcile_creates_catalog_and_permission_set(repository) -> None:
     with session_factory() as session:
         assert session.scalar(select(PermissionCatalog).where(PermissionCatalog.context == "web"))
         assert session.scalar(select(Agent).where(Agent.key == "podcast"))
+
+
+def test_web_capabilities_share_reconciled_permission_and_grant(tmp_path, monkeypatch) -> None:
+    from avalon.backend.authorization.exceptions import PermissionDenied
+    from avalon.backend.mcp.security import current_agent_id, current_non_interactive
+    from avalon.backend.mcp.server import create_mcp_server
+    import avalon.backend.mcp.server as mcp_server_module
+
+    path = tmp_path / "avalon.sqlite"
+    run_migrations(path)
+    engine = create_database_engine(path)
+    repository = AuthorizationRepository(create_session_factory(engine))
+    repository.reconcile_agents_permissions(_config([
+        _permission(scope=["duckduckgo.com"]), _permission(key="get_content")
+    ]))
+    repository.reconcile_agents_permissions(_config([_permission()]))
+    agent_id = repository.get_agent_by_key("podcast").id
+    permission = repository.get_permission_set(agent_id, "web", "search")
+
+    class Search:
+        async def search(self, keywords, mode, timelimit, unseen):
+            return [{"title": keywords, "url": "https://example.test", "snippet": "Found"}]
+
+    class Content:
+        async def get_content(self, url):
+            return {"url": url, "content": "Article", "truncated": False}
+
+    monkeypatch.setattr(mcp_server_module, "create_database_engine", lambda: create_database_engine(path))
+    server = create_mcp_server(web_search_service=Search(), web_content_service=Content())
+    agent_token = current_agent_id.set(agent_id)
+    interactive_token = current_non_interactive.set(True)
+    try:
+        for name, arguments in (("web.serp_search", {"keywords": "Avalon"}),
+                                ("web.httpx_fetch", {"url": "https://example.test"})):
+            with pytest.raises(PermissionDenied):
+                asyncio.run(server.call_tool(name, arguments))
+        now = datetime.now()
+        repository.create_grant(permission.id, now - timedelta(seconds=1), now + timedelta(hours=1), None)
+        search = asyncio.run(server.call_tool("web.serp_search", {"keywords": "Avalon"}))
+        content = asyncio.run(server.call_tool("web.httpx_fetch", {"url": "https://example.test"}))
+        assert search.structured_content["result"][0]["title"] == "Avalon"
+        assert content.structured_content["content"] == "Article"
+        assert repository.get_permission_set(agent_id, "web", "get_content") is None
+    finally:
+        current_non_interactive.reset(interactive_token)
+        current_agent_id.reset(agent_token)
+        engine.dispose()
 
 
 def test_reconcile_updates_in_place_and_is_idempotent(repository) -> None:

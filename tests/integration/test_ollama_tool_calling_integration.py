@@ -38,12 +38,12 @@ _QWEN_TOOL_LOOP_CASES = (
 _TOOL_QUERY = "Avalon Tool Calling Integration Test"
 _FAKE_RESULT_TITLE = "Avalon Tool-Test"
 _TOOL_PROMPT = (
-    "Rufe zwingend genau einmal das Tool web.search mit der Query "
+    "Rufe zwingend genau einmal das Tool web.serp_search mit der Query "
     f"'{_TOOL_QUERY}' auf. Nachdem du das Ergebnis erhalten hast, antworte in "
     "einem kurzen vollständigen deutschen Satz, der dessen Titel nennt. Gib "
     "niemals JSON oder das unveränderte Toolresultat aus."
 )
-_WEB_SEARCH_TOOL = {"type": "function", "function": {"name": "web.search", "description": "", "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}}
+_WEB_SEARCH_TOOL = {"type": "function", "function": {"name": "web.serp_search", "description": "", "parameters": {"type": "object", "properties": {"keywords": {"type": "string"}}, "required": ["keywords"]}}}
 
 
 def _integration_enabled() -> bool:
@@ -112,8 +112,8 @@ def _assert_expected_call(response: dict[str, object], model: str) -> None:
     )
     function = calls[0].get("function") if isinstance(calls[0], dict) else None
     assert isinstance(function, dict), f"{model} returned an invalid tool call: {calls[0]!r}"
-    assert function.get("name") == "web.search"
-    assert function.get("arguments") == {"query": _TOOL_QUERY}
+    assert function.get("name") == "web.serp_search"
+    assert function.get("arguments") == {"keywords": _TOOL_QUERY}
 
 
 @pytest.mark.asyncio
@@ -138,8 +138,8 @@ class _FakeMcpClient:
         return [_WEB_SEARCH_TOOL]
 
     async def call_tool(self, name, arguments) -> list[dict[str, str]]:
-        assert (name, arguments) == ("web.search", {"query": _TOOL_QUERY})
-        self.queries.append(arguments["query"])
+        assert (name, arguments) == ("web.serp_search", {"keywords": _TOOL_QUERY})
+        self.queries.append(arguments["keywords"])
         return [
             {
                 "title": _FAKE_RESULT_TITLE,

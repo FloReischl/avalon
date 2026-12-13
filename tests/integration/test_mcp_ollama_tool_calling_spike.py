@@ -34,7 +34,7 @@ _MODELS = (
 )
 _QUERY = "Avalon MCP Tool Calling Spike eindeutige Testsuche"
 _PROMPT = (
-    "Du musst zur Beantwortung zwingend genau einmal das Tool web.search mit "
+    "Du musst zur Beantwortung zwingend genau einmal das Tool web.serp_search mit "
     f"der Query '{_QUERY}' aufrufen. Nach dem Toolresultat antworte bitte mit "
     "einem kurzen natürlichen deutschen Satz. Gib weder JSON noch einen "
     "weiteren Toolaufruf aus."
@@ -96,9 +96,9 @@ def _assert_web_search_call(response: dict[str, object], model: str) -> dict[str
     assert isinstance(call, dict), f"{model} returned an invalid tool call: {call!r}"
     function = call.get("function")
     assert isinstance(function, dict), f"{model} returned an invalid function: {call!r}"
-    assert function.get("name") == "web.search", f"{model} selected {function.get('name')!r}"
-    assert function.get("arguments") == {"query": _QUERY}, (
-        f"{model} returned invalid web.search arguments: {function.get('arguments')!r}"
+    assert function.get("name") == "web.serp_search", f"{model} selected {function.get('name')!r}"
+    assert function.get("arguments") == {"keywords": _QUERY}, (
+        f"{model} returned invalid web.serp_search arguments: {function.get('arguments')!r}"
     )
     return call
 
@@ -137,10 +137,10 @@ async def test_mcp_web_search_round_trip_with_local_model(
         tools_response = await client.list_tools()
         tools = getattr(tools_response, "tools", None)
         assert isinstance(tools, list), f"MCP tools/list returned no tool list: {tools_response!r}"
-        web_tool = next((tool for tool in tools if getattr(tool, "name", None) == "web.search"), None)
-        assert web_tool is not None, "MCP tools/list did not expose web.search"
+        web_tool = next((tool for tool in tools if getattr(tool, "name", None) == "web.serp_search"), None)
+        assert web_tool is not None, "MCP tools/list did not expose web.serp_search"
         ollama_tool = _tool_to_ollama_definition(web_tool)
-        print(f"\n[{model}] MCP tools/list web.search schema:\n{json.dumps(ollama_tool, ensure_ascii=False, indent=2)}")
+        print(f"\n[{model}] MCP tools/list web.serp_search schema:\n{json.dumps(ollama_tool, ensure_ascii=False, indent=2)}")
 
         messages: list[dict[str, object]] = [{"role": "user", "content": _PROMPT}]
         executed_calls: dict[str, str] = {}
@@ -164,7 +164,7 @@ async def test_mcp_web_search_round_trip_with_local_model(
                 assert not content.lstrip().startswith(("{", "[")), (
                     f"{model} returned JSON instead of a natural-language final response: {content!r}"
                 )
-                assert step > 1, f"{model} answered without calling web.search"
+                assert step > 1, f"{model} answered without calling web.serp_search"
                 print(f"[{model}] final answer: {content}")
                 return
 
@@ -174,15 +174,15 @@ async def test_mcp_web_search_round_trip_with_local_model(
             if key not in executed_calls:
                 function = call["function"]
                 assert isinstance(function, dict)
-                result = await client.call_tool("web.search", function["arguments"])
+                result = await client.call_tool("web.serp_search", function["arguments"])
                 assert result.is_error is False, f"MCP tools/call failed: {result!r}"
                 result_content = json.dumps(
                     result.model_dump(mode="json", exclude_none=True), ensure_ascii=False
                 )
                 executed_calls[key] = result_content
-                print(f"[{model}] MCP tools/call web.search result: {result_content}")
+                print(f"[{model}] MCP tools/call web.serp_search result: {result_content}")
             else:
-                print(f"[{model}] repeated identical web.search call; reusing prior MCP result")
+                print(f"[{model}] repeated identical web.serp_search call; reusing prior MCP result")
             messages.append({"role": "tool", "content": executed_calls[key]})
 
     pytest.fail(f"{model} repeated tool calls without producing a final answer")
