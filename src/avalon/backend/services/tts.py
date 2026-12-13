@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import uuid4
+
+import anyio
 
 from avalon.backend.tts.base import TextToSpeech
 
@@ -19,6 +22,12 @@ class TtsResult:
 
     playback_id: str
     audio: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class TtsStreamResult:
+    playback_id: str
+    audio: AsyncIterator[bytes]
 
 
 class TtsService:
@@ -80,6 +89,45 @@ class TtsService:
             audio=audio,
         )
 
+    async def synthesize_streaming(self, text: str, voice: str) -> TtsStreamResult:
+        """Reserve the engine for a streaming synthesis."""
+        if not text.strip():
+            raise ValueError("TTS text must not be empty.")
+        async with self._state_lock:
+            if self._synthesis_active:
+                raise TtsBusyError("TTS synthesis is already active.")
+            self._synthesis_active = True
+            playback_id = uuid4().hex
+            self._active_playback_id = playback_id
+            self._cancel_idle_unload()
+
+        async def stream() -> AsyncIterator[bytes]:
+            completed = False
+            failed = False
+            engine_stream = None
+            try:
+                engine_stream = self._engine.synthesize_streaming(text, voice)
+                async for audio in engine_stream:
+                    yield audio
+                completed = True
+            except Exception:
+                failed = True
+                raise
+            finally:
+                with anyio.CancelScope(shield=True):
+                    try:
+                        if engine_stream is not None:
+                            await engine_stream.aclose()
+                    finally:
+                        async with self._state_lock:
+                            self._synthesis_active = False
+                            if not completed and not failed and self._active_playback_id == playback_id:
+                                self._active_playback_id = None
+                            if self._active_playback_id is None:
+                                self._schedule_idle_unload()
+
+        return TtsStreamResult(playback_id=playback_id, audio=stream())
+
     async def playback_ended(self, playback_id: str) -> None:
         """Start the idle countdown only for the currently active playback."""
         async with self._state_lock:
@@ -87,7 +135,8 @@ class TtsService:
                 return
 
             self._active_playback_id = None
-            self._schedule_idle_unload()
+            if not self._synthesis_active:
+                self._schedule_idle_unload()
 
     def _cancel_idle_unload(self) -> None:
         task = self._idle_unload_task

@@ -176,3 +176,77 @@ async def test_unload_stops_engine_immediately_on_backend_shutdown() -> None:
     await service.unload()
 
     assert engine.unload_count == 1
+
+
+@pytest.mark.asyncio
+async def test_stream_holds_engine_until_closed_and_releases_on_cancel() -> None:
+    started = asyncio.Event()
+    closed = asyncio.Event()
+
+    class StreamingEngine(FakeTextToSpeech):
+        async def synthesize_streaming(self, text: str, voice: str):
+            try:
+                started.set()
+                await asyncio.Event().wait()
+                yield b"audio"
+            finally:
+                closed.set()
+
+    service = TtsService(StreamingEngine())
+    result = await service.synthesize_streaming("Hallo", "luise")
+    pending = asyncio.create_task(anext(result.audio))
+    await started.wait()
+    with pytest.raises(TtsBusyError):
+        await service.synthesize_streaming("Andere", "luise")
+    pending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await pending
+    assert closed.is_set()
+    next_result = await service.synthesize_streaming("Andere", "luise")
+    next_task = asyncio.create_task(anext(next_result.audio))
+    await asyncio.sleep(0)
+    next_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await next_task
+    await service.unload()
+
+
+@pytest.mark.asyncio
+async def test_stream_completion_waits_for_matching_playback_end() -> None:
+    class StreamingEngine(FakeTextToSpeech):
+        async def synthesize_streaming(self, text: str, voice: str):
+            yield b"one"
+            yield b"two"
+
+    engine = StreamingEngine()
+    service = TtsService(engine, idle_unload_seconds=0.01)
+    result = await service.synthesize_streaming("Hallo", "luise")
+    assert [audio async for audio in result.audio] == [b"one", b"two"]
+    await service.playback_ended("stale")
+    await asyncio.sleep(0.03)
+    assert engine.unload_count == 0
+    await service.playback_ended(result.playback_id)
+    await asyncio.sleep(0.03)
+    assert engine.unload_count == 1
+
+
+@pytest.mark.asyncio
+async def test_stream_yields_before_synthesis_finishes() -> None:
+    release = asyncio.Event()
+
+    class StreamingEngine(FakeTextToSpeech):
+        async def synthesize_streaming(self, text: str, voice: str):
+            yield b"first"
+            await release.wait()
+            yield b"second"
+
+    service = TtsService(StreamingEngine())
+    result = await service.synthesize_streaming("Hallo", "luise")
+    assert await anext(result.audio) == b"first"
+    assert not release.is_set()
+    release.set()
+    assert await anext(result.audio) == b"second"
+    with pytest.raises(StopAsyncIteration):
+        await anext(result.audio)
+    await service.playback_ended(result.playback_id)
+    await service.unload()

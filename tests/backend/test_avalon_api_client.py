@@ -1,5 +1,6 @@
 import asyncio
 import json
+import struct
 
 import httpx
 import pytest
@@ -12,6 +13,7 @@ from avalon.client.avalon_api.schemas import (
     ChatRequest,
     RenameChatRequest,
     ScheduledTaskRequest,
+    TtsRequest,
     WorkflowAgentMessageRequest,
     WorkflowConfirmationRequest,
     WorkflowRuntimeUpdateRequest,
@@ -20,6 +22,60 @@ from avalon.client.avalon_api.schemas import (
 
 def run(coro):
     return asyncio.run(coro)
+
+
+def test_tts_stream_reads_fragmented_frames_and_releases_playback():
+    seen = []
+    payload = struct.pack("!I", 3) + b"one" + struct.pack("!I", 3) + b"two" + struct.pack("!I", 0)
+
+    class Blocks(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for byte in payload:
+                yield bytes([byte])
+
+    async def handler(request):
+        seen.append(request)
+        if request.url.path.endswith("/streaming"):
+            return httpx.Response(200, headers={"X-Avalon-TTS-Playback-ID": "abc"}, stream=Blocks())
+        return httpx.Response(204)
+
+    async def exercise():
+        client = AvalonClient(base_url="http://example.test")
+        await client.http._http.aclose()
+        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        assert [chunk async for chunk in client.api.tts.synthesize_streaming(TtsRequest(text="Hallo"))] == [b"one", b"two"]
+        await client.close()
+
+    run(exercise())
+    assert seen[0].url.path == "/api/v1/tts/streaming"
+    assert seen[1].url.path == "/api/v1/tts/playback-ended"
+    assert json.loads(seen[1].content) == {"playback_id": "abc"}
+
+
+def test_tts_stream_error_is_reported_after_received_audio():
+    detail = b"model failed"
+    payload = struct.pack("!I", 3) + b"one" + struct.pack("!II", 0xffffffff, len(detail)) + detail
+    seen = []
+
+    async def handler(request):
+        seen.append(request.url.path)
+        if request.url.path.endswith("/streaming"):
+            return httpx.Response(200, headers={"X-Avalon-TTS-Playback-ID": "abc"}, content=payload)
+        return httpx.Response(204)
+
+    async def exercise():
+        client = AvalonClient(base_url="http://example.test")
+        await client.http._http.aclose()
+        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        received = []
+        with pytest.raises(RuntimeError, match="model failed"):
+            async for chunk in client.api.tts.synthesize_streaming(TtsRequest(text="Hallo")):
+                received.append(chunk)
+        assert received == [b"one"]
+        await client.close()
+
+    run(exercise())
+    assert seen[-1] == "/api/v1/tts/playback-ended"
 
 
 def test_typed_api_methods_send_paths_parameters_and_models():
