@@ -148,13 +148,16 @@ def test_audio_voice_and_typed_news_are_preserved(monkeypatch) -> None:
     from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
 
     client = workflow_client()
-    call = AsyncMock(side_effect=[None, {"result": [{"title": "News", "url": "https://example.test", "teaser": "Text", "published_date": None, "score": 1}]}, {"result": [{"url": "https://example.test", "content": "Article"}]}])
+    call = AsyncMock(side_effect=[None, {"result": [{"title": "News", "url": "https://example.test", "snippet": "Text", "published_date": None, "score": 1}]}, {"result": [{"url": "https://example.test", "content": "Article"}]}])
     monkeypatch.setattr(client._avalon.http, "request_mcp_json", call)
     asyncio.run(client.create_audio("Hallo", Path("/tmp/test.mp3"), "luise"))
     news = asyncio.run(client.web_news_search("topic"))
     content = asyncio.run(client.web_news_get_content("https://example.test", "topic"))
     assert call.await_args_list[0].args == ("call_tool", "content.create-audio", {"content": "Hallo", "output_file": "/tmp/test.mp3", "voice": "luise"})
+    assert call.await_args_list[1].args == ("call_tool", "news.ai_search", {"query": "topic", "days": 1, "max_results": 5})
+    assert call.await_args_list[2].args == ("call_tool", "news.ai_fetch", {"urls": ["https://example.test"], "query": "topic"})
     assert isinstance(news[0], NewsSearchResult)
+    assert news[0].snippet == "Text"
     assert isinstance(content[0], NewsContentResponse)
 
 

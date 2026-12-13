@@ -6,6 +6,7 @@ from .file import FileClient
 from .mail import MailClient
 from .memories import MemoriesClient
 from .music import MusicClient
+from .news import NewsClient
 from .web import WebClient
 from .workflow import WorkflowClient
 
@@ -30,5 +31,6 @@ class AvalonMcpClient:
         self.mail = MailClient(http)
         self.memories = MemoriesClient(http)
         self.music = MusicClient(http)
+        self.news = NewsClient(http)
         self.web = WebClient(http)
         self.workflow = WorkflowClient(http)

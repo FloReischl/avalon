@@ -80,15 +80,15 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
 
             # get web content from url
             article = await workflow.call_tool(
-                "web.get_content",
+                "web.httpx_fetch",
                 {"url": url},
             )
             if not isinstance(article, dict):
-                raise RuntimeError("web.get_content returned no structured result.")
+                raise RuntimeError("web.httpx_fetch returned no structured result.")
 
             content = article.get("content")
             if not isinstance(content, str) or not content:
-                raise RuntimeError("web.get_content returned no article content.")
+                raise RuntimeError("web.httpx_fetch returned no article content.")
 
             # create podcast text
             workflow.log(f"[{index}/{len(urls)}] generating podcast text")

@@ -13,8 +13,8 @@ from avalon.backend.services.tool_runner import ToolRunner
 
 TOOL_CALL = {
     "function": {
-        "name": "web.search",
-        "arguments": {"query": "Avalon"},
+        "name": "web.serp_search",
+        "arguments": {"keywords": "Avalon"},
     }
 }
 
@@ -43,7 +43,7 @@ class FakeMcpClient:
         self.calls: list[tuple[str, dict[str, object]]] = []
 
     async def list_tools(self) -> list[dict[str, object]]:
-        return [{"type": "function", "function": {"name": "web.search"}}]
+        return [{"type": "function", "function": {"name": "web.serp_search"}}]
 
     async def call_tool(
         self, name: str, arguments: dict[str, object]
@@ -123,7 +123,7 @@ async def test_stream_response_continues_after_tool_call() -> None:
         "Gefunden: ",
         "Avalon.",
     ]
-    assert client.calls == [("web.search", {"query": "Avalon"})]
+    assert client.calls == [("web.serp_search", {"keywords": "Avalon"})]
 
     second_request = runtime.requests[1]
     assert second_request[-2] == {
@@ -198,7 +198,7 @@ async def test_persists_complete_successful_web_search_response(repository) -> N
     stored = messages[0]
     assert isinstance(stored, TechnicalMessage)
     assert (stored.type, stored.tool, stored.display, stored.context) == (
-        "tool_result", "web.search", False, True
+        "tool_result", "web.serp_search", False, True
     )
     assert json.loads(stored.messages) == result
 
@@ -206,12 +206,12 @@ async def test_persists_complete_successful_web_search_response(repository) -> N
 @pytest.mark.asyncio
 async def test_persists_each_distinct_web_search_in_order(repository) -> None:
     chat = repository.create_chat("Search")
-    second_call = {"function": {"name": "web.search", "arguments": {"query": "Docs"}}}
+    second_call = {"function": {"name": "web.serp_search", "arguments": {"keywords": "Docs"}}}
 
     class Client(FakeMcpClient):
         async def call_tool(self, name, arguments):
             self.calls.append((name, arguments))
-            return {"query": arguments["query"], "url": f"https://example.test/{arguments['query']}"}
+            return {"query": arguments["keywords"], "url": f"https://example.test/{arguments['keywords']}"}
 
     runtime = FakeRuntime([
         [{"tool_calls": [TOOL_CALL]}],
@@ -232,7 +232,7 @@ async def test_persists_each_distinct_web_search_in_order(repository) -> None:
 @pytest.mark.asyncio
 async def test_does_not_persist_other_tools_or_mcp_error_results(repository) -> None:
     chat = repository.create_chat("Search")
-    other_call = {"function": {"name": "web.get_content", "arguments": {"url": "https://example.test"}}}
+    other_call = {"function": {"name": "web.httpx_fetch", "arguments": {"url": "https://example.test"}}}
     runtime = FakeRuntime([
         [{"tool_calls": [other_call]}],
         [{"tool_calls": [TOOL_CALL]}],

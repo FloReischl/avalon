@@ -78,7 +78,7 @@ class ToolRunner:
                         result = await client.call_tool(name, arguments)
                     except Exception as exc:
                         raise RuntimeError("MCP tools/call failed.") from exc
-                    if name == "web.search" and not self._is_error_result(result):
+                    if name == "web.serp_search" and not self._is_error_result(result):
                         self._persist_web_search_result(chat_id, result)
                     tool_result_cache[cache_key] = result
                 tool_messages.append(
@@ -120,7 +120,7 @@ class ToolRunner:
         self._repository.add_technical_message(
             chat_id,
             type="tool_result",
-            tool="web.search",
+            tool="web.serp_search",
             display=False,
             context=True,
             messages=json.dumps(result, ensure_ascii=False),

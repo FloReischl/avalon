@@ -184,14 +184,14 @@ class AvalonWorkflowClient:
         )
 
     async def web_news_search(self, query: str, max_results: int = 5, days: int = 1) -> list[NewsSearchResult]:
-        return await self._avalon.mcp.web.news_search(
+        return await self._avalon.mcp.news.ai_search(
             query, days, max_results, timeout=self._timeout
         )
 
     async def web_news_get_content(self, urls: str | list[str], query: str = "") -> list[NewsContentResponse]:
         if isinstance(urls, str):
             urls = [urls]
-        return await self._avalon.mcp.web.news_get_content(
+        return await self._avalon.mcp.news.ai_fetch(
             urls, query, timeout=self._timeout
         )
 

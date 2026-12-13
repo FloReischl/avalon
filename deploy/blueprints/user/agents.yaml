@@ -128,13 +128,6 @@ agents:
       context: web
       key: search
     permission_set:
-      scope: ["duckduckgo.com"]
-      validity_type: duration
-      default_expiry: 36000
-  - permission_catalog:   # web.get_content
-      context: web
-      key: get_content
-    permission_set:
       validity_type: duration
       default_expiry: 36000
   - permission_catalog:
@@ -278,13 +271,6 @@ agents:
   - permission_catalog:   # web.search
       context: web
       key: search
-    permission_set:
-      scope: ["duckduckgo.com"]
-      validity_type: duration
-      default_expiry: 36000
-  - permission_catalog:   # web.get_content
-      context: web
-      key: get_content
     permission_set:
       validity_type: duration
       default_expiry: 36000
@@ -430,13 +416,6 @@ agents:
       context: web
       key: search
     permission_set:
-      scope: ["duckduckgo.com"]
-      validity_type: duration
-      default_expiry: 36000
-  - permission_catalog:   # web.get_content
-      context: web
-      key: get_content
-    permission_set:
       validity_type: duration
       default_expiry: 36000
 - name: Dorothea
@@ -546,8 +525,8 @@ agents:
   instructions: |
     <instructions>
       <rules>
-          <rule>Recherchiere Nachrichten mit `web.news_search`.</rule>
-          <rule>Lies relevante Artikel bei Bedarf mit `web.news_get_content`.</rule>
+          <rule>Recherchiere Nachrichten mit `news.ai_search`.</rule>
+          <rule>Lies relevante Artikel bei Bedarf mit `news.ai_fetch`.</rule>
           <rule>Trenne belegte Fakten von Unsicherheiten und nenne Quellen.</rule>
           <rule>Formuliere auf Wunsch für Audio als natürlichen Fließtext.</rule>
       </rules>
