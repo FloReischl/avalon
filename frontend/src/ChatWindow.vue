@@ -9,6 +9,7 @@ import {
 } from "vue";
 
 
+import { StreamingAudio } from "./services/streamingAudio";
 import MarkdownComposer from "./components/MarkdownComposer.vue";
 import MarkdownMessage from "./components/MarkdownMessage.vue";
 import WorkflowDecorator from "./components/WorkflowDecorator.vue";
@@ -1058,11 +1059,9 @@ type MarkdownMessageInstance = {
 const messageRenderers = new Map<number, MarkdownMessageInstance>();
 
 let ttsAbortController: AbortController | undefined;
-let ttsAudio: HTMLAudioElement | undefined;
-let ttsObjectUrl: string | undefined;
+let ttsAudio: StreamingAudio | undefined;
 let ttsPlaybackId: string | undefined;
 let ttsRequestToken = 0;
-let ttsCompletionResolver: (() => void) | undefined;
 let ttsRelease: Promise<void> = Promise.resolve();
 const isTtsWaiting = ref(false);
 
@@ -1072,19 +1071,8 @@ watch(isTtsWaiting, (waiting) => {
 
 function cleanupTtsAudio() {
   isTtsPlaying.value = false;
-  if (ttsAudio) {
-    ttsAudio.onended = null;
-    ttsAudio.onerror = null;
-    ttsAudio.pause();
-    ttsAudio = undefined;
-  }
-  if (ttsObjectUrl) {
-    URL.revokeObjectURL(ttsObjectUrl);
-    ttsObjectUrl = undefined;
-  }
-  const resolve = ttsCompletionResolver;
-  ttsCompletionResolver = undefined;
-  resolve?.();
+  ttsAudio?.stop();
+  ttsAudio = undefined;
 }
 
 function replaceCurrentTts(): Promise<void> {
@@ -1114,13 +1102,16 @@ async function readMessageAloud(index: number) {
   isTtsSynthesizing.value = true;
   isTtsWaiting.value = true;
   errorMessage.value = undefined;
-  let playback: Promise<void> = Promise.resolve();
-  let playbackError: unknown;
   let networkError: unknown;
-  let receiving = true;
-  let queued = 0;
 
   try {
+    const audio = new StreamingAudio((waiting) => {
+      if (requestToken === ttsRequestToken) {
+        isTtsWaiting.value = waiting;
+        isTtsPlaying.value = !waiting;
+      }
+    });
+    ttsAudio = audio;
     await release;
     if (requestToken !== ttsRequestToken) return;
     const message = messages.value[index];
@@ -1139,41 +1130,15 @@ async function readMessageAloud(index: number) {
     try {
       for await (const chunk of readTtsChunks(tts.response)) {
         if (requestToken !== ttsRequestToken) break;
-        queued += 1;
-        playback = playback.then(async () => {
-          if (requestToken !== ttsRequestToken || playbackError) return;
-          isTtsWaiting.value = false;
-          const bytes = new Uint8Array(chunk);
-          ttsObjectUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
-          const audio = new Audio(ttsObjectUrl);
-          ttsAudio = audio;
-          const ended = new Promise<void>((resolve, reject) => {
-            ttsCompletionResolver = resolve;
-            audio.onended = () => resolve();
-            audio.onerror = () => reject(new Error("TTS audio playback failed"));
-          });
-          isTtsPlaying.value = true;
-          await audio.play();
-          await ended;
-          if (requestToken === ttsRequestToken) {
-            cleanupTtsAudio();
-            queued -= 1;
-            if (queued === 0 && receiving) isTtsWaiting.value = true;
-          }
-        }).catch((error) => {
-          playbackError = error;
-          controller.abort();
-        });
+        await audio.add(chunk);
       }
     } catch (error) {
       networkError = error;
-    } finally {
-      receiving = false;
+      controller.abort();
     }
 
-    await playback;
+    await audio.finish();
     if (requestToken !== ttsRequestToken) return;
-    if (playbackError) throw playbackError;
     if (networkError) throw networkError;
   } catch (error) {
     if (requestToken !== ttsRequestToken || (error instanceof DOMException && error.name === "AbortError")) return;

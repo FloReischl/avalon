@@ -252,6 +252,25 @@ describe("ChatWindow", () => {
     streamChatMessageMock.mockReset();
     streamDialogResponseMock.mockReset();
     synthesizeSpeechMock.mockReset();
+    vi.stubGlobal("AudioContext", class {
+      currentTime = 0;
+      destination = {};
+      resume = vi.fn().mockResolvedValue(undefined);
+      close = vi.fn().mockResolvedValue(undefined);
+      decodeAudioData = vi.fn().mockResolvedValue({ duration: 1 });
+      createBufferSource() {
+        const audio = new Audio();
+        const source = {
+          buffer: null,
+          onended: null as (() => void) | null,
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          start: vi.fn(() => { audio.onended = () => source.onended?.(); void audio.play(); }),
+          stop: vi.fn(() => audio.pause()),
+        };
+        return source;
+      }
+    });
     readTtsChunksMock.mockReset();
     readTtsChunksMock.mockImplementation(async function* () { yield new Uint8Array([1]); });
 
