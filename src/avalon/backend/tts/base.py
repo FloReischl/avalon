@@ -11,6 +11,7 @@ _MAPPINGS = {
     "josie": { "tts": "faster_qwen3_tts", "voice": "josie" },
     "luise": { "tts": "faster_qwen3_tts", "voice": "luise_helm" },
     "manfred": { "tts": "faster_qwen3_tts", "voice": "manfred_lehmann" },
+    "peter": { "tts": "faster_qwen3_tts", "voice": "peter_flechtner" },
     "fast": { "tts": "faster_qwen3_tts", "voice": "josie" },
     "podcast": { "tts": "faster_qwen3_tts", "voice": "josie" },
 }
