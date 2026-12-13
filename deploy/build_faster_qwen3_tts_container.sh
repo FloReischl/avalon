@@ -72,9 +72,31 @@ fi
 curl --fail --silent --show-error \
     --header 'Content-Type: application/json' \
     --data '{"text":"Hallo", "voice":"josie"}' \
-    --output "${RESPONSE_FILE}" "${API_URL}/synthesize"
+    --output "${RESPONSE_FILE}" "${API_URL}/synthesize_streaming"
 if [[ ! -s "${RESPONSE_FILE}" ]]; then
     echo "Qwen TTS synthesis response is empty" >&2
     exit 1
 fi
+python3 - "${RESPONSE_FILE}" <<'PY'
+import struct
+import sys
+
+with open(sys.argv[1], "rb") as response:
+    count = 0
+    while True:
+        header = response.read(4)
+        if len(header) != 4:
+            raise RuntimeError("Incomplete Qwen TTS stream")
+        size = struct.unpack("!I", header)[0]
+        if size == 0:
+            if not count:
+                raise RuntimeError("Qwen TTS produced no audio")
+            break
+        if size == 0xffffffff:
+            length = struct.unpack("!I", response.read(4))[0]
+            raise RuntimeError(response.read(length).decode("utf-8"))
+        if len(response.read(size)) != size:
+            raise RuntimeError("Incomplete Qwen TTS audio chunk")
+        count += 1
+PY
 docker stop "${CONTAINER_NAME}"

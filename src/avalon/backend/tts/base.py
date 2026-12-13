@@ -1,6 +1,6 @@
 """Runtime-independent text-to-speech contract."""
 
-from typing import Protocol, Literal
+from typing import AsyncIterator, Protocol, Literal
 
 DEFAULT_VOICE = "default"
 
@@ -29,6 +29,10 @@ class TextToSpeech(Protocol):
 
     async def synthesize(self, text: str, voice: str) -> bytes:
         """Return synthesized speech as WAV bytes."""
+        ...
+
+    def synthesize_streaming(self, text: str, voice: str) -> AsyncIterator[bytes]:
+        """Yield complete WAV chunks in synthesis order."""
         ...
 
     async def unload(self) -> None:

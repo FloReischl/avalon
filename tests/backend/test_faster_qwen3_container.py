@@ -2,6 +2,7 @@
 
 import importlib.util
 from pathlib import Path
+import struct
 from types import ModuleType
 
 import pytest
@@ -23,10 +24,10 @@ def test_container_loads_all_voices_and_synthesizes_wav(
             calls.append((ref_audio, ref_text))
             return ref_audio
 
-        def generate_voice_clone(self, **kwargs: object) -> tuple[list[bytes], int]:
+        def generate_voice_clone_streaming(self, **kwargs: object):
             assert kwargs["language"] == "German"
             assert str(kwargs["voice_clone_prompt"]).endswith("josie.wav")
-            return [b"samples"], 24000
+            yield b"samples", 24000, {}
 
     class FasterModel:
         @classmethod
@@ -65,8 +66,28 @@ def test_container_loads_all_voices_and_synthesizes_wav(
             "neue_stimme": "Text für neue_stimme",
         }
         assert client.get("/health").status_code == 200
-        response = client.post("/synthesize", json={"text": "Hallo", "voice": "josie"})
+        response = client.post("/synthesize_streaming", json={"text": "Hallo", "voice": "josie"})
         assert response.status_code == 200
-        assert response.headers["content-type"] == "audio/wav"
-        assert response.content == b"RIFFsamples"
-        assert client.post("/synthesize", json={"text": "Hallo", "voice": "unknown"}).status_code == 400
+        assert response.headers["content-type"] == "application/octet-stream"
+        assert response.content == struct.pack("!I", 11) + b"RIFFsamples" + struct.pack("!I", 0)
+        assert client.post("/synthesize_streaming", json={"text": "Hallo", "voice": "unknown"}).status_code == 400
+
+        def fail_before(**kwargs):
+            raise RuntimeError("initial failure")
+            yield
+
+        monkeypatch.setattr(module.app.state.runtime.model, "generate_voice_clone_streaming", fail_before)
+        response = client.post("/synthesize_streaming", json={"text": "Hallo", "voice": "josie"})
+        assert response.status_code == 500
+        assert "initial failure" in response.json()["detail"]
+
+        def fail_after(**kwargs):
+            yield b"samples", 24000, {}
+            raise RuntimeError("later failure")
+
+        monkeypatch.setattr(module.app.state.runtime.model, "generate_voice_clone_streaming", fail_after)
+        response = client.post("/synthesize_streaming", json={"text": "Hallo", "voice": "josie"})
+        detail = b"RuntimeError: later failure"
+        assert response.status_code == 200
+        assert response.content == (struct.pack("!I", 11) + b"RIFFsamples"
+                                    + struct.pack("!II", 0xffffffff, len(detail)) + detail)

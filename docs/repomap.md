@@ -700,7 +700,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ### TTS
 
 - Contract `backend/app/tts/base.py:TextToSpeech`; Factory `create_tts_engine`; Lifecycle `TtsService`.
-- `deploy/faster_qwen3_tts/`: CUDA-Container mit `faster-qwen3-tts` und lokal eingebundenem Qwen3-TTS-1.7B-Base-Modell; beim Start werden alle Voice-Clone-Prompts vorbereitet. `GET /health` und `POST /synthesize` liefern Bereitschaft beziehungsweise WAV.
+- `deploy/faster_qwen3_tts/`: CUDA-Container mit `faster-qwen3-tts` und lokal eingebundenem Qwen3-TTS-1.7B-Base-Modell; beim Start werden alle Voice-Clone-Prompts vorbereitet. `GET /health` meldet Bereitschaft; `POST /synthesize_streaming` liefert längenpräfixierte WAV-Chunks.
 - `deploy/build_faster_qwen3_tts_container.sh`: baut und startet den Container mit `tts.faster_qwen3_tts` aus der YAML-Konfiguration, prüft Bereitschaft und die Synthese von „Hallo“ und stoppt ihn anschließend.
 - Endpoints: `POST /api/v1/tts`, `POST /api/v1/tts/playback-ended`; vollständiges WAV, eine Synthese gleichzeitig, keine Queue. Vorlesen verwendet die konfigurierte Stimme des Nachrichtenagenten; Agentenstimmen werden beim Start gegen das Voice-Mapping geprüft. Playback-ID steuert den Idle-Lifecycle; Entladen stoppt den Container.
 - Der Qwen-Adapter entfernt Emojis, zerlegt Text in Abschnitte bis 2000 Zeichen und fügt die WAV-Ergebnisse zusammen. Bei einem fehlgeschlagenen Syntheseaufruf startet er den Container neu und wiederholt den betreffenden Abschnitt einmal.
@@ -797,8 +797,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `backend/app/runtime/llama_cpp.py:LlamaCppRuntime`: geplanter text-only Stub.
 - `backend/app/stt/whisper.py`: `FasterWhisperSttService`, `StreamingPcmChunker`, `AudioChunk`, `merge_transcripts`; Whisper `small` strikt CPU/int8, `de`, beam 5; 10/2-Chunking, serialisierte blockierende Inferenz außerhalb des asyncio-Event-Loops, Lazy-/Idle-Lifecycle und Call-Residency.
 - `backend/app/audio/capture.py`: `CaptureError`, `CapturedAudio`, `_DialogTurnBuffer`, `PipeWireRecorder`; PTT/Dialog über 16-kHz-mono-S16-PCM, laufende volle STT-Fenster an Sink liefern, finalen Tail beim Stop erzeugen; Dialog ignoriert Stille vor Sprache und endet über konfigurierte Nachsprechstille; kein Duration-Limit; Abort/Cleanup und SIGINT→kill.
-- `backend/app/tts/base.py`: `TextToSpeech.synthesize(text, voice)->bytes`, `unload()` und Voice-Mappings; `tts/factory.py` wählt den Qwen-Adapter.
-- `backend/app/tts/faster_qwen3_tts.py`: HTTP-/Docker-Adapter mit Emoji-Filterung, Chunking, WAV-Zusammenführung, Containerstart, Readiness, einmaliger Wiederholung und Unload.
+- `backend/app/tts/base.py`: `TextToSpeech.synthesize(text, voice)->bytes`, `synthesize_streaming`, `unload()` und Voice-Mappings; `tts/factory.py` wählt den Qwen-Adapter.
+- `backend/app/tts/faster_qwen3_tts.py`: HTTP-/Docker-Adapter mit Emoji-Filterung, Text- und Audio-Chunking, WAV-Zusammenführung, Containerstart, Readiness, einmaliger Wiederholung vor Audioausgabe eines Abschnitts und Unload.
 
 ### Frontend
 

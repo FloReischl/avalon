@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import aclosing
+from collections.abc import AsyncIterator
 from io import BytesIO
 import logging
+import struct
 import subprocess
 import time
 import wave
@@ -147,6 +150,9 @@ class FasterQwen3TextToSpeech:
         self._port = port
 
     async def synthesize(self, text: str, voice: str) -> bytes:
+        return _combine_wavs([chunk async for chunk in self.synthesize_streaming(text, voice)])
+
+    async def synthesize_streaming(self, text: str, voice: str) -> AsyncIterator[bytes]:
         text = _remove_emojis(text)
         if not text.strip():
             raise ValueError("TTS text must not be empty.")
@@ -158,17 +164,28 @@ class FasterQwen3TextToSpeech:
         voice_name = get_voice_name(voice)
 
         await self._ensure_ready()
-        wavs = [await self._synthesize_with_retry(chunk, voice_name) for chunk in chunks]
-        return _combine_wavs(wavs)
+        for chunk in chunks:
+            async with aclosing(self._synthesize_with_retry(chunk, voice_name)) as stream:
+                async for audio in stream:
+                    yield audio
 
-    async def _synthesize_with_retry(self, text: str, voice: str) -> bytes:
+    async def _synthesize_with_retry(self, text: str, voice: str) -> AsyncIterator[bytes]:
+        emitted = False
         try:
-            return await self._synthesize_chunk(text, voice)
+            async with aclosing(self._synthesize_chunk(text, voice)) as stream:
+                async for audio in stream:
+                    emitted = True
+                    yield audio
         except Exception:
+            logger.exception("Qwen TTS synthesis failed")
+            if emitted:
+                raise
             try:
                 await self._docker("docker", "restart", _CONTAINER_NAME)
                 await self._wait_until_ready()
-                return await self._synthesize_chunk(text, voice)
+                async with aclosing(self._synthesize_chunk(text, voice)) as stream:
+                    async for audio in stream:
+                        yield audio
             except Exception:
                 logger.exception("Qwen TTS synthesis failed after container restart")
                 raise
@@ -244,10 +261,36 @@ class FasterQwen3TextToSpeech:
                 await asyncio.sleep(1)
         raise RuntimeError("Qwen TTS container did not become ready within 60 seconds.")
 
-    async def _synthesize_chunk(self, text: str, voice: str = "default") -> bytes:
+    async def _synthesize_chunk(self, text: str, voice: str = "default") -> AsyncIterator[bytes]:
         async with httpx.AsyncClient(timeout=None) as client:
-            response = await client.post(self._url("/synthesize"), json={"text": text, "voice": voice})
-            response.raise_for_status()
-        if not response.content:
-            raise RuntimeError("Qwen TTS returned empty audio.")
-        return response.content
+            async with client.stream("POST", self._url("/synthesize_streaming"), json={"text": text, "voice": voice}) as response:
+                if response.is_error:
+                    detail = (await response.aread()).decode("utf-8", errors="replace")
+                    raise RuntimeError(f"Qwen TTS HTTP {response.status_code}: {detail}")
+                iterator = response.aiter_bytes()
+                buffer = bytearray()
+                received_audio = False
+
+                async def read_exact(size: int) -> bytes:
+                    while len(buffer) < size:
+                        try:
+                            buffer.extend(await anext(iterator))
+                        except StopAsyncIteration:
+                            raise RuntimeError("Qwen TTS stream ended unexpectedly.") from None
+                    data = bytes(buffer[:size])
+                    del buffer[:size]
+                    return data
+
+                while True:
+                    size = struct.unpack("!I", await read_exact(4))[0]
+                    if size == 0:
+                        if not received_audio:
+                            raise RuntimeError("Qwen TTS returned empty audio.")
+                        return
+                    if size == 0xFFFFFFFF:
+                        detail_size = struct.unpack("!I", await read_exact(4))[0]
+                        detail = (await read_exact(detail_size)).decode("utf-8", errors="replace")
+                        raise RuntimeError(f"Qwen TTS synthesis failed: {detail}")
+                    audio = await read_exact(size)
+                    received_audio = True
+                    yield audio

@@ -1,8 +1,10 @@
 """Tests for the faster-qwen3-tts adapter."""
 
 from io import BytesIO
+import struct
 import wave
 
+import httpx
 import pytest
 
 from avalon.backend.tts.base import get_tts_engine_name, get_voice_name
@@ -16,6 +18,50 @@ def wav() -> bytes:
         target.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
         target.writeframes(b"\0\0")
     return output.getvalue()
+
+
+@pytest.mark.asyncio
+async def test_stream_reads_partial_http_blocks_and_reports_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    audio = wav()
+    detail = b"model failed"
+    payload = struct.pack("!I", len(audio)) + audio + struct.pack("!II", 0xffffffff, len(detail)) + detail
+
+    class Blocks(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for byte in payload:
+                yield bytes([byte])
+
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, stream=Blocks()))
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original(transport=transport, **kwargs))
+    engine = FasterQwen3TextToSpeech(host="127.0.0.1", port=8000)
+    received = []
+    with pytest.raises(RuntimeError, match="model failed"):
+        async for chunk in engine._synthesize_chunk("Hallo", "josie"):
+            received.append(chunk)
+    assert received == [audio]
+
+
+@pytest.mark.asyncio
+async def test_failure_after_audio_does_not_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = FasterQwen3TextToSpeech(host="127.0.0.1", port=8000)
+    calls = []
+
+    async def stream(text: str, voice: str):
+        yield wav()
+        raise RuntimeError("failed after audio")
+
+    async def docker(*args: str) -> None:
+        calls.append(args)
+
+    monkeypatch.setattr(engine, "_synthesize_chunk", stream)
+    monkeypatch.setattr(engine, "_docker", docker)
+    received = []
+    with pytest.raises(RuntimeError, match="failed after audio"):
+        async for chunk in engine._synthesize_with_retry("Hallo", "josie"):
+            received.append(chunk)
+    assert received == [wav()]
+    assert calls == []
 
 
 @pytest.mark.parametrize("key,voice", [
@@ -45,9 +91,9 @@ async def test_removes_emojis_before_synthesis(monkeypatch: pytest.MonkeyPatch) 
     async def ready() -> None:
         pass
 
-    async def synthesize(text: str, voice: str) -> bytes:
+    async def synthesize(text: str, voice: str):
         calls.append((text, voice))
-        return wav()
+        yield wav()
 
     monkeypatch.setattr(engine, "_ensure_ready", ready)
     monkeypatch.setattr(engine, "_synthesize_chunk", synthesize)
@@ -66,11 +112,11 @@ async def test_retry_restarts_only_failed_chunk(monkeypatch: pytest.MonkeyPatch)
     async def docker(*args: str) -> None:
         calls.append(args)
 
-    async def synthesize(text: str, voice: str) -> bytes:
+    async def synthesize(text: str, voice: str):
         calls.append((text, voice))
         if calls.count((text, voice)) == 1 and text.startswith("b"):
             raise RuntimeError("failed")
-        return wav()
+        yield wav()
 
     monkeypatch.setattr(engine, "_ensure_ready", ready)
     monkeypatch.setattr(engine, "_wait_until_ready", ready)
@@ -88,8 +134,9 @@ async def test_second_failure_is_logged_and_reraised(monkeypatch: pytest.MonkeyP
     engine = FasterQwen3TextToSpeech(host="127.0.0.1", port=8000)
     failures = [RuntimeError("first"), RuntimeError("second")]
 
-    async def synthesize(text: str, voice: str) -> bytes:
+    async def synthesize(text: str, voice: str):
         raise failures.pop(0)
+        yield
 
     async def done(*args: str) -> None:
         pass
@@ -99,7 +146,7 @@ async def test_second_failure_is_logged_and_reraised(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(engine, "_wait_until_ready", done)
     second = failures[1]
     with pytest.raises(RuntimeError) as raised:
-        await engine._synthesize_with_retry("Hallo", "josie")
+        [chunk async for chunk in engine._synthesize_with_retry("Hallo", "josie")]
     assert raised.value is second
     assert "Qwen TTS synthesis failed" in caplog.text
 
@@ -139,8 +186,9 @@ async def test_restart_failure_is_logged_and_reraised(monkeypatch: pytest.Monkey
     engine = FasterQwen3TextToSpeech(host="127.0.0.1", port=8000)
     failure = RuntimeError("restart failed")
 
-    async def synthesize(text: str, voice: str) -> bytes:
+    async def synthesize(text: str, voice: str):
         raise RuntimeError("synthesis failed")
+        yield
 
     async def restart(*args: str) -> None:
         raise failure
@@ -148,6 +196,6 @@ async def test_restart_failure_is_logged_and_reraised(monkeypatch: pytest.Monkey
     monkeypatch.setattr(engine, "_synthesize_chunk", synthesize)
     monkeypatch.setattr(engine, "_docker", restart)
     with pytest.raises(RuntimeError) as raised:
-        await engine._synthesize_with_retry("Hallo", "josie")
+        [chunk async for chunk in engine._synthesize_with_retry("Hallo", "josie")]
     assert raised.value is failure
     assert "Qwen TTS synthesis failed" in caplog.text
