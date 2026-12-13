@@ -57,14 +57,11 @@ class PermissionRegistry:
 
 
 class WebSearchPermission:
-    """Authorize DuckDuckGo web searches represented as query items."""
-
-    _DOMAIN = "duckduckgo.com"
+    """Authorize web searches and content retrieval."""
 
     def allows(self, permission_set: PermissionSet, items: list[object]) -> bool:
-        del items
-        scope = json.loads(permission_set.scope)
-        return isinstance(scope, list) and self._DOMAIN in scope
+        del permission_set, items
+        return True
 
     def check(
         self,
@@ -84,68 +81,27 @@ class WebSearchPermission:
         return True
 
     def format(self, item: object) -> str:
-        if not isinstance(item, dict) or not isinstance(item.get("query"), str):
-            raise ValueError("web.search items require a string query.")
-        return f"Websuche bei DuckDuckGo: {item['query']}"
+        if isinstance(item, dict):
+            if isinstance(item.get("keywords"), str):
+                return f"Websuche bei DuckDuckGo: {item['keywords']}"
+            if isinstance(item.get("url"), str):
+                return f"Webinhalt abrufen: {item['url']}"
+        raise ValueError("web.search items require string keywords or a URL.")
 
     def items(self, arguments: dict[str, object]) -> list[object]:
-        query = arguments.get("query")
-        if not isinstance(query, str):
-            raise ValueError("web.search requires a string query.")
-        return [{"query": query}]
+        for key in ("keywords", "url"):
+            if isinstance(arguments.get(key), str):
+                return [{key: arguments[key]}]
+        raise ValueError("web.search requires string keywords or a URL.")
 
     def approved_arguments(
         self, approved_items: list[object], original_arguments: dict[str, object]
     ) -> dict[str, object] | None:
-        if not approved_items:
-            return None
-        query = approved_items[0]
-        assert isinstance(query, dict)
-        return {**original_arguments, "query": query["query"]}
-
-
-class WebGetContentPermission:
-    """Authorize individual web-content retrieval requests by URL."""
-
-    def allows(self, permission_set: PermissionSet, items: list[object]) -> bool:
-        del permission_set, items
-        return True
-
-    def check(
-        self,
-        permission_set: PermissionSet,
-        grant: PermissionGrant,
-        items: list[object],
-        now: datetime,
-    ) -> bool:
-        if grant.valid_from > now or grant.valid_to <= now:
-            return False
-        if permission_set.validity_type == "range":
-            if grant.range is None:
-                return False
-            return all(item in json.loads(grant.range) for item in items)
-        return True
-
-    def format(self, item: object) -> str:
-        if not isinstance(item, dict) or not isinstance(item.get("url"), str):
-            raise ValueError("web.get_content items require a string URL.")
-        return f"Webinhalt abrufen: {item['url']}"
-
-    def items(self, arguments: dict[str, object]) -> list[object]:
-        url = arguments.get("url")
-        if not isinstance(url, str):
-            raise ValueError("web.get_content requires a string URL.")
-        return [{"url": url}]
-
-    def approved_arguments(
-        self, approved_items: list[object], original_arguments: dict[str, object]
-    ) -> dict[str, object] | None:
-        del original_arguments
         if not approved_items:
             return None
         item = approved_items[0]
         assert isinstance(item, dict)
-        return {"url": item["url"]}
+        return {**original_arguments, **item}
 
 
 class WebNewsPermission:
@@ -462,7 +418,6 @@ def build_permission_registry() -> PermissionRegistry:
     """Build the registry available in the first authorization slice."""
     registry = PermissionRegistry()
     registry.register("web", "search", WebSearchPermission())
-    registry.register("web", "get_content", WebGetContentPermission())
     registry.register("web", "news", WebNewsPermission())
     registry.register("workflow", "execute", WorkflowExecutePermission())
     registry.register("content", "create-audio", ContentCreateAudioPermission())

@@ -38,7 +38,7 @@ class FakeAuthorizationRepository:
 def definition():
     return SimpleNamespace(
         id=7,
-        scope='["duckduckgo.com"]',
+        scope="[]",
         validity_type="duration",
         default_expiry=36_000,
     )
@@ -120,9 +120,12 @@ async def test_workflow_scope_denies_empty_items() -> None:
 
 
 def test_web_content_has_no_static_scope_restriction():
-    permission = build_permission_registry().get("web", "get_content")
+    permission = build_permission_registry().get("web", "search")
 
     assert permission.allows(SimpleNamespace(scope="[]"), [{"url": "https://example.test"}])
+    assert permission.items({"url": "https://example.test"}) == [{"url": "https://example.test"}]
+    assert permission.format({"url": "https://example.test"}) == "Webinhalt abrufen: https://example.test"
+    assert permission.approved_arguments([{"url": "https://example.test"}], {"url": "https://example.test"}) == {"url": "https://example.test"}
 
 
 @pytest.mark.asyncio
@@ -140,14 +143,14 @@ async def test_guard_waits_for_confirmation_and_uses_only_selected_items():
         return "ok"
 
     task = asyncio.create_task(
-        guard.execute(1, "web", "search", [{"query": "Avalon"}], capability)
+        guard.execute(1, "web", "search", [{"keywords": "Avalon"}], capability)
     )
     await asyncio.sleep(0)
     assert captured[0].formatted_items == ["Websuche bei DuckDuckGo: Avalon"]
     manager.confirm(captured[0].id, [0], 3600)
 
     assert await task == "ok"
-    assert executed == [{"query": "Avalon"}]
+    assert executed == [{"keywords": "Avalon"}]
     assert len(repository.created) == 1
 
 
@@ -159,7 +162,7 @@ async def test_guard_denies_without_creating_a_request():
     )
 
     with pytest.raises(PermissionDenied):
-        await guard.execute(1, "web", "search", [{"query": "Avalon"}], lambda _: None)
+        await guard.execute(1, "web", "search", [{"keywords": "Avalon"}], lambda _: None)
 
 
 @pytest.mark.asyncio
@@ -178,7 +181,7 @@ async def test_abort_exception_stops_waiting_guard():
         return "not reached"
 
     task = asyncio.create_task(
-        guard.execute(1, "web", "search", [{"query": "Avalon"}], capability)
+        guard.execute(1, "web", "search", [{"keywords": "Avalon"}], capability)
     )
     await asyncio.sleep(0)
     manager.abort(requests[0].id)

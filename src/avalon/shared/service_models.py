@@ -31,7 +31,7 @@ class NewsSearchResult(BaseModel):
 
     title: str
     url: str
-    teaser: str
+    snippet: str
     published_date: str | None
     score: float
 

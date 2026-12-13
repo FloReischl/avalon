@@ -150,7 +150,11 @@ class AuthorizedMcpServer(MCPServer):
                 if permission_catalog_id is not None
                 else None
             )
-        if name in {"web.news_search", "web.news_get_content"}:
+        if name in {"web.serp_search", "web.httpx_fetch"}:
+            permission_catalog_id = repository.get_permission_catalog_id("web", "search")
+            return (("web", "search", permission_catalog_id)
+                    if permission_catalog_id is not None else None)
+        if name in {"news.ai_search", "news.ai_fetch"}:
             permission_catalog_id = repository.get_permission_catalog_id("web", "news")
             return (
                 ("web", "news", permission_catalog_id)

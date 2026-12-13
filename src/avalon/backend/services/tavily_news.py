@@ -32,7 +32,7 @@ class TavilyNewsService:
             NewsSearchResult(
                 title=result["title"],
                 url=result["url"],
-                teaser=result["content"],
+                snippet=result["content"],
                 published_date=result["published_date"],
                 score=result["score"],
             )

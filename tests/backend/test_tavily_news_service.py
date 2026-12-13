@@ -34,14 +34,14 @@ def test_news_search_forwards_defaults_and_maps_results():
     results = TavilyNewsService(client).news_search("Avalon")
 
     assert results == [
-        NewsSearchResult(title="Keep", url="https://keep", teaser="Teaser", published_date="2026-11-01", score=0.6),
-        NewsSearchResult(title="Threshold", url="https://threshold", teaser="No", published_date="2026-11-01", score=0.5),
-        NewsSearchResult(title="Low", url="https://low", teaser="No", published_date="2026-11-01", score=0.4),
+        NewsSearchResult(title="Keep", url="https://keep", snippet="Teaser", published_date="2026-11-01", score=0.6),
+        NewsSearchResult(title="Threshold", url="https://threshold", snippet="No", published_date="2026-11-01", score=0.5),
+        NewsSearchResult(title="Low", url="https://low", snippet="No", published_date="2026-11-01", score=0.4),
     ]
     assert [result.model_dump() for result in results] == [
-        {"title": "Keep", "url": "https://keep", "teaser": "Teaser", "published_date": "2026-11-01", "score": 0.6},
-        {"title": "Threshold", "url": "https://threshold", "teaser": "No", "published_date": "2026-11-01", "score": 0.5},
-        {"title": "Low", "url": "https://low", "teaser": "No", "published_date": "2026-11-01", "score": 0.4},
+        {"title": "Keep", "url": "https://keep", "snippet": "Teaser", "published_date": "2026-11-01", "score": 0.6},
+        {"title": "Threshold", "url": "https://threshold", "snippet": "No", "published_date": "2026-11-01", "score": 0.5},
+        {"title": "Low", "url": "https://low", "snippet": "No", "published_date": "2026-11-01", "score": 0.4},
     ]
     assert client.calls == [("search", {"query": "Avalon", "topic": "news", "days": 1, "max_results": 10})]
 

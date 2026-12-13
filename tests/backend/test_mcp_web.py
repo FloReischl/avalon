@@ -63,10 +63,10 @@ def test_mcp_server_exposes_music_and_web_tools():
 
     assert [tool.name for tool in asyncio.run(mcp.list_tools())] == [
         "music.play_tracks",
-        "web.search",
-        "web.get_content",
-        "web.news_search",
-        "web.news_get_content",
+        "web.serp_search",
+        "web.httpx_fetch",
+        "news.ai_search",
+        "news.ai_fetch",
         "workflow.execute",
         "content.create-audio",
         "file.copy",
@@ -89,12 +89,23 @@ def test_web_tool_output_schemas_describe_response_fields() -> None:
     register_web_tools(server, FakeWebSearchService(), FakeWebContentService())  # type: ignore[arg-type]
     schemas = {tool.name: tool.output_schema for tool in asyncio.run(server.list_tools())}
 
-    assert set(schemas["web.search"]["$defs"]["WebSearchResult"]["properties"]) == {"title", "url", "snippet"}
-    assert set(schemas["web.get_content"]["properties"]) == {"url", "content", "truncated"}
-    assert set(schemas["web.news_search"]["$defs"]["NewsSearchResult"]["properties"]) == {
-        "title", "url", "teaser", "published_date", "score"
+    assert set(schemas["web.serp_search"]["$defs"]["WebSearchResult"]["properties"]) == {"title", "url", "snippet"}
+    assert set(schemas["web.httpx_fetch"]["properties"]) == {"url", "content", "truncated"}
+    assert set(schemas["news.ai_search"]["$defs"]["NewsSearchResult"]["properties"]) == {
+        "title", "url", "snippet", "published_date", "score"
     }
-    assert set(schemas["web.news_get_content"]["$defs"]["NewsContentResponse"]["properties"]) == {"url", "content"}
+    assert set(schemas["news.ai_fetch"]["$defs"]["NewsContentResponse"]["properties"]) == {"url", "content"}
+
+
+def test_web_tool_input_schemas_use_new_parameters() -> None:
+    server = MCPServer("test")
+    register_web_tools(server, FakeWebSearchService(), FakeWebContentService())
+    schemas = {tool.name: tool.input_schema for tool in asyncio.run(server.list_tools())}
+
+    assert set(schemas["web.serp_search"]["properties"]) == {"keywords", "mode", "timelimit", "unseen"}
+    assert set(schemas["web.httpx_fetch"]["properties"]) == {"url"}
+    assert set(schemas["news.ai_search"]["properties"]) == {"query", "days", "max_results"}
+    assert set(schemas["news.ai_fetch"]["properties"]) == {"urls", "query"}
 
 
 def test_mcp_discovery_filters_only_permission_sets(monkeypatch):
@@ -125,11 +136,11 @@ def test_mcp_discovery_filters_only_permission_sets(monkeypatch):
             FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService()
         )
         tools = asyncio.run(mcp.list_tools())
-        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.search"]
+        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.serp_search", "web.httpx_fetch"]
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.search"]
+    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch"]
     assert lookups == [7]
 
 
@@ -143,7 +154,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
             return {12}
 
         def get_permission_catalog_id(self, context, key):
-            return 12 if (context, key) == ("web", "get_content") else None
+            return 12 if (context, key) == ("web", "search") else None
 
     class FakeEngine:
         def dispose(self):
@@ -162,15 +173,15 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.get_content"]
+    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch"]
 
 
 @pytest.mark.parametrize(
     ("permission_catalog_ids", "expected_tools", "news_allowed"),
     [
-        ({13}, ["web.news_search", "web.news_get_content"], True),
+        ({13}, ["news.ai_search", "news.ai_fetch"], True),
         (set(), [], False),
-        ({11}, ["web.search"], False),
+        ({11}, ["web.serp_search", "web.httpx_fetch"], False),
     ],
 )
 def test_mcp_news_tools_require_the_news_permission(
@@ -227,8 +238,8 @@ def test_mcp_news_tools_require_the_news_permission(
         )
         assert [tool.name for tool in asyncio.run(mcp.list_tools())] == expected_tools
         for name, arguments in (
-            ("web.news_search", {"topic": "Avalon"}),
-            ("web.news_get_content", {"urls": ["https://example.test"], "topic": "Avalon"}),
+            ("news.ai_search", {"query": "Avalon"}),
+            ("news.ai_fetch", {"urls": ["https://example.test"], "query": "Avalon"}),
         ):
             if news_allowed:
                 asyncio.run(mcp.call_tool(name, arguments))
@@ -270,11 +281,17 @@ def test_mcp_call_uses_central_permission_guard(monkeypatch):
     monkeypatch.setattr(mcp_server_module, "create_database_engine", FakeEngine)
     monkeypatch.setattr(mcp_server_module, "create_session_factory", lambda _: object())
     service = FakeWebSearchService()
+    content_service = FakeWebContentService()
     token = current_agent_id.set(7)
     try:
         asyncio.run(
-            create_mcp_server(FakeMusicService(), web_search_service=service, web_content_service=FakeWebContentService()).call_tool(
-                "web.search", {"query": "Avalon"}
+            create_mcp_server(FakeMusicService(), web_search_service=service, web_content_service=content_service).call_tool(
+                "web.serp_search", {"keywords": "Avalon"}
+            )
+        )
+        asyncio.run(
+            create_mcp_server(FakeMusicService(), web_search_service=service, web_content_service=content_service).call_tool(
+                "web.httpx_fetch", {"url": "https://example.test"}
             )
         )
     finally:
@@ -285,12 +302,21 @@ def test_mcp_call_uses_central_permission_guard(monkeypatch):
             7,
             "web",
             "search",
-            [{"query": "Avalon"}],
+            [{"keywords": "Avalon"}],
             "MCP",
             {"permission_catalog_id": 11, "interactive": True},
-        )
+        ),
+        (
+            7,
+            "web",
+            "search",
+            [{"url": "https://example.test"}],
+            "MCP",
+            {"permission_catalog_id": 11, "interactive": True},
+        ),
     ]
     assert service.queries == ["Avalon"]
+    assert content_service.urls == ["https://example.test"]
 
 
 def test_mcp_call_preserves_web_search_options_after_authorization(monkeypatch):
@@ -321,7 +347,7 @@ def test_mcp_call_preserves_web_search_options_after_authorization(monkeypatch):
     try:
         asyncio.run(
             create_mcp_server(FakeMusicService(), web_search_service=service, web_content_service=FakeWebContentService()).call_tool(
-                "web.search", {"query": "Avalon", "mode": "news", "timelimit": "w", "unseen": True}
+                "web.serp_search", {"keywords": "Avalon", "mode": "news", "timelimit": "w", "unseen": True}
             )
         )
     finally:
@@ -366,14 +392,14 @@ def test_web_tool_logs_full_query_and_delegates(caplog):
     register_web_tools(mcp, service, FakeWebContentService())  # type: ignore[arg-type]
 
     with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
-        asyncio.run(mcp.call_tool("web.search", {"query": "Avalon local AI"}))
+        asyncio.run(mcp.call_tool("web.serp_search", {"keywords": "Avalon local AI"}))
 
     assert service.queries == ["Avalon local AI"]
-    record = next(record for record in caplog.records if "tool=web.search" in record.message)
+    record = next(record for record in caplog.records if "tool=web.serp_search" in record.message)
     assert json.loads(record.message.split("request=", 1)[1]) == {
         "mode": "text",
         "timelimit": None,
-        "query": "Avalon local AI",
+        "keywords": "Avalon local AI",
     }
 
 
@@ -383,11 +409,11 @@ def test_web_tool_logs_query_before_provider_error(caplog):
     register_web_tools(mcp, service, FakeWebContentService())  # type: ignore[arg-type]
 
     with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
-        with pytest.raises(Exception, match="Error executing tool web.search"):
-            asyncio.run(mcp.call_tool("web.search", {"query": "Avalon local AI"}))
+        with pytest.raises(Exception, match="Error executing tool web.serp_search"):
+            asyncio.run(mcp.call_tool("web.serp_search", {"keywords": "Avalon local AI"}))
 
     assert service.queries == ["Avalon local AI"]
-    assert any("tool=web.search" in record.message for record in caplog.records)
+    assert any("tool=web.serp_search" in record.message for record in caplog.records)
 
 
 def test_web_get_content_tool_logs_url_and_delegates(caplog):
@@ -396,11 +422,11 @@ def test_web_get_content_tool_logs_url_and_delegates(caplog):
     register_web_tools(mcp, FakeWebSearchService(), service)  # type: ignore[arg-type]
 
     with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
-        asyncio.run(mcp.call_tool("web.get_content", {"url": "https://example.test"}))
+        asyncio.run(mcp.call_tool("web.httpx_fetch", {"url": "https://example.test"}))
 
     assert service.urls == ["https://example.test"]
     record = next(
-        record for record in caplog.records if "tool=web.get_content" in record.message
+        record for record in caplog.records if "tool=web.httpx_fetch" in record.message
     )
     assert json.loads(record.message.split("request=", 1)[1]) == {
         "url": "https://example.test"
@@ -413,7 +439,7 @@ def test_search_rejects_invalid_mcp_parameters(arguments):
     service = FakeWebSearchService()
     register_web_tools(mcp, service, FakeWebContentService())
     with pytest.raises(Exception):
-        asyncio.run(mcp.call_tool("web.search", {"query": "q", **arguments}))
+        asyncio.run(mcp.call_tool("web.serp_search", {"keywords": "q", **arguments}))
     assert service.queries == []
 
 
@@ -431,7 +457,7 @@ def test_search_mcp_result_and_parameters():
 
     mcp = MCPServer("Test")
     register_web_tools(mcp, WebSearchService(provider, history=History()), FakeWebContentService())
-    result = asyncio.run(mcp.call_tool("web.search", {"query": "q", "mode": "news", "timelimit": "w", "unseen": True}))
+    result = asyncio.run(mcp.call_tool("web.serp_search", {"keywords": "q", "mode": "news", "timelimit": "w", "unseen": True}))
     assert calls == [("q", "news", "w")]
     assert result.structured_content == {"result": [{"title": "News", "url": "https://example.test", "snippet": "Body", "source": "Source"}]}
 
@@ -452,19 +478,19 @@ def test_news_tools_log_parameters_and_delegate(caplog):
     mcp = MCPServer("Test")
     register_web_tools(mcp, FakeWebSearchService(), FakeWebContentService(), TavilyNewsService(FakeTavilyClient()))
     with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
-        assert asyncio.run(mcp.call_tool("web.news_search", {"topic": "Avalon", "days": 2, "max_results": 3})).structured_content == {
+        assert asyncio.run(mcp.call_tool("news.ai_search", {"query": "Avalon", "days": 2, "max_results": 3})).structured_content == {
             "result": [{
-                "title": "Avalon", "url": "https://example.test", "teaser": "Teaser",
+                "title": "Avalon", "url": "https://example.test", "snippet": "Teaser",
                 "published_date": None, "score": 0.9,
             }]
         }
-        result = asyncio.run(mcp.call_tool("web.news_get_content", {"urls": ["https://example.test"], "topic": "Avalon"}))
+        result = asyncio.run(mcp.call_tool("news.ai_fetch", {"urls": ["https://example.test"], "query": "Avalon"}))
 
     assert result.structured_content == {"result": [{"url": "https://example.test", "content": "Article"}]}
-    requests = {record.message.split(" request=", 1)[0]: json.loads(record.message.split("request=", 1)[1]) for record in caplog.records if "tool=web.news_" in record.message}
+    requests = {record.message.split(" request=", 1)[0]: json.loads(record.message.split("request=", 1)[1]) for record in caplog.records if "tool=news.ai_" in record.message}
     assert requests == {
-        "tool=web.news_search": {"topic": "Avalon", "days": 2, "max_results": 3},
-        "tool=web.news_get_content": {"urls": ["https://example.test"], "topic": "Avalon"},
+        "tool=news.ai_search": {"query": "Avalon", "days": 2, "max_results": 3},
+        "tool=news.ai_fetch": {"urls": ["https://example.test"], "query": "Avalon"},
     }
 
 
@@ -481,5 +507,5 @@ def test_news_tool_propagates_tavily_errors_as_mcp_errors():
         TavilyNewsService(FailingTavilyClient()),
     )
 
-    with pytest.raises(Exception, match="Error executing tool web.news_search"):
-        asyncio.run(mcp.call_tool("web.news_search", {"topic": "Avalon"}))
+    with pytest.raises(Exception, match="Error executing tool news.ai_search"):
+        asyncio.run(mcp.call_tool("news.ai_search", {"query": "Avalon"}))
