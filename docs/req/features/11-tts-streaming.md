@@ -1,6 +1,6 @@
 # Streaming für Text-to-Speech
 
-Status: Entwurf zur Freigabe
+Status: Implementiert; vollständiger HITL-Test und Abnahme offen
 
 ## Ziel und Umfang
 
@@ -15,7 +15,8 @@ Diese Spezifikation ergänzt `10-faster-qwen3-tts.md` um Streaming. Wo sich Auss
 - `deploy/faster_qwen3_tts` ersetzt seinen bisherigen Synthese-Endpunkt durch `synthesize_streaming`. Die Bereitschaftsprüfung und die Initialisierung des Modells und der Voice-Clone-Prompts bleiben bestehen.
 - Die fixierte Bibliothek `faster-qwen3-tts==0.5.4` stellt `generate_voice_clone_streaming` bereit. Der Service verwendet den vorhandenen vorberechneten Voice-Clone-Prompt, die angeforderte Stimme und Deutsch. Modell und bestehende Versionsfixierungen bleiben unverändert.
 - Die Bibliothek liefert Audio-Chunks mit Sample-Rate und Timing-Informationen. Jeder Audioblock wird als eigenständiges, vollständiges WAV bereitgestellt; Timing-Informationen müssen nicht an Avalon weitergegeben werden. Die WAV-Parameter eines Synthesevorgangs sind miteinander vereinbar.
-- Der Container sendet jedes WAV-Stück unmittelbar nach seiner Erzeugung. Jedes Stück erhält ein Längenpräfix, damit der Empfänger seine Bytes unabhängig von den Grenzen einzelner HTTP-Lesevorgänge vollständig erkennen kann.
+- Der Container sendet jedes WAV-Stück unmittelbar nach seiner Erzeugung. Jedes Stück erhält ein Längenpräfix, damit der Empfänger seine Bytes unabhängig von den Grenzen einzelner HTTP-Lesevorgänge vollständig erkennen kann. Das Framing entspricht dem unten beschriebenen Avalon-API-Vertrag.
+- Bei einem Synthesefehler vor Beginn der Streaming-Antwort protokolliert der Container die Ausnahme und liefert HTTP 500 mit Fehlerdetails. Nach Beginn der Antwort protokolliert er die Ausnahme und sendet stattdessen ein gekennzeichnetes Fehlerpaket mit Details. Der Backend-Adapter protokolliert den empfangenen Fehler.
 - Bei Abbruch der Verbindung wird die laufende Generierung nach Möglichkeit beendet und werden keine weiteren Stücke angefordert. Die technische Umsetzung und die tatsächliche Abbruchlatenz sind zu verifizieren; eine garantierte sofortige Unterbrechung eines bereits laufenden Modellschritts wird nicht vorausgesetzt.
 
 ## Backend und vollständige Synthese
@@ -28,11 +29,12 @@ Diese Spezifikation ergänzt `10-faster-qwen3-tts.md` um Streaming. Wo sich Auss
 
 ## Avalon API und Client
 
-- Ein neuer Streaming-Endpunkt ergänzt den bestehenden TTS-Endpunkt. Er verwendet dieselbe Text- und Agentenauflösung, Stimme und Zugriffskontrolle wie der bestehende Endpunkt. Der bestehende Endpunkt liefert weiterhin ein vollständiges WAV und behält seinen bisherigen Vertrag.
-- Die Streaming-Antwort überträgt vollständige WAV-Stücke fortlaufend in der richtigen Reihenfolge. Jedes Stück erhält ein Längenpräfix; der Empfänger liest die Länge und anschließend die entsprechende Anzahl Bytes. Stückgrenzen sind dadurch unabhängig von HTTP-Transportblöcken. Das reguläre Ende muss eindeutig von einem Fehler während der Übertragung unterscheidbar sein; ein Fehler nach Beginn der Antwort darf nicht als erfolgreicher Abschluss erscheinen.
+- `POST /api/v1/tts/streaming` ergänzt den bestehenden TTS-Endpunkt. Er verwendet denselben Request sowie dieselbe Text- und Agentenauflösung, Stimme und Zugriffskontrolle wie der bestehende Endpunkt. Der bestehende Endpunkt liefert weiterhin ein vollständiges WAV und behält seinen bisherigen Vertrag.
+- Die Streaming-Antwort überträgt vollständige WAV-Stücke fortlaufend in der richtigen Reihenfolge. Jedem Stück gehen vier Bytes Länge als vorzeichenlose Ganzzahl in Netzwerk-Byte-Reihenfolge (Big-Endian) voraus; der Empfänger liest anschließend genau diese Anzahl Bytes. Stückgrenzen sind dadurch unabhängig von HTTP-Transportblöcken.
+- Das Längenpräfix `0` kennzeichnet das reguläre Ende. `0xffffffff` kennzeichnet ein Fehlerpaket; darauf folgen vier Bytes Länge im selben Format und die UTF-8-kodierten Fehlerdetails. Ein vorzeitiges Verbindungsende oder unvollständiges Paket gilt als Fehler, nicht als erfolgreicher Abschluss.
 - Ungültige Anfragen und belegte Synthese werden vor Beginn der Streaming-Antwort entsprechend dem bestehenden API-Verhalten gemeldet, soweit der Fehler zu diesem Zeitpunkt bekannt ist. Spätere Fehler werden über den Streaming-Vertrag erkennbar gemacht und mit technischem Kontext protokolliert.
-- `AvalonClient` erhält eine entsprechende asynchrone Streaming-Methode, die die WAV-Stücke während des Empfangs bereitstellt. Ein vorzeitiges Beenden schließt den Stream und gibt zugehörige Ressourcen frei. Die vorhandenen Client-Methoden bleiben bestehen.
-- Endpunktpfad, genaue Kodierung des Längenpräfixes, Fehlerdarstellung innerhalb des Streams und Client-Signatur werden in der technischen Ausarbeitung festgelegt und vor Implementierung zur Freigabe vorgelegt. Sie müssen die hier beschriebenen Eigenschaften erfüllen und möglichst einfach bleiben.
+- Die Antwort enthält die Playback-ID im bestehenden Header `X-Avalon-TTS-Playback-ID`. Die Wiedergabe wird weiterhin über `POST /api/v1/tts/playback-ended` als beendet gemeldet. Bei noch laufendem Stream wartet diese Meldung auf die Freigabe der Backend-Syntheseressource.
+- `AvalonClient.api.tts.synthesize_streaming(request, *, timeout=None)` stellt die WAV-Stücke während des Empfangs als asynchroner Iterator bereit. Beim Abschluss oder ausdrücklichen Schließen des Iterators schließt der Client den Stream und meldet das Playback-Ende. Die vorhandenen Client-Methoden bleiben bestehen.
 
 ## Frontend
 
