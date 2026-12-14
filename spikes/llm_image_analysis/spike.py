@@ -6,20 +6,26 @@ from urllib.request import Request, urlopen
 
 
 URL = "http://192.168.178.67:11434/api/generate"
-MODEL = "gemma4:12b"
+MODEL = "gemma4:e4b" #"gemma4:12b"
 IMAGE = Path(__file__).with_name("sample1.jpg")
 
 
 def main() -> None:
     image = base64.b64encode(IMAGE.read_bytes()).decode("ascii")
+
+    prompt = "Was steht in der ersten Zeile des weißen Blocks?",
+    #prompt = "Was steht hinter 'Die Beispiele machen den Nutzen für mich klar:'?"
+
     payload = json.dumps(
         {
             "model": MODEL,
-            "prompt": "Was steht in der ersten Zeile des weißen Blocks?",
+            "prompt": prompt,
             "images": [image],
             "stream": False,
         }
     ).encode("utf-8")
+
+    print(f"Prompt: {prompt}")
 
     for run in range(1, 6):
         request = Request(URL, data=payload, headers={"Content-Type": "application/json"})
