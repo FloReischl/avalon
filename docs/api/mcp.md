@@ -1482,6 +1482,207 @@ Search current news through Tavily.
 }
 ```
 
+### `recall_memory`
+
+Search prior Avalon conversations when the user refers to past discussions,
+        decisions, their hardware, projects, configurations or personal preferences
+        absent from the current conversation. Do not call for general knowledge or
+        small talk. Describe the information to retrieve in natural language.
+
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "days_back": {
+      "default": 100,
+      "minimum": -1,
+      "title": "Days Back",
+      "type": "integer"
+    },
+    "max_results": {
+      "default": 5,
+      "minimum": 1,
+      "title": "Max Results",
+      "type": "integer"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "recall_memoryArguments",
+  "type": "object"
+}
+```
+
+### `web.ai_fetch`
+
+Extract web content as Markdown through Tavily.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "urls": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Urls",
+      "type": "array"
+    }
+  },
+  "required": [
+    "urls",
+    "query"
+  ],
+  "title": "ai_fetchArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "$defs": {
+    "AiWebContentResponse": {
+      "description": "Extracted content of one web resource.",
+      "properties": {
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "content"
+      ],
+      "title": "AiWebContentResponse",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/AiWebContentResponse"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "title": "ai_fetchOutput",
+  "type": "object"
+}
+```
+
+### `web.ai_search`
+
+Search the web through Tavily.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "max_results": {
+      "default": 10,
+      "title": "Max Results",
+      "type": "integer"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "title": "ai_searchArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "$defs": {
+    "AiWebSearchResult": {
+      "description": "One Tavily general web search result.",
+      "properties": {
+        "published_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Published Date"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "snippet": {
+          "title": "Snippet",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "snippet",
+        "published_date",
+        "score"
+      ],
+      "title": "AiWebSearchResult",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "result": {
+      "items": {
+        "$ref": "#/$defs/AiWebSearchResult"
+      },
+      "title": "Result",
+      "type": "array"
+    }
+  },
+  "required": [
+    "result"
+  ],
+  "title": "ai_searchOutput",
+  "type": "object"
+}
+```
+
 ### `web.httpx_fetch`
 
 Fetch a web page or plain-text URL and return its extracted text, limited to 20,000 characters.
@@ -1635,6 +1836,7 @@ Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snip
   "type": "object"
 }
 ```
+
 ### `workflow.execute`
 
 Execute one registered workflow with a JSON payload.

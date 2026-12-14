@@ -10,6 +10,8 @@ from avalon.shared.mail_models import (
 )
 
 from avalon.shared.service_models import (
+    AiWebContentResponse,
+    AiWebSearchResult,
     MemoryResponse,
     MemorySearchResponse,
     MemoryDeletionResponse,

@@ -71,6 +71,8 @@ def test_mcp_responses_are_deserialized_and_dates_serialized():
             "memories.save_memory": {"id": 1, "content": "memory", "category": None, "tags": [], "created_at": "2026-01-02T03:04:05Z", "updated_at": "2026-01-02T03:04:05Z"},
             "memories.search_memories": {"memories": []},
             "memories.update_memory": {"id": 1, "content": "memory", "category": None, "tags": [], "created_at": "2026-01-02T03:04:05Z", "updated_at": "2026-01-02T03:04:05Z"},
+            "web.ai_search": {"result": [{"title": "ai", "url": "https://example.test", "snippet": "text", "published_date": None, "score": 0.9}]},
+            "web.ai_fetch": {"result": [{"url": "https://example.test", "content": "# Text"}]},
             "web.httpx_fetch": {"url": "https://example.test", "content": "text", "truncated": False}, "news.ai_fetch": {"result": [{"url": "https://example.test", "content": "text"}]},
             "news.ai_search": {"result": [{"title": "news", "url": "https://example.test", "snippet": "text", "published_date": None, "score": 0.5}]}, "web.serp_search": {"result": [{"title": "web", "url": "https://example.test", "snippet": "text"}]},
         })
@@ -98,15 +100,19 @@ def test_mcp_responses_are_deserialized_and_dates_serialized():
         assert (await client.news.ai_fetch(["https://example.test"], "topic"))[0].content == "text"
         assert (await client.news.ai_search("topic"))[0].snippet == "text"
         assert (await client.web.serp_search("topic"))[0].title == "web"
+        assert (await client.web.ai_search("topic", 3, timeout=7))[0].published_date is None
+        assert (await client.web.ai_fetch(["https://example.test"], "topic", timeout=8))[0].content == "# Text"
         return transport.calls
 
     calls = run(exercise())
     assert calls[3][2]["since"] == "2026-01-01T00:00:00Z"
-    assert calls[-4:] == [
+    assert calls[-6:] == [
         ("call_tool", "web.httpx_fetch", {"url": "https://example.test"}, None),
         ("call_tool", "news.ai_fetch", {"urls": ["https://example.test"], "query": "topic"}, None),
         ("call_tool", "news.ai_search", {"query": "topic", "days": 1, "max_results": 10}, None),
         ("call_tool", "web.serp_search", {"keywords": "topic", "mode": "text", "timelimit": None, "unseen": False}, None),
+        ("call_tool", "web.ai_search", {"query": "topic", "max_results": 3}, 7),
+        ("call_tool", "web.ai_fetch", {"urls": ["https://example.test"], "query": "topic"}, 8),
     ]
 
 
