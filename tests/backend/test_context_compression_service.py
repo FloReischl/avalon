@@ -1,6 +1,7 @@
 """Compression orchestration with deterministic fake model output."""
 
 import json
+import logging
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import datetime
@@ -35,15 +36,18 @@ class FakeRuntime:
         self.outputs = outputs
         self.prompts: list[list[dict[str, str]]] = []
         self.thinking: list[bool | None] = []
+        self.schemas: list[dict | None] = []
 
     async def generate_text_stream(
         self,
         messages: list[dict[str, str]],
         *,
         think: bool | None = None,
+        response_schema: dict | None = None,
     ) -> AsyncIterator[str]:
         self.prompts.append(messages)
         self.thinking.append(think)
+        self.schemas.append(response_schema)
         output = self.outputs.pop(0)
         if output == "RUNTIME_ERROR":
             raise RuntimeError("offline")
@@ -91,11 +95,13 @@ def compression_service(runtime: FakeRuntime, repository: ChatRepository) -> Con
 async def test_compression_represents_only_unprotected_old_roundtrips(
     repository: ChatRepository,
     compression_settings,
+    caplog,
 ) -> None:
     chat_id = add_roundtrips(repository, 3)
     runtime = FakeRuntime(['{"summaries":["frueher"],"stars":["Ziel"]}'])
 
-    await compression_service(runtime, repository).compress_if_needed(chat_id)
+    with caplog.at_level(logging.DEBUG, logger="avalon.backend.services.context_compression"):
+        await compression_service(runtime, repository).compress_if_needed(chat_id)
 
     chat = repository.get_chat(chat_id)
     assert chat is not None
@@ -113,6 +119,17 @@ async def test_compression_represents_only_unprotected_old_roundtrips(
         in runtime.prompts[0][0]["content"]
     )
     assert runtime.thinking == [False]
+    assert runtime.schemas == [{
+        "type": "object",
+        "properties": {
+            "summaries": {"type": "array", "items": {"type": "string"}},
+            "stars": {"type": "array", "items": {"type": "string"}, "maxItems": 2},
+        },
+        "required": ["summaries", "stars"],
+        "additionalProperties": False,
+    }]
+    assert f"starting compression for chat {chat_id}" in caplog.text
+    assert f'model response for chat {chat_id}: {{"summaries":["frueher"],"stars":["Ziel"]}}' in caplog.text
 
 
 @pytest.mark.asyncio

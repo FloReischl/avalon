@@ -26,11 +26,19 @@ COMPRESSED_CONTEXT_PREFIX = (
 )
 TOOL_RESULT_CONTEXT_PREFIX = "Persistierte MCP-Tool-Response von "
 COMPRESSOR_SYSTEM_PROMPT = """Du verdichtest historischen Chat-Kontext.
-Gib ausschließlich ein JSON-Objekt mit genau diesen Feldern zurück:
-{"summaries":[...],"stars":[...]}
 Sortiere summaries absteigend nach Erhaltenswert. Markiere höchstens zwei
 langfristig besonders wichtige Informationen als stars. Bewahre Fakten,
 Entscheidungen, Absichten und offene Aufgaben. Füge keine Erklärungen hinzu."""
+
+COMPRESSOR_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summaries": {"type": "array", "items": {"type": "string"}},
+        "stars": {"type": "array", "items": {"type": "string"}, "maxItems": 2},
+    },
+    "required": ["summaries", "stars"],
+    "additionalProperties": False,
+}
 
 
 class CompressionValidationError(ValueError):
@@ -248,6 +256,7 @@ class ContextCompressionService:
                 or message.seq < first_protected_seq
             )
         ]
+        logger.info("[compression] starting compression for chat %s", chat_id)
         await self._compress_snapshot(
             chat_id=chat_id,
             expected_version=chat.compression_version,
@@ -292,6 +301,7 @@ class ContextCompressionService:
 
             try:
                 candidate = await self._generate_context(
+                    chat_id,
                     existing,
                     source_messages,
                     max_compressed_chars,
@@ -351,6 +361,7 @@ class ContextCompressionService:
         if estimate_tokens(serialize_messages(active_context)) <= settings.context_compression_trigger_tokens:
             return empty.as_json(), 0
 
+        logger.info("[compression] starting compression for chat %s", chat.id)
         protected_roundtrips = _protected_messages(
             messages,
             settings.context_compression_protected_roundtrips,
@@ -371,7 +382,7 @@ class ContextCompressionService:
             final_protected = [] if include_protected else protected
             max_chars = _available_compression_chars(final_protected, identity)
             try:
-                candidate = await self._generate_context(empty, source_messages, max_chars)
+                candidate = await self._generate_context(chat.id, empty, source_messages, max_chars)
                 candidate = _fit_to_target_budget(
                     candidate, final_protected, identity, max_chars
                 )
@@ -417,6 +428,7 @@ class ContextCompressionService:
 
     async def _generate_context(
         self,
+        chat_id: int,
         existing: CompressedContext,
 
         messages: list[Message],
@@ -449,9 +461,12 @@ class ContextCompressionService:
             async for chunk in self._runtime.generate_text_stream(
                 prompt,
                 think=False,
+                response_schema=COMPRESSOR_RESPONSE_SCHEMA,
             )
         ]
-        return parse_compressed_context("".join(chunks))
+        response = "".join(chunks)
+        logger.debug("[compression] model response for chat %s: %s", chat_id, response)
+        return parse_compressed_context(response)
 
 
 def _fit_to_target_budget(

@@ -26,5 +26,6 @@ class ModelRuntime(Protocol):
         messages: list[dict[str, str]],
         *,
         think: bool | None = None,
+        response_schema: dict | None = None,
     ) -> AsyncIterator[str]:
         ...
