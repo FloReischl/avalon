@@ -176,7 +176,7 @@ class FasterQwen3TextToSpeech:
         except Exception:
             logger.exception("Qwen TTS synthesis failed")
             try:
-                await self._docker("sudo", "-n", "/usr/bin/docker", "restart", _CONTAINER_NAME)
+                await self._docker("/usr/bin/docker", "restart", _CONTAINER_NAME)
                 await self._wait_until_ready()
                 if emitted:
                     raise

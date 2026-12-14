@@ -64,7 +64,7 @@ async def test_failure_after_audio_does_not_retry(monkeypatch: pytest.MonkeyPatc
         async for chunk in engine._synthesize_with_retry("Hallo", "josie"):
             received.append(chunk)
     assert received == [wav()]
-    assert calls == [("sudo", "-n", "/usr/bin/docker", "restart", "avalon-faster-qwen3-tts")]
+    assert calls == [("/usr/bin/docker", "restart", "avalon-faster-qwen3-tts")]
 
 
 @pytest.mark.parametrize("key,voice", [
@@ -127,7 +127,7 @@ async def test_retry_restarts_only_failed_chunk(monkeypatch: pytest.MonkeyPatch)
     assert result.startswith(b"RIFF")
     assert calls.count(("a" * 2000, "josie")) == 1
     assert calls.count(("b" * 100, "josie")) == 2
-    assert calls.count(("sudo", "-n", "/usr/bin/docker", "restart", "avalon-faster-qwen3-tts")) == 1
+    assert calls.count(("/usr/bin/docker", "restart", "avalon-faster-qwen3-tts")) == 1
 
 
 @pytest.mark.asyncio
