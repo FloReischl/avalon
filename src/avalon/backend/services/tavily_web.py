@@ -1,9 +1,14 @@
 """Tavily-backed web search and content extraction."""
 
+import logging
+
 from tavily import TavilyClient
 
 from avalon.backend.secrets_config import get_secrets_config
 from avalon.shared.service_models import AiWebContentResponse, AiWebSearchResult
+
+
+logger = logging.getLogger(__name__)
 
 
 class TavilyWebService:
@@ -18,6 +23,7 @@ class TavilyWebService:
 
     def search(self, query: str, max_results: int = 10) -> list[AiWebSearchResult]:
         response = self._tavily_client.search(query=query, topic="general", max_results=max_results)
+        logger.debug("Tavily web search response: %s", response)
         return [
             AiWebSearchResult(
                 title=result["title"],
@@ -33,6 +39,7 @@ class TavilyWebService:
         response = self._tavily_client.extract(
             urls=urls, query=query, chunks_per_source=3, format="markdown"
         )
+        logger.debug("Tavily web extract response: %s", response)
         if response.get("failed_results"):
             raise ValueError("Tavily could not extract all requested URLs.")
         results = response["results"]

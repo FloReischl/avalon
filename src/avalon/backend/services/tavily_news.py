@@ -1,9 +1,14 @@
 """Tavily-backed services for current news."""
 
+import logging
+
 from tavily import TavilyClient
 
 from avalon.backend.secrets_config import get_secrets_config
 from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
+
+
+logger = logging.getLogger(__name__)
 
 
 class TavilyNewsService:
@@ -28,6 +33,7 @@ class TavilyNewsService:
             days=days,
             max_results=max_results,
         )
+        logger.debug("Tavily news search response: %s", response)
         return [
             NewsSearchResult(
                 title=result["title"],
@@ -47,6 +53,7 @@ class TavilyNewsService:
             query=query,
             chunks_per_source=3,
         )
+        logger.debug("Tavily news extract response: %s", response)
         if response.get("failed_results"):
             raise ValueError("Tavily could not extract all requested URLs.")
 

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -27,7 +28,15 @@ async def main() -> None:
                     f"<content><![CDATA[{candidate.snippet}]]</content>\n</article>\n"
                 )
             prompt += "</articles>"
-            selected = json.loads(await workflow.llm(prompt, context=None))
+            for counter in range(5):
+                try:
+                    raw_response = await workflow.llm(prompt, context=None)
+                    json_response = re.search(r"\{.*\}", raw_response, re.DOTALL).group(0)
+                    selected = json.loads(json_response)
+                    break
+                except Exception:
+                    if counter >= 2:
+                        raise
             title, url = selected["title"], selected["url"]
 
             detail = (await workflow.mcp.news.ai_fetch([url], topic["get_content_query"]))[0]
@@ -45,7 +54,7 @@ async def main() -> None:
             clean_title = title.replace("/", "-").replace("\0", "")
             output_file = Path.home() / "Music/Avalon/Podcasts" / f"{now:%Y-%m-%d} - {clean_title}.mp3"
             await workflow.mcp.content.create_audio(
-                content=spoken, output_file=str(output_file), voice="gabriele"
+                content=spoken, output_file=str(output_file), voice="josie"
             )
 
 
