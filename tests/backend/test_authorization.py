@@ -122,10 +122,11 @@ async def test_workflow_scope_denies_empty_items() -> None:
 def test_web_content_has_no_static_scope_restriction():
     permission = build_permission_registry().get("web", "search")
 
-    assert permission.allows(SimpleNamespace(scope="[]"), [{"url": "https://example.test"}])
-    assert permission.items({"url": "https://example.test"}) == [{"url": "https://example.test"}]
-    assert permission.format({"url": "https://example.test"}) == "Webinhalt abrufen: https://example.test"
-    assert permission.approved_arguments([{"url": "https://example.test"}], {"url": "https://example.test"}) == {"url": "https://example.test"}
+    item = {"capability": "web.httpx_fetch", "arguments": {"url": "https://example.test"}}
+    assert permission.allows(SimpleNamespace(scope="[]"), [item])
+    assert permission.items(item) == [item]
+    assert permission.format(item) == 'web.httpx_fetch: {"url": "https://example.test"}'
+    assert permission.approved_arguments([item], item["arguments"]) == item["arguments"]
 
 
 @pytest.mark.asyncio
@@ -143,14 +144,14 @@ async def test_guard_waits_for_confirmation_and_uses_only_selected_items():
         return "ok"
 
     task = asyncio.create_task(
-        guard.execute(1, "web", "search", [{"keywords": "Avalon"}], capability)
+        guard.execute(1, "web", "search", [{"capability": "web.serp_search", "arguments": {"keywords": "Avalon"}}], capability)
     )
     await asyncio.sleep(0)
-    assert captured[0].formatted_items == ["Websuche bei DuckDuckGo: Avalon"]
+    assert captured[0].formatted_items == ['web.serp_search: {"keywords": "Avalon"}']
     manager.confirm(captured[0].id, [0], 3600)
 
     assert await task == "ok"
-    assert executed == [{"keywords": "Avalon"}]
+    assert executed == [{"capability": "web.serp_search", "arguments": {"keywords": "Avalon"}}]
     assert len(repository.created) == 1
 
 
@@ -162,7 +163,7 @@ async def test_guard_denies_without_creating_a_request():
     )
 
     with pytest.raises(PermissionDenied):
-        await guard.execute(1, "web", "search", [{"keywords": "Avalon"}], lambda _: None)
+        await guard.execute(1, "web", "search", [{"capability": "web.serp_search", "arguments": {"keywords": "Avalon"}}], lambda _: None)
 
 
 @pytest.mark.asyncio
@@ -181,7 +182,7 @@ async def test_abort_exception_stops_waiting_guard():
         return "not reached"
 
     task = asyncio.create_task(
-        guard.execute(1, "web", "search", [{"keywords": "Avalon"}], capability)
+        guard.execute(1, "web", "search", [{"capability": "web.serp_search", "arguments": {"keywords": "Avalon"}}], capability)
     )
     await asyncio.sleep(0)
     manager.abort(requests[0].id)
@@ -310,3 +311,36 @@ async def test_chat_sse_waits_for_authorization_without_emitting_a_second_ui_eve
     assert "event: chat" in await anext(stream)
     assert "event: chunk" in await anext(stream)
     assert "event: done" in await anext(stream)
+
+
+@pytest.mark.asyncio
+async def test_web_range_grant_matches_capability_and_all_supplied_arguments():
+    web_definition = definition()
+    web_definition.validity_type = "range"
+    repository = FakeAuthorizationRepository(web_definition)
+    manager = AuthorizationRequestManager()
+    captured = []
+    guard = PermissionGuard(repository, build_permission_registry(), manager, captured.append)
+    item = {"capability": "web.ai_fetch", "arguments": {"urls": ["https://one", "https://two"], "query": "Klima"}}
+    executed = []
+
+    async def capability(items):
+        executed.extend(items)
+
+    task = asyncio.create_task(guard.execute(1, "web", "search", [item], capability))
+    await asyncio.sleep(0)
+    assert captured[0].formatted_items == ['web.ai_fetch: {"urls": ["https://one", "https://two"], "query": "Klima"}']
+    manager.confirm(captured[0].id, [0], 3600)
+    await task
+    assert executed == [item]
+    saved_range = repository.created[0][3]
+    assert json.loads(saved_range) == [item]
+
+    permission = build_permission_registry().get("web", "search")
+    grant = active_grant()
+    grant.range = saved_range
+    now = datetime.now()
+    assert permission.check(web_definition, grant, [item], now)
+    assert not permission.check(web_definition, grant, [{**item, "capability": "news.ai_fetch"}], now)
+    assert not permission.check(web_definition, grant, [{**item, "arguments": {"urls": ["https://one"], "query": "Klima"}}], now)
+    assert not permission.check(web_definition, grant, [{**item, "arguments": {"urls": ["https://one", "https://two"], "query": "Wetter"}}], now)

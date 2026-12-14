@@ -78,8 +78,8 @@ class ToolRunner:
                         result = await client.call_tool(name, arguments)
                     except Exception as exc:
                         raise RuntimeError("MCP tools/call failed.") from exc
-                    if name == "web.serp_search" and not self._is_error_result(result):
-                        self._persist_web_search_result(chat_id, result)
+                    if name in {"web.serp_search", "web.ai_search"} and not self._is_error_result(result):
+                        self._persist_web_search_result(chat_id, name, result)
                     tool_result_cache[cache_key] = result
                 tool_messages.append(
                     {
@@ -114,13 +114,13 @@ class ToolRunner:
             raise RuntimeError("Invalid Ollama tool call.")
         return name, arguments
 
-    def _persist_web_search_result(self, chat_id: int, result: object) -> None:
+    def _persist_web_search_result(self, chat_id: int, tool: str, result: object) -> None:
         if self._repository is None:
             return
         self._repository.add_technical_message(
             chat_id,
             type="tool_result",
-            tool="web.serp_search",
+            tool=tool,
             display=False,
             context=True,
             messages=json.dumps(result, ensure_ascii=False),

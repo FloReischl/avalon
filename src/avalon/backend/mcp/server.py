@@ -90,7 +90,12 @@ class AuthorizedMcpServer(MCPServer):
                 registry,
                 get_authorization_request_manager(),
             )
-            items = permission.items(arguments)
+            permission_arguments = (
+                {"capability": name, "arguments": arguments}
+                if (permission_context, permission_key) == ("web", "search")
+                else arguments
+            )
+            items = permission.items(permission_arguments)
             capability = super().call_tool
 
             async def authorized_capability(approved_items: list[object]):
@@ -150,7 +155,7 @@ class AuthorizedMcpServer(MCPServer):
                 if permission_catalog_id is not None
                 else None
             )
-        if name in {"web.serp_search", "web.httpx_fetch"}:
+        if name in {"web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"}:
             permission_catalog_id = repository.get_permission_catalog_id("web", "search")
             return (("web", "search", permission_catalog_id)
                     if permission_catalog_id is not None else None)

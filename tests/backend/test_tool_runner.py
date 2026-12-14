@@ -272,3 +272,21 @@ async def test_recall_result_is_available_to_model_but_not_persisted(repository)
     assert [chunk async for chunk in runner.stream_response(chat.agent_id, [], "Recall", chat.id)] == ["Erledigt."]
     assert "geheime historische Details" in runtime.requests[1][-1]["content"]
     assert repository.get_messages(chat.id) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("result, expected", [
+    ({"result": [{"url": "https://example.test"}]}, True),
+    ({"isError": True, "content": [{"type": "text", "text": "failed"}]}, False),
+])
+async def test_persists_only_successful_tavily_web_search(repository, result, expected):
+    chat = repository.create_chat("Tavily search")
+    call = {"function": {"name": "web.ai_search", "arguments": {"query": "Avalon"}}}
+    runtime = FakeRuntime([[{"tool_calls": [call]}], [{"content": "Fertig."}]])
+    runner = ToolRunner(runtime, lambda agent_id, chat_id: FakeMcpClient(result=result), repository)
+    assert [chunk async for chunk in runner.stream_response(1, [], "Chat: Search", chat.id)] == ["Fertig."]
+    messages = repository.get_messages(chat.id)
+    assert len(messages) == int(expected)
+    if expected:
+        assert messages[0].tool == "web.ai_search"
+        assert json.loads(messages[0].messages) == result

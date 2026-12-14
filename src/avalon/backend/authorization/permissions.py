@@ -81,27 +81,23 @@ class WebSearchPermission:
         return True
 
     def format(self, item: object) -> str:
-        if isinstance(item, dict):
-            if isinstance(item.get("keywords"), str):
-                return f"Websuche bei DuckDuckGo: {item['keywords']}"
-            if isinstance(item.get("url"), str):
-                return f"Webinhalt abrufen: {item['url']}"
-        raise ValueError("web.search items require string keywords or a URL.")
+        assert isinstance(item, dict)
+        return f"{item['capability']}: {json.dumps(item['arguments'], ensure_ascii=False)}"
 
     def items(self, arguments: dict[str, object]) -> list[object]:
-        for key in ("keywords", "url"):
-            if isinstance(arguments.get(key), str):
-                return [{key: arguments[key]}]
-        raise ValueError("web.search requires string keywords or a URL.")
+        return [arguments]
 
     def approved_arguments(
         self, approved_items: list[object], original_arguments: dict[str, object]
     ) -> dict[str, object] | None:
+        del original_arguments
         if not approved_items:
             return None
         item = approved_items[0]
         assert isinstance(item, dict)
-        return {**original_arguments, **item}
+        arguments = item["arguments"]
+        assert isinstance(arguments, dict)
+        return arguments
 
 
 class WebNewsPermission:

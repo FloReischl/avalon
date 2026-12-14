@@ -138,11 +138,11 @@ def test_mcp_discovery_filters_only_permission_sets(monkeypatch):
             FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService()
         )
         tools = asyncio.run(mcp.list_tools())
-        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.serp_search", "web.httpx_fetch"]
+        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"]
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch"]
+    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"]
     assert lookups == [7]
 
 
@@ -175,7 +175,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch"]
+    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"]
 
 
 @pytest.mark.parametrize(
@@ -183,7 +183,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
     [
         ({13}, ["news.ai_search", "news.ai_fetch"], True),
         (set(), [], False),
-        ({11}, ["web.serp_search", "web.httpx_fetch"], False),
+        ({11}, ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"], False),
     ],
 )
 def test_mcp_news_tools_require_the_news_permission(
@@ -304,7 +304,7 @@ def test_mcp_call_uses_central_permission_guard(monkeypatch):
             7,
             "web",
             "search",
-            [{"keywords": "Avalon"}],
+            [{"capability": "web.serp_search", "arguments": {"keywords": "Avalon"}}],
             "MCP",
             {"permission_catalog_id": 11, "interactive": True},
         ),
@@ -312,7 +312,7 @@ def test_mcp_call_uses_central_permission_guard(monkeypatch):
             7,
             "web",
             "search",
-            [{"url": "https://example.test"}],
+            [{"capability": "web.httpx_fetch", "arguments": {"url": "https://example.test"}}],
             "MCP",
             {"permission_catalog_id": 11, "interactive": True},
         ),
@@ -511,3 +511,59 @@ def test_news_tool_propagates_tavily_errors_as_mcp_errors():
 
     with pytest.raises(Exception, match="Error executing tool news.ai_search"):
         asyncio.run(mcp.call_tool("news.ai_search", {"query": "Avalon"}))
+
+
+def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
+    import avalon.backend.mcp.web as web_module
+    from avalon.shared.service_models import AiWebContentResponse, AiWebSearchResult
+
+    calls = []
+
+    class FakeEngine:
+        def dispose(self):
+            pass
+
+    class FakeRepository:
+        def __init__(self, _):
+            pass
+
+        def get_permission_catalog_id(self, context, key):
+            return 11 if (context, key) == ("web", "search") else None
+
+    class FakeGuard:
+        def __init__(self, *_):
+            pass
+
+        async def execute(self, _agent, context, key, items, capability, _source, **_kwargs):
+            calls.append((context, key, items))
+            return await capability(items)
+
+    class FakeTavilyWebService:
+        def search(self, query, max_results):
+            assert (query, max_results) == ("Avalon", 4)
+            return [AiWebSearchResult(title="Avalon", url="https://example.test", snippet="Text", published_date=None, score=0.9)]
+
+        def get_content(self, urls, query):
+            assert (urls, query) == (["https://example.test"], "Avalon")
+            return [AiWebContentResponse(url=urls[0], content="# Avalon")]
+
+    monkeypatch.setattr(web_module, "TavilyWebService", FakeTavilyWebService)
+    monkeypatch.setattr(mcp_server_module, "AuthorizationRepository", FakeRepository)
+    monkeypatch.setattr(mcp_server_module, "PermissionGuard", FakeGuard)
+    monkeypatch.setattr(mcp_server_module, "create_database_engine", FakeEngine)
+    monkeypatch.setattr(mcp_server_module, "create_session_factory", lambda _: object())
+    token = current_agent_id.set(7)
+    try:
+        server = create_mcp_server(FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService())
+        search_args = {"query": "Avalon", "max_results": 4}
+        fetch_args = {"urls": ["https://example.test"], "query": "Avalon"}
+        search = asyncio.run(server.call_tool("web.ai_search", search_args))
+        fetch = asyncio.run(server.call_tool("web.ai_fetch", fetch_args))
+    finally:
+        current_agent_id.reset(token)
+    assert search.structured_content["result"][0]["title"] == "Avalon"
+    assert fetch.structured_content["result"][0]["content"] == "# Avalon"
+    assert calls == [
+        ("web", "search", [{"capability": "web.ai_search", "arguments": search_args}]),
+        ("web", "search", [{"capability": "web.ai_fetch", "arguments": fetch_args}]),
+    ]
