@@ -19,11 +19,11 @@ class TavilyNewsService:
         return self._client
 
     def news_search(
-        self, topic: str, days: int = 1, max_results: int = 10
+        self, query: str, days: int = 1, max_results: int = 10
     ) -> list[NewsSearchResult]:
         """Search current news and retain only relevant Tavily results."""
         response = self._tavily_client.search(
-            query=topic,
+            query=query,
             topic="news",
             days=days,
             max_results=max_results,
@@ -40,11 +40,11 @@ class TavilyNewsService:
             # if result["score"] > 0.5
         ]
 
-    def news_get_content(self, urls: list[str], topic: str) -> list[NewsContentResponse]:
+    def news_get_content(self, urls: list[str], query: str) -> list[NewsContentResponse]:
         """Extract every requested article or fail the complete request."""
         response = self._tavily_client.extract(
             urls=urls,
-            query=topic,
+            query=query,
             chunks_per_source=3,
         )
         if response.get("failed_results"):
