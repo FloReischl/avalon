@@ -11,6 +11,8 @@ from typing import Tuple
 from dateutil.relativedelta import relativedelta
 from pathlib import Path
 
+import yaml
+
 from avalon.client import AvalonClient
 from avalon.client.avalon_mcp import BatchCategoryItem
 
@@ -19,6 +21,9 @@ from avalon.workflows import AvalonWorkflowClient, configure_logging
 # ------------------------------------------------------------------------------
 # Workflow Header Configuration
 # ------------------------------------------------------------------------------
+with (Path(__file__).resolve().parents[3] / "deploy/blueprints/user.flo/workflows/gmail-organization.yaml").open() as config_file:
+    workflow_config = yaml.safe_load(config_file)
+
 SOURCE_CATEGORY = "INBOX"
 FALLBACK_CATEGORY = "Unkategorisiert"
 ARCHIVE_AFTER_LABELING:bool = True
@@ -263,21 +268,7 @@ def deduplicate_hierarchical_categories(categories: list[str]) -> list[str]:
 
 
 async def _create_gmail_labels(workflow: AvalonWorkflowClient) -> None:
-    taxonomy_categories = [
-        "Finanzen", "Finanzen/BMW Bank", "Finanzen/C24 Bank", "Finanzen/DKB Bank", "Finanzen/Finanzen Zero",
-        "Finanzen/S Broker", "Finanzen/Scalable", "Finanzen/Sparkasse",
-        "Business", "Business/LinkedIn", "Business/Munich Re",
-        "Privat", "Privat/Geburtstage", "Privat/Oktoberfest", "Privat/Todesfälle",
-        "Wohnung", "Wohnung/Eigentümerversammlungen", "Wohnung/Hausverwaltung",
-        "Versicherungen", "Versicherungen/Haftpflicht", "Versicherungen/Hausrat", "Versicherungen/KFZ", "Versicherungen/Krankenversicherung",
-        "Verträge", "Verträge/ADAC", "Verträge/AI", "Verträge/Fitstar", "Verträge/Klarmobil", "Verträge/Office 365", "Verträge/Telefonika",
-        "Ausgaben", "Ausgaben/MVG", "Ausgaben/Shopping", "Ausgaben/Shopping/Amazon", "Ausgaben/Shopping/Büromaterial", "Ausgaben/Shopping/Outdoor",
-        "Urlaub", "Urlaub/Finnland 2021", "Urlaub/Finnland 2026", "Urlaub/Nepal 2020", "Urlaub/Schweden 2025", "Urlaub/Slowenien 2022",
-        "Werbung", "Werbung/Gutscheine",
-
-        # Root Fallbacks
-        "Wertlos", "Unkategorisiert",
-    ]
+    taxonomy_categories = workflow_config["taxonomy_categories"]
 
 # Ingrid
 # # # Finanzen
