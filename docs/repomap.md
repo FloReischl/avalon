@@ -451,6 +451,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │           ├── gmail-organizer.py
 │           ├── __init__.py
 │           ├── news-flash.py
+│           ├── podcasts.py
 │           ├── run_workflow_local.py
 │           ├── test_mcp_create_audio.py
 │           └── test-workflow.py
@@ -791,6 +792,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `workflows_config.py`, `services/workflows.py`: statische Workflow-Registry aus `workflows.yaml`; Workflow-Key → serverseitiger Python-Pfad. `WorkflowService` persistiert ProgressMessage/WorkflowExecution vor dem Prozessstart, übergibt Runtime-Envelope + Payload via stdin an den separaten Prozess und überwacht dessen Exit asynchron. stdout/stderr des Subprozesses werden laufend in das Backend-Logging gespiegelt. Der normale Produktionspfad verwendet die beim App-Start injizierte langlebige DB-/Repository-Infrastruktur.
 - `workflows/avalon_workflows`: bewusst kleines Workflow-Micro-SDK für out-of-process Avalon-Skripte. `AvalonWorkflowClient` liest den stdin-Envelope einmalig, verwendet Backend-URL und Bearer-Token (sowie gegebenenfalls den Non-Interactive-Header) für eigene REST- und MCP-Aufrufe für Runtime-Progress, Tools, stateless LLM, Agent-Messages und Workflow-Confirmations. `ConfirmationTable` bietet einen fluent, transportunabhängigen Builder für tabellarische Confirmations: Columns werden mit kanonischen `str|int|float|bool|date|datetime`-Typen definiert, Rows positions- oder key-basiert hinzugefügt und dabei gegen das Schema validiert; nach der ersten Row ist das Schema eingefroren, `to_dict()` verlangt mindestens eine Column und Row. `confirm(table_or_dict)` akzeptiert entweder eine `ConfirmationTable` oder den vollständigen rohen Confirmation-Payload, blockiert bis zur Human-Entscheidung und liefert die vollständigen angereicherten Rows zurück; Cancel wird als `ConfirmationCancelled` exponiert. Die Workflow-Einstiegspunkte verwenden den asynchronen Context Manager; die Transportressourcen werden nach jedem Aufruf freigegeben; `payload_as_list()` normalisiert ausschließlich semantisch eindeutige Listenformen.
 - `workflows/create-podcast-list.py`: erster realer Avalon-Scripting-Workflow. Erwartet eine URL-Liste, lädt jeden Artikel über `web.httpx_fetch`, erzeugt pro Artikel mit separaten stateless LLM-Aufrufen Episode A als Wiedergabe des Artikels und Episode B als eigenständige kritische KI-Einordnung und schreibt beide über `content.create-audio` als MP3 nach `/tmp/avalon/audio`. Fehler eines Artikels werden per Progress gemeldet und überspringen nur diesen Artikel; die übrige Liste läuft weiter.
+- `workflows/podcasts.py`: lädt Themen und Prompts aus `~/.avalon/workflows/podcasts.yaml`, erstellt pro Thema eine Chat-Nachricht mit Quellenlink und eine MP3 unter `~/Music/Avalon/Podcasts`.
 
 ### Backend: Runtime, Audio und TTS-Adapter
 
