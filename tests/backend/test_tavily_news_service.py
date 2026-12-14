@@ -46,6 +46,16 @@ def test_news_search_forwards_defaults_and_maps_results():
     assert client.calls == [("search", {"query": "Avalon", "topic": "news", "days": 1, "max_results": 10})]
 
 
+def test_news_search_without_published_date():
+    client = FakeTavilyClient(search_response={"results": [
+        {"title": "News", "url": "https://example.com", "content": "Teaser", "score": 0.9},
+    ]})
+
+    results = TavilyNewsService(client).news_search("Avalon")
+
+    assert results[0].published_date is None
+
+
 def test_news_search_allows_empty_results_and_propagates_tavily_errors():
     assert TavilyNewsService(FakeTavilyClient(search_response={"results": []})).news_search("Avalon") == []
     with pytest.raises(ConnectionError, match="unavailable"):

@@ -33,7 +33,7 @@ class TavilyNewsService:
                 title=result["title"],
                 url=result["url"],
                 snippet=result["content"],
-                published_date=result["published_date"],
+                published_date=result.get("published_date"),
                 score=result["score"],
             )
             for result in response["results"]
