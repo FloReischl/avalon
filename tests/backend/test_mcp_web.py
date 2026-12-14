@@ -198,7 +198,7 @@ def test_mcp_news_tools_require_the_news_permission(
             return permission_catalog_ids
 
         def get_permission_catalog_id(self, context, key):
-            return {("web", "search"): 11, ("web", "news"): 13}.get((context, key))
+            return {("web", "search"): 11, ("news", "search"): 13}.get((context, key))
 
     class FakeEngine:
         def dispose(self):
@@ -211,7 +211,7 @@ def test_mcp_news_tools_require_the_news_permission(
         async def execute(self, _agent_id, context, key, items, capability, _source_label, **kwargs):
             calls.append((context, key, kwargs["permission_catalog_id"]))
             if kwargs["permission_catalog_id"] not in permission_catalog_ids:
-                raise PermissionDenied("web.news is not allowed by agent.")
+                raise PermissionDenied("news.search is not allowed by agent.")
             return await capability(items)
 
     class FakeTavilyClient:
@@ -244,12 +244,12 @@ def test_mcp_news_tools_require_the_news_permission(
             if news_allowed:
                 asyncio.run(mcp.call_tool(name, arguments))
             else:
-                with pytest.raises(PermissionDenied, match="web.news"):
+                with pytest.raises(PermissionDenied, match="news.search"):
                     asyncio.run(mcp.call_tool(name, arguments))
     finally:
         current_agent_id.reset(token)
 
-    assert calls == [("web", "news", 13), ("web", "news", 13)]
+    assert calls == [("news", "search", 13), ("news", "search", 13)]
 
 
 def test_mcp_call_uses_central_permission_guard(monkeypatch):

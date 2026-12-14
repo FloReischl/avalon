@@ -125,7 +125,7 @@ class WebNewsPermission:
 
     def format(self, item: object) -> str:
         if item != "news":
-            raise ValueError("web.news items require the news operation.")
+            raise ValueError("news.search items require the news operation.")
         return "Aktuelle Nachrichten suchen und abrufen"
 
     def items(self, arguments: dict[str, object]) -> list[object]:
@@ -418,7 +418,7 @@ def build_permission_registry() -> PermissionRegistry:
     """Build the registry available in the first authorization slice."""
     registry = PermissionRegistry()
     registry.register("web", "search", WebSearchPermission())
-    registry.register("web", "news", WebNewsPermission())
+    registry.register("news", "search", WebNewsPermission())
     registry.register("workflow", "execute", WorkflowExecutePermission())
     registry.register("content", "create-audio", ContentCreateAudioPermission())
     registry.register("file", "copy", FileCopyPermission())

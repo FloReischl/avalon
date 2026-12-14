@@ -155,9 +155,9 @@ class AuthorizedMcpServer(MCPServer):
             return (("web", "search", permission_catalog_id)
                     if permission_catalog_id is not None else None)
         if name in {"news.ai_search", "news.ai_fetch"}:
-            permission_catalog_id = repository.get_permission_catalog_id("web", "news")
+            permission_catalog_id = repository.get_permission_catalog_id("news", "search")
             return (
-                ("web", "news", permission_catalog_id)
+                ("news", "search", permission_catalog_id)
                 if permission_catalog_id is not None
                 else None
             )

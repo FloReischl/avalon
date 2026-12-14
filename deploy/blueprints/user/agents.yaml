@@ -543,9 +543,9 @@ agents:
       validity_type: permanent
       default_expiry: 0
       scope: [ "news-flash" ]
-  - permission_catalog:   # web.news
-      context: web
-      key: news
+  - permission_catalog:   # news.search
+      context: news
+      key: search
     permission_set:
       validity_type: permanent
       default_expiry: 0

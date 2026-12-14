@@ -133,13 +133,15 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
     text_news += "\n\n" + "\n\n".join(text_articles)
     spoken_news += "– \n\n" + "\n\n".join(spoken_articles)
 
+    # write text to chat
+    await workflow.add_agent_message(text_news)
+
     # create output
     print("creating output")
 
     output_file = (user_music_path() / "Avalon/daily-news" / f'{datetime.now():%Y-%m-%d} Daily-News.mp3')
     await workflow.mcp.content.create_audio(content=spoken_news, output_file=str(output_file), voice="gabriele")
 
-    await workflow.add_agent_message(text_news)
 
 def activate_debug_mode():
     global TOPICS, news_search, news_get_content
