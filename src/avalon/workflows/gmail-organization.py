@@ -21,7 +21,7 @@ from avalon.workflows import AvalonWorkflowClient, configure_logging
 # ------------------------------------------------------------------------------
 # Workflow Header Configuration
 # ------------------------------------------------------------------------------
-with (Path(__file__).resolve().parents[3] / "deploy/blueprints/user.flo/workflows/gmail-organization.yaml").open() as config_file:
+with Path("~/.avalon/workflows/gmail-organization.yaml").expanduser().open() as config_file:
     workflow_config = yaml.safe_load(config_file)
 
 SOURCE_CATEGORY = "INBOX"
