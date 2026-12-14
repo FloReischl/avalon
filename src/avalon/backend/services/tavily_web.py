@@ -1,0 +1,47 @@
+"""Tavily-backed web search and content extraction."""
+
+from tavily import TavilyClient
+
+from avalon.backend.secrets_config import get_secrets_config
+from avalon.shared.service_models import AiWebContentResponse, AiWebSearchResult
+
+
+class TavilyWebService:
+    def __init__(self, client: TavilyClient | None = None) -> None:
+        self._client = client
+
+    @property
+    def _tavily_client(self) -> TavilyClient:
+        if self._client is None:
+            self._client = TavilyClient(api_key=get_secrets_config().tavily.api_key)
+        return self._client
+
+    def search(self, query: str, max_results: int = 10) -> list[AiWebSearchResult]:
+        response = self._tavily_client.search(query=query, topic="general", max_results=max_results)
+        return [
+            AiWebSearchResult(
+                title=result["title"],
+                url=result["url"],
+                snippet=result["content"],
+                published_date=result.get("published_date"),
+                score=result["score"],
+            )
+            for result in response["results"]
+        ]
+
+    def get_content(self, urls: list[str], query: str) -> list[AiWebContentResponse]:
+        response = self._tavily_client.extract(
+            urls=urls, query=query, chunks_per_source=3, format="markdown"
+        )
+        if response.get("failed_results"):
+            raise ValueError("Tavily could not extract all requested URLs.")
+        results = response["results"]
+        if not set(urls).issubset({result["url"] for result in results}):
+            raise ValueError("Tavily did not return content for all requested URLs.")
+        return [
+            AiWebContentResponse(
+                url=result["url"],
+                content=result["content"] if "content" in result else result["raw_content"],
+            )
+            for result in results
+        ]

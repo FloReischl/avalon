@@ -31,6 +31,8 @@ def test_mcp_server_exposes_music_and_web_tools():
         "music.play_tracks",
         "web.serp_search",
         "web.httpx_fetch",
+        "web.ai_search",
+        "web.ai_fetch",
         "news.ai_search",
         "news.ai_fetch",
         "workflow.execute",

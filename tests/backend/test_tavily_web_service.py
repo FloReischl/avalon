@@ -1,0 +1,70 @@
+import pytest
+from mcp.server import MCPServer
+
+from avalon.backend.mcp.web import register_web_tools
+from avalon.backend.services.tavily_web import TavilyWebService
+
+
+class FakeTavilyClient:
+    def __init__(self):
+        self.calls = []
+        self.search_response = {"results": [
+            {"title": "One", "url": "https://one", "content": "Snippet", "score": 0.9},
+            {"title": "Two", "url": "https://two", "content": "Text", "score": 0.8, "published_date": "2026-01-01"},
+        ]}
+        self.extract_response = {"results": [{"url": "https://one", "raw_content": "# One"}], "failed_results": []}
+
+    def search(self, **kwargs):
+        self.calls.append(("search", kwargs))
+        return self.search_response
+
+    def extract(self, **kwargs):
+        self.calls.append(("extract", kwargs))
+        return self.extract_response
+
+
+def test_search_forwards_general_topic_and_maps_optional_date():
+    client = FakeTavilyClient()
+    results = TavilyWebService(client).search("Avalon", 3)
+    assert client.calls == [("search", {"query": "Avalon", "topic": "general", "max_results": 3})]
+    assert [result.model_dump() for result in results] == [
+        {"title": "One", "url": "https://one", "snippet": "Snippet", "score": 0.9, "published_date": None},
+        {"title": "Two", "url": "https://two", "snippet": "Text", "score": 0.8, "published_date": "2026-01-01"},
+    ]
+
+
+def test_extract_forwards_markdown_and_maps_content():
+    client = FakeTavilyClient()
+    result = TavilyWebService(client).get_content(["https://one"], "Avalon")
+    assert client.calls == [("extract", {"urls": ["https://one"], "query": "Avalon", "chunks_per_source": 3, "format": "markdown"})]
+    assert [item.model_dump() for item in result] == [{"url": "https://one", "content": "# One"}]
+
+
+@pytest.mark.parametrize("response", [
+    {"results": [], "failed_results": [{"url": "https://one"}]},
+    {"results": [], "failed_results": []},
+])
+def test_extract_rejects_partial_results(response):
+    client = FakeTavilyClient()
+    client.extract_response = response
+    with pytest.raises(ValueError, match="all requested URLs"):
+        TavilyWebService(client).get_content(["https://one"], "Avalon")
+
+
+@pytest.mark.asyncio
+async def test_mcp_tools_expose_schemas_and_delegate():
+    client = FakeTavilyClient()
+    server = MCPServer("test")
+    register_web_tools(server, object(), object(), tavily_web_service=TavilyWebService(client))
+    tools = {tool.name: tool for tool in await server.list_tools()}
+    search = tools["web.ai_search"]
+    fetch = tools["web.ai_fetch"]
+    assert set(search.input_schema["properties"]) == {"query", "max_results"}
+    assert set(fetch.input_schema["properties"]) == {"urls", "query"}
+    assert set(search.output_schema["$defs"]["AiWebSearchResult"]["properties"]) == {"title", "url", "snippet", "published_date", "score"}
+    assert set(fetch.output_schema["$defs"]["AiWebContentResponse"]["properties"]) == {"url", "content"}
+    result = await server.call_tool("web.ai_search", {"query": "Avalon"})
+    assert result.structured_content["result"][0]["published_date"] is None
+    result = await server.call_tool("web.ai_fetch", {"urls": ["https://one"], "query": "Avalon"})
+    assert result.structured_content == {"result": [{"url": "https://one", "content": "# One"}]}
+    assert client.calls[0] == ("search", {"query": "Avalon", "topic": "general", "max_results": 10})

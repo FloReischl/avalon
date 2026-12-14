@@ -9,7 +9,10 @@ from mcp.server import MCPServer
 from avalon.backend.services.web_search import WebSearchService
 from avalon.backend.services.web_content import WebContentService
 from avalon.backend.services.tavily_news import TavilyNewsService
+from avalon.backend.services.tavily_web import TavilyWebService
 from avalon.shared.service_models import (
+    AiWebContentResponse,
+    AiWebSearchResult,
     NewsContentResponse,
     NewsSearchResult,
     WebContentResponse,
@@ -23,9 +26,11 @@ logger = logging.getLogger(__name__)
 def register_web_tools(
     mcp: MCPServer, search_service: WebSearchService, content_service: WebContentService,
     tavily_news_service: TavilyNewsService | None = None,
+    tavily_web_service: TavilyWebService | None = None,
 ) -> None:
     """Register web tools that delegate to application services."""
     tavily_news_service = tavily_news_service or TavilyNewsService()
+    tavily_web_service = tavily_web_service or TavilyWebService()
 
     @mcp.tool(name="web.serp_search")
     async def search(
@@ -49,6 +54,24 @@ def register_web_tools(
             json.dumps({"url": url}, ensure_ascii=False, separators=(",", ":")),
         )
         return await content_service.get_content(url)
+
+    @mcp.tool(name="web.ai_search")
+    async def ai_search(query: str, max_results: int = 10) -> list[AiWebSearchResult]:
+        """Search the web through Tavily."""
+        logger.info(
+            "tool=web.ai_search request=%s",
+            json.dumps({"query": query, "max_results": max_results}, ensure_ascii=False, separators=(",", ":")),
+        )
+        return tavily_web_service.search(query, max_results)
+
+    @mcp.tool(name="web.ai_fetch")
+    async def ai_fetch(urls: list[str], query: str) -> list[AiWebContentResponse]:
+        """Extract web content as Markdown through Tavily."""
+        logger.info(
+            "tool=web.ai_fetch request=%s",
+            json.dumps({"urls": urls, "query": query}, ensure_ascii=False, separators=(",", ":")),
+        )
+        return tavily_web_service.get_content(urls, query)
 
     @mcp.tool(name="news.ai_search")
     async def news_search(

@@ -26,6 +26,23 @@ class WebContentResponse(BaseModel):
     truncated: bool
 
 
+class AiWebSearchResult(BaseModel):
+    """One Tavily general web search result."""
+
+    title: str
+    url: str
+    snippet: str
+    published_date: str | None
+    score: float
+
+
+class AiWebContentResponse(BaseModel):
+    """Extracted content of one web resource."""
+
+    url: str
+    content: str
+
+
 class NewsSearchResult(BaseModel):
     """One Tavily news search result."""
 
