@@ -70,8 +70,10 @@ class ChatService:
         task_scheduler: Callable[[Any], Any] | None = None,
         tool_runner: ToolRunner | None = None,
         agents: tuple[AgentConfig, ...] = (),
+        model_key_provider: Callable[[], str] | None = None,
     ) -> None:
 
+        self._model_key_provider = model_key_provider
         self._runtime = runtime
         self._repository = repository
 
@@ -185,6 +187,7 @@ class ChatService:
             )
             return
 
+        model_key = self._model_key_provider() if self._model_key_provider else None
         response_chunks: list[str] = []
 
         if self._tool_runner is not None:
@@ -214,6 +217,8 @@ class ChatService:
                 "assistant",
                 response,
                 agent_id=agent_id,
+                model_key=model_key,
+                think_mode=turn.think_mode,
             )
 
     async def execute_task(

@@ -54,6 +54,7 @@ def get_chat_service():
             build_command_registry(state, repository),
             tool_runner=tool_runner,
             agents=state.agents,
+            model_key_provider=lambda: state.current_llm.key,
 
         )
     finally:

@@ -3,6 +3,8 @@ import type { Attachment, WorkflowExecution } from "../services/backend";
 export interface ChatSummary {
   id: number;
   title: string;
+  model_key?: string | null;
+  think_mode?: boolean | null;
   pinned: boolean;
   agent_id: number;
   agent_key?: string | null;

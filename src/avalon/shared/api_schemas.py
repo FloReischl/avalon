@@ -277,6 +277,9 @@ class SetChatAgentResponse(BaseModel):
 class ChatSummaryResponse(BaseModel):
     """One persistent chat for sidebar-style listings."""
 
+    model_key: str | None = None
+    think_mode: bool | None = None
+
     id: int
     title: str
     pinned: bool

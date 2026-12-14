@@ -52,6 +52,7 @@ class FakeRuntime:
     async def generate_text_stream(
         self,
         messages: list[dict[str, str]],
+        **kwargs,
     ) -> AsyncIterator[str]:
         self.messages = messages
         self.calls.append(messages)
@@ -745,3 +746,36 @@ def test_start_turn_ignores_agent_key_for_existing_chat(tmp_path) -> None:
 
     assert repository.get_chat(chat.id).agent.key == "deejane"
     engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("think_mode", [True, False, None])
+async def test_successful_turn_persists_model_settings(service, think_mode) -> None:
+    from dataclasses import replace
+
+    chat_service, repository, _ = service
+    chat_service._model_key_provider = lambda: "qwen"
+    turn = replace(chat_service.start_turn(None, "Hallo"), think_mode=think_mode)
+    assert repository.get_chat(turn.chat_id).model_key is None
+    _ = [chunk async for chunk in chat_service.stream_response(turn)]
+    chat = repository.get_chat(turn.chat_id)
+    assert (chat.model_key, chat.think_mode) == ("qwen", think_mode)
+
+
+@pytest.mark.asyncio
+async def test_failed_turn_preserves_previous_model_settings(service) -> None:
+    chat_service, repository, runtime = service
+    chat = repository.create_chat("Chat")
+    repository.add_message(chat.id, "assistant", "Vorher", model_key="default", think_mode=False)
+    chat_service._model_key_provider = lambda: "qwen"
+    turn = chat_service.start_turn(chat.id, "Hallo")
+
+    async def fail(*args, **kwargs):
+        yield "Teilantwort"
+        raise RuntimeError("inference failed")
+
+    runtime.generate_text_stream = fail
+    with pytest.raises(RuntimeError, match="inference failed"):
+        _ = [chunk async for chunk in chat_service.stream_response(turn)]
+    saved = repository.get_chat(chat.id)
+    assert (saved.model_key, saved.think_mode) == ("default", False)

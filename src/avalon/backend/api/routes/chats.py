@@ -96,6 +96,8 @@ def _summary_response(chat) -> ChatSummaryResponse:
     agent_icon = chat.agent.icon if chat.agent is not None else None
     return ChatSummaryResponse(
         id=chat.id,
+        model_key=chat.model_key,
+        think_mode=chat.think_mode,
         title=chat.title,
         pinned=chat.pinned,
         agent_id=_agent_id(chat),
@@ -155,6 +157,8 @@ def get_chat(
 
     return ChatDetailResponse(
         id=chat.id,
+        model_key=chat.model_key,
+        think_mode=chat.think_mode,
         title=chat.title,
         pinned=chat.pinned,
         agent_id=_agent_id(chat),

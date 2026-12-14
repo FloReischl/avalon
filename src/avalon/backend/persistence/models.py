@@ -125,6 +125,8 @@ class Chat(Base):
         ForeignKey("agents.id", ondelete="RESTRICT"), nullable=False
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    model_key: Mapped[str | None] = mapped_column(String, nullable=True)
+    think_mode: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     summary: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     is_summary_dirty: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"

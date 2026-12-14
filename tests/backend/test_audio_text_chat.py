@@ -282,3 +282,23 @@ async def test_final_transcript_precedes_llm_and_persistence(tmp_path: Path) -> 
 
     assert not (tmp_path / "recording.wav").exists()
     assert not (tmp_path / "chunks").exists()
+
+
+@pytest.mark.asyncio
+async def test_successful_audio_turn_persists_model_settings(tmp_path: Path) -> None:
+    from unittest.mock import Mock
+
+    repository = FakeRepository()
+    repository.add_message = Mock()
+    service = AudioTextChatService(
+        FakeRecorder(), FakeRuntime(), repository,
+        agents_provider=lambda: (DEFAULT_AGENT,),
+        compression_service=FakeCompressionService(),
+        model_key_provider=lambda: "qwen",
+    )
+    _ = [event async for event in service._stream_turn(
+        captured(tmp_path), [], None, transcript="Hallo", think_mode=None,
+    )]
+    repository.add_message.assert_called_once_with(
+        7, "assistant", "Antwort", model_key="qwen", think_mode=None,
+    )

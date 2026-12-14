@@ -36,6 +36,7 @@ _audio_chat_service = AudioChatService(
     OllamaRuntime(),
     _audio_repository,
     lambda: get_avalon_state().agents,
+    model_key_provider=lambda: get_avalon_state().current_llm.key,
 )
 
 

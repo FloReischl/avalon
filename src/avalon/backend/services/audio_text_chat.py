@@ -104,7 +104,9 @@ class AudioTextChatService:
         agents_provider: Callable[[], tuple[AgentConfig, ...]] | None = None,
         compression_service: ContextCompressionService | None = None,
         stt: FasterWhisperSttService | None = None,
+        model_key_provider: Callable[[], str] | None = None,
     ) -> None:
+        self._model_key_provider = model_key_provider
         self._recorder = recorder
         self._runtime = runtime
         self._repository = repository
@@ -293,6 +295,7 @@ class AudioTextChatService:
             if persistent_chat_id is not None:
                 yield AudioStreamEvent(kind="chat", text=str(persistent_chat_id))
 
+            model_key = self._model_key_provider() if self._model_key_provider else None
             assistant_chunks: list[str] = []
             async for chunk in self._runtime.generate_text_stream(
                 context, **({"think": think_mode} if think_mode is not None else {})
@@ -308,6 +311,7 @@ class AudioTextChatService:
                     persistent_chat_id,
                     "assistant",
                     "".join(assistant_chunks),
+                    **({"model_key": model_key, "think_mode": think_mode} if model_key is not None else {}),
                 )
                 self._schedule_compression(persistent_chat_id)
             yield AudioStreamEvent(kind="assistant_done")

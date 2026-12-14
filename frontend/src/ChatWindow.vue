@@ -216,7 +216,7 @@ function setSearchSort(sort: "relevance" | "newest") {
 
 function selectSearchResult(chatId: number) {
   closeSearch();
-  void selectChat(chatId);
+  void selectChatWithModel(chatId);
 }
 
 function highlightSearchText(value: string): Array<{ text: string; match: boolean }> {
@@ -370,6 +370,36 @@ async function switchLlm() {
     console.error("[llm] failed to switch model", error);
     errorMessage.value = "Modell konnte nicht gewechselt werden.";
     selectedLlmKey.value = previousKey;
+    await refreshLlmStatus();
+  } finally {
+    isLlmSwitching.value = false;
+  }
+}
+
+async function selectChatWithModel(chatId: number) {
+  await selectChat(chatId);
+  if (selectedChatId.value !== chatId) return;
+  const chat = chatSummaries.value.find((item) => item.id === chatId);
+  if (!chat) return;
+  try {
+    let status = await getLlmStatus();
+    const found = status.models.some((model) => model.key === chat.model_key);
+    const key = found ? chat.model_key! : "default";
+    if (status.active_model !== key) {
+      isLlmSwitching.value = true;
+      status = await setLlm(key);
+    }
+    if (selectedChatId.value !== chatId) return;
+    llmModels.value = status.models;
+    selectedLlmKey.value = status.active_model;
+    activeLlmKey.value = status.active_model;
+    thinkSupport.value = status.think_support;
+    thinkMode.value = status.think_support
+      ? (found ? chat.think_mode ?? null : status.think_mode)
+      : null;
+  } catch (error) {
+    console.error("[llm] failed to restore chat model", error);
+    errorMessage.value = "Modell konnte nicht gewechselt werden.";
     await refreshLlmStatus();
   } finally {
     isLlmSwitching.value = false;
@@ -1523,7 +1553,7 @@ function handleInputKeydown(event: KeyboardEvent) {
               'chat-history-item--selected': selectedChatId === chat.id,
             }"
             :data-testid="`chat-${chat.id}`"
-            @click="selectChat(chat.id)"
+            @click="selectChatWithModel(chat.id)"
           >
             <span
               class="chat-history-title"
@@ -1673,7 +1703,7 @@ function handleInputKeydown(event: KeyboardEvent) {
               'chat-history-item--selected': selectedChatId === chat.id,
             }"
             :data-testid="`chat-${chat.id}`"
-            @click="selectChat(chat.id)"
+            @click="selectChatWithModel(chat.id)"
           >
             <span
               class="chat-history-title"

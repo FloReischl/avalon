@@ -688,3 +688,15 @@ def test_task_response_does_not_overwrite_unread_error(repository):
     repo.mark_task_error_unread(chat.id)
     repo.add_message(chat.id, "assistant", "completed", source_task_id=task.id, source_task_name="Report")
     assert repo.get_chat(chat.id).task_unread_status == "error"
+
+
+def test_model_settings_survive_other_messages(repository) -> None:
+    repo, _ = repository
+    chat = repo.create_chat("Chat")
+    repo.add_message(chat.id, "assistant", "Antwort", model_key="qwen", think_mode=True)
+    repo.add_message(chat.id, "user", "Weiter")
+    loaded = repo.get_chat(chat.id)
+    assert (loaded.model_key, loaded.think_mode) == ("qwen", True)
+    repo.add_message(chat.id, "assistant", "Antwort", model_key="default", think_mode=None)
+    loaded = repo.get_chat(chat.id)
+    assert (loaded.model_key, loaded.think_mode) == ("default", None)
