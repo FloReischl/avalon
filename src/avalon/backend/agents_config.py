@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+import locale
+import logging
+import re
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -12,6 +16,8 @@ from avalon.backend.tts.base import get_voice_name
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+logger = logging.getLogger(__name__)
+
 AGENTS_CONFIG_PATH = Path("~/.avalon/agents.yaml").expanduser()
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -165,7 +171,29 @@ _agents_config: AgentsConfig | None = None
 def load_agents_config(path: Path = AGENTS_CONFIG_PATH) -> AgentsConfig:
     """Load and fully validate the authoritative agent configuration."""
     raw = path.read_text(encoding="utf-8")
-    return AgentsConfig.model_validate(yaml.safe_load(raw))
+    config = AgentsConfig.model_validate(yaml.safe_load(raw))
+    today = datetime.now().date()
+
+    def replace_birthdate(match: re.Match[str]) -> str:
+        value = match.group(1).strip()
+        try:
+            birthdate = date.fromisoformat(value)
+        except ValueError:
+            previous_locale = locale.setlocale(locale.LC_TIME)
+            try:
+                locale.setlocale(locale.LC_TIME, "")
+                birthdate = datetime.strptime(value, "%x").date()
+            except ValueError:
+                logger.warning("Invalid birthdate %r in agent instructions", value)
+                return match.group(0)
+            finally:
+                locale.setlocale(locale.LC_TIME, previous_locale)
+        age = today.year - birthdate.year - ((today.month, today.day) < (birthdate.month, birthdate.day))
+        return f"<age>{age}</age>"
+
+    for agent in config.agents:
+        agent.instructions = re.sub(r"<birthdate>(.*?)</birthdate>", replace_birthdate, agent.instructions, flags=re.DOTALL)
+    return config
 
 
 def initialize_agents_config(path: Path = AGENTS_CONFIG_PATH) -> AgentsConfig:

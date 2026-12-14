@@ -261,3 +261,45 @@ def test_get_agents_config_returns_initialized_config(
 
     initialized = initialize_agents_config(path)
     assert get_agents_config() is initialized
+
+
+def test_load_agents_config_converts_birthdates(tmp_path: Path, monkeypatch, caplog) -> None:
+    from datetime import date
+
+    monkeypatch.setenv("LC_ALL", "C")
+    today = date.today()
+    birthdate = date(1977, 10, 12)
+    age = today.year - birthdate.year - ((today.month, today.day) < (birthdate.month, birthdate.day))
+    local_birthdate = birthdate.strftime("%m/%d/%y")
+    instructions = [
+        "Before <birthdate>1977-10-12</birthdate> after",
+        f"<birthdate>{local_birthdate}</birthdate>",
+        "<birthdate>invalid</birthdate>",
+        "No birthdate",
+    ]
+    path = tmp_path / "agents.yaml"
+    path.write_text(
+        yaml.safe_dump({"agents": [
+            {
+                "name": f"Agent {index}",
+                "key": f"agent-{index}",
+                **companion("assets/hedwig.png"),
+                "persona": "Persona",
+                "instructions": instruction,
+            }
+            for index, instruction in enumerate(instructions)
+        ]}),
+        encoding="utf-8",
+    )
+    original = path.read_text(encoding="utf-8")
+
+    config = load_agents_config(path)
+
+    assert [agent.instructions for agent in config.agents] == [
+        f"Before <age>{age}</age> after",
+        f"<age>{age}</age>",
+        instructions[2],
+        instructions[3],
+    ]
+    assert "Invalid birthdate 'invalid'" in caplog.text
+    assert path.read_text(encoding="utf-8") == original
