@@ -37,7 +37,7 @@ async def main() -> None:
                 except Exception:
                     if counter >= 2:
                         raise
-            title, url = selected["title"], selected["url"]
+            title, url = selected["title"], selected["url"] # pyright: ignore[reportPossiblyUnboundVariable]
 
             detail = (await workflow.mcp.news.ai_fetch([url], topic["get_content_query"]))[0]
             prompt = config["creator_prompt"].format(word_count=topic["word_count"])
