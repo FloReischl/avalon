@@ -116,6 +116,7 @@ vi.mock("../../frontend/src/uiConfig", () => ({
 }));
 
 import App from "../../frontend/src/App.vue";
+import { setAgentBearerToken } from "../../frontend/src/services/backend";
 
 
 describe("App", () => {
@@ -1095,6 +1096,48 @@ describe("App", () => {
 
     expect(callButton.attributes("aria-label")).toBe("Dialog starten");
     expect(callButton.attributes("title")).toBe("Dialog starten");
+  });
+
+  it("loads and selects the chat before starting a delegated call", async () => {
+    setAgentBearerToken("initial-token");
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
+    getAudioCallStatusMock.mockResolvedValue({
+      active: true, chat_id: 42, turn_active: false, pending_speech: null,
+    });
+    requestRuntimeWarmUpMock.mockReturnValue(new Promise(() => {}));
+    const chat = { id: 42, agent_id: 7, messages: [] };
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes("/ui/token")) return Response.json({ agentBearerToken: "chat-token" });
+      if (url.endsWith("/chats/42")) return Response.json(chat);
+      if (url.endsWith("/chats")) return Response.json([chat]);
+      return new Response(null, { status: 200 });
+    });
+
+    const wrapper = mount(App);
+    await flushPromises();
+
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/chats/42"))).toBe(true);
+    expect(wrapper.get('[data-testid="avatar-call"]').attributes("aria-label")).toBe("Dialog beenden");
+    wrapper.unmount();
+  });
+
+  it("ends a delegated call when its chat cannot be selected", async () => {
+    setAgentBearerToken("initial-token");
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
+    getAudioCallStatusMock.mockResolvedValue({
+      active: true, chat_id: 42, turn_active: false, pending_speech: null,
+    });
+    requestRuntimeWarmUpMock.mockReturnValue(new Promise(() => {}));
+    fetchMock.mockResolvedValue(Response.json([]));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const wrapper = mount(App);
+    await flushPromises();
+
+    expect(endAudioCallMock).toHaveBeenCalledOnce();
+    expect(wrapper.get('[data-testid="avatar-call"]').attributes("aria-label")).toBe("Dialog starten");
+    wrapper.unmount();
+    error.mockRestore();
   });
 
   it("plays the avatar greeting only after runtime warm-up is ready", async () => {

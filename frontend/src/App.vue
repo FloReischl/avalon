@@ -101,6 +101,8 @@ let dialogTtsCompletion: (() => void) | undefined;
 const {
   messages: dialogMessages,
   errorMessage: dialogError,
+  selectedChatId,
+  refreshChats,
   selectChat,
   sendDialogAudio,
   abortDialogTurn,
@@ -494,7 +496,14 @@ async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
       await startAudioCall();
     }
 
-    if (chatId !== undefined) await selectChat(chatId);
+    if (chatId !== undefined) {
+      await refreshChats();
+      await selectChat(chatId);
+      if (selectedChatId.value !== chatId) {
+        await endAudioCall();
+        return;
+      }
+    }
 
     isDialogActive.value = true;
     dialogError.value = undefined;
