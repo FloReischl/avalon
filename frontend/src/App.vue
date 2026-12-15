@@ -47,6 +47,7 @@ import {
 } from "./services/backend";
 import { requestRuntimeWarmUp } from "./services/runtimeWarmup";
 import { eventBroker, listenToBrokerEvent } from "./services/eventBroker";
+import { DialogSpeech } from "./services/dialogSpeech";
 
 const uiConfig = ref<UiConfig>();
 
@@ -97,10 +98,13 @@ let dialogTtsAudio: HTMLAudioElement | undefined;
 let dialogTtsUrl: string | undefined;
 let dialogTtsPlaybackId: string | undefined;
 let dialogTtsCompletion: (() => void) | undefined;
+let dialogSpeech: DialogSpeech | undefined;
 
 const {
   messages: dialogMessages,
   errorMessage: dialogError,
+  isDialogProcessing,
+  isDialogResponding,
   selectedChatId,
   refreshChats,
   selectChat,
@@ -417,6 +421,7 @@ async function playDialogGreeting() {
 }
 
 function stopDialogTts() {
+  dialogSpeech?.stop();
   const complete = dialogTtsCompletion;
   dialogTtsCompletion = undefined;
   complete?.();
@@ -468,7 +473,30 @@ async function speakDialogResponse(index: number) {
 
 async function runAvatarDialogLoop() {
   while (isDialogActive.value) {
-    const result = await sendDialogAudio();
+    const speech = new DialogSpeech((waiting) => {
+      if (dialogSpeech !== speech || !isDialogActive.value) return;
+      isDialogSpeaking.value = !waiting;
+      isDialogThinking.value = waiting;
+    });
+    dialogSpeech = speech;
+    const result = await sendDialogAudio((text) => {
+      if (dialogSpeech !== speech || !isDialogActive.value) return;
+      if (!isDialogSpeaking.value) isDialogThinking.value = true;
+      speech.add(text);
+    });
+    if (!result) speech.discardPending();
+    try {
+      await speech.finish();
+    } catch (error) {
+      console.error("[avatar-call] TTS playback failed", error);
+      dialogError.value = "Sprachausgabe fehlgeschlagen.";
+    } finally {
+      if (dialogSpeech === speech) {
+        dialogSpeech = undefined;
+        isDialogSpeaking.value = false;
+        isDialogThinking.value = false;
+      }
+    }
     if (!isDialogActive.value) return;
     if (!result) {
       if (dialogError.value) {
@@ -477,7 +505,6 @@ async function runAvatarDialogLoop() {
       }
       continue;
     }
-    await speakDialogResponse(result.assistantIndex);
     try {
       await completeAudioCallTurn();
     } catch (error) {
@@ -485,6 +512,12 @@ async function runAvatarDialogLoop() {
     }
   }
 }
+
+watch([isDialogProcessing, isDialogResponding], ([processing, responding]) => {
+  if (dialogSpeech && isDialogActive.value && !isDialogSpeaking.value && (processing || responding)) {
+    isDialogThinking.value = true;
+  }
+});
 
 async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
   if (isDialogActive.value) return;
