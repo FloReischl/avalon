@@ -30,7 +30,7 @@ async def main() -> None:
             prompt += "</articles>"
             for counter in range(5):
                 try:
-                    raw_response = await workflow.llm(prompt, context=None)
+                    raw_response = await workflow.llm(prompt, context=None, persona=None, instructions=None)
                     json_response = re.search(r"\{.*\}", raw_response, re.DOTALL).group(0)
                     selected = json.loads(json_response)
                     break
@@ -52,7 +52,7 @@ async def main() -> None:
             await workflow.add_agent_message(f"{spoken}\n\n[Quelle]({url})")
 
             clean_title = title.replace("/", "-").replace("\0", "")
-            output_file = Path.home() / "Music/Avalon/Podcasts" / f"{now:%Y-%m-%d} - {clean_title}.mp3"
+            output_file = Path.home() / "Music/Avalon/podcasts" / f"{now:%Y-%m-%d} - {clean_title}.mp3"
             await workflow.mcp.content.create_audio(
                 content=spoken, output_file=str(output_file), voice="josie"
             )

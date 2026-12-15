@@ -16,16 +16,5 @@ sudo install -m 644 "$AVALON_ROOT/pyproject.toml" "$TARGET/pyproject.toml"
 sudo python3 -m venv "$TARGET/.venv"
 sudo "$TARGET/.venv/bin/python" -m pip install "$TARGET"
 sudo chmod -R a+rX /opt/avalon/backend
-systemctl --user start avalon-backend.service
+# systemctl --user start avalon-backend.service
 
-
-### get write permissions for user
-# sudo chmod -R go+w /opt/avalon/backend
-
-# install -d -m 755 "$TARGET/src/avalon"
-# rsync -a --delete --exclude='__pycache__/' --exclude='*.pyc' \
-#     "$AVALON_ROOT/src/avalon/" "$TARGET/src/avalon/"
-# install -m 644 "$AVALON_ROOT/pyproject.toml" "$TARGET/pyproject.toml"
-
-# python3 -m venv "$TARGET/.venv"
-# env PIP_CACHE_DIR="$PIP_CACHE_DIR" "$TARGET/.venv/bin/python" -m pip install "$TARGET"
