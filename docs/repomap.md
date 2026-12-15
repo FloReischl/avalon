@@ -391,6 +391,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── state.py
 │       │   ├── stt
 │       │   │   ├── __init__.py
+│       │   │   ├── base.py
+│       │   │   ├── parakeet.py
 │       │   │   └── whisper.py
 │       │   ├── tts
 │       │   │   ├── base.py
@@ -565,6 +567,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_web_history_mcp_integration.py
 │   │   ├── test_web_read_history_repository.py
 │   │   ├── test_web_search_service.py
+│   │   ├── test_parakeet_stt.py
 │   │   ├── test_whisper_stt.py
 │   │   ├── test_workflow_confirmations.py
 │   │   ├── test_workflow_execution_manager.py
@@ -845,7 +848,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 - Chat: `tests/backend/test_chat_contract.py`, `test_chat_service.py`; Persistenz `test_chat_repository.py`, `test_chat_search.py`, `test_chats_contract.py`; Kontext `test_context_compression_service.py`; Summary `test_chat_summary.py`.
 - Runtime/LLM: `test_runtime_blueprint.py`, `test_ollama_runtime.py`, `test_llm_command.py`; reale Ollama-Integration `tests/integration/test_ollama_integration.py` (Marker, aktive lokale Gemma; Cancel bewusst nicht real).
-- Audio/STT: `test_audio_capture.py`, `test_audio_chat_contract.py`, `test_audio_dialog.py`, `test_audio_text_chat.py`, `test_whisper_stt.py`, `test_parakeet_stt.py`; manueller Vergleich beider Services in `tests/integration/test_hitl_stt_comparison.py`; Mikrofonintegration `tests/integration/test_audio_capture_integration.py` mit `AVALON_TEST_MICROPHONE=1`.
+- Audio/STT: `test_audio_capture.py`, `test_audio_chat_contract.py`, `test_audio_dialog.py`, `test_audio_text_chat.py`, `test_whisper_stt.py`, `test_parakeet_stt.py`; manueller Vergleich beider Services mit `deploy/faster_qwen3_tts/voices/josie.wav` und zugehörigem Text in `tests/integration/test_hitl_stt_comparison.py`. Whisper-Warm-up lädt das Modell, Parakeet-Warm-up führt zusätzlich eine kurze Inferenz aus; die erste gemessene Whisper-Transkription kann daher noch Initialisierung enthalten. Mikrofonintegration `tests/integration/test_audio_capture_integration.py` mit `AVALON_TEST_MICROPHONE=1`.
 - TTS: `test_tts_contract.py`, `test_tts_service.py`, `test_tts_factory.py`, `test_tts_faster_qwen3.py` und `test_faster_qwen3_container.py`; manueller HITL-Test über MCP `create_audio`.
 - HITL: `tests/integration/hitl_tests.py` aktiviert reale HITL-Tests ausschließlich über `AVALON_RUN_HITL_INTEGRATION`. Die Tests verwenden `HITLTestClient` für Token-Auflösung sowie REST- und MCP-Aufrufe. `test_hitl_token_smoke.py` prüft gegen ein laufendes Backend die Token-Auflösung für den Default-Agenten; `test_hitl_llm_switch.py` enthält getrennte Happy-Path-Tests für `/llm set qwen` und die direkte Qwen-Inferenz über die konfigurierte Runtime. `test_hitl_memories.py` führt mit Kenny über MCP den realen Save/Search/Update/Search/Forget-Lebenszyklus einer Memory aus. `test_serena_mcp.py` startet Serena direkt per stdio-MCP, lokalisiert `AvalonState` und gibt alle statisch auflösbaren Referenzen aus. Ohne Aktivierung werden sie übersprungen.
 - UI/User-Konfiguration: `test_ui_config_contract.py`, `test_portrait_assets_contract.py`, `test_user_config.py`, `test_config.py`, `test_health.py`.
