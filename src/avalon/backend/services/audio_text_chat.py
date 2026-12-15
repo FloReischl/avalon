@@ -303,6 +303,10 @@ class AudioTextChatService:
                 yield AudioStreamEvent(kind="chat", text=str(persistent_chat_id))
 
             model_key = self._model_key_provider() if self._model_key_provider else None
+            logger.info(
+                "[audio-timing] input-text length: %d | llm: %s | think: %s",
+                len(transcript), model_key, "null" if think_mode is None else str(think_mode).lower(),
+            )
             assistant_chunks: list[str] = []
             first_chunk_logged = False
             logger.debug("[audio-timing] LLM generation started chat_id=%s", persistent_chat_id)
