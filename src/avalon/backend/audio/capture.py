@@ -138,7 +138,7 @@ class PipeWireRecorder:
         output_directory: Path | None = None,
 
         dialog_silence_seconds: float = settings.audio_wait_exceed_seconds,
-        dialog_speech_threshold: float = 0.015,
+        dialog_speech_threshold: float = 0.008,
         dialog_sample_rate_hz: int = 16000,
     ) -> None:
         if dialog_silence_seconds <= 0:
