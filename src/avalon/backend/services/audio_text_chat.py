@@ -54,6 +54,7 @@ class _StreamingTranscription:
         )
 
     async def enqueue(self, chunk: AudioChunk) -> None:
+        logger.debug("[audio-timing] STT chunk available start=%.3fs end=%.3fs", chunk.start_seconds, chunk.end_seconds)
         self.queue.put_nowait(chunk)
 
     async def finish(self) -> str:
@@ -82,10 +83,12 @@ class _StreamingTranscription:
             if chunk is None:
                 return
             try:
+                logger.debug("[audio-timing] STT chunk processing started start=%.3fs end=%.3fs", chunk.start_seconds, chunk.end_seconds)
                 self.transcript = merge_transcripts(
                     self.transcript,
                     await self.stt.transcribe(chunk.path),
                 )
+                logger.debug("[audio-timing] STT chunk processing finished start=%.3fs end=%.3fs", chunk.start_seconds, chunk.end_seconds)
             except Exception as exc:
                 logger.exception("[audio-chat] transcription failed")
                 raise AudioTurnError(
@@ -253,11 +256,15 @@ class AudioTextChatService:
 
         captured: CapturedAudio | None = None
         try:
+            logger.debug("[audio-timing] dialog listening started chat_id=%s", chat_id)
             captured = await self._recorder.capture_dialog_turn(
                 transcription.enqueue,
             )
+            logger.debug("[audio-timing] dialog capture finished chat_id=%s duration=%.3fs", chat_id, captured.duration_seconds)
             yield AudioStreamEvent(kind="processing")
+            logger.debug("[audio-timing] waiting for remaining STT work chat_id=%s", chat_id)
             transcript = await transcription.finish()
+            logger.info("[audio-timing] STT text ready chat_id=%s characters=%d", chat_id, len(transcript))
         except BaseException:
             if captured is not None:
                 await self._cleanup_capture(captured)
@@ -297,14 +304,21 @@ class AudioTextChatService:
 
             model_key = self._model_key_provider() if self._model_key_provider else None
             assistant_chunks: list[str] = []
+            first_chunk_logged = False
+            logger.debug("[audio-timing] LLM generation started chat_id=%s", persistent_chat_id)
             async for chunk in self._runtime.generate_text_stream(
                 context, **({"think": think_mode} if think_mode is not None else {})
             ):
+                if not first_chunk_logged and chunk:
+                    logger.info("[audio-timing] first LLM chunk received chat_id=%s", persistent_chat_id)
+                    first_chunk_logged = True
                 assistant_chunks.append(chunk)
                 yield AudioStreamEvent(kind="assistant", text=chunk)
 
             if not assistant_chunks:
                 raise AudioTurnError("Sprachantwort konnte nicht erzeugt werden")
+
+            logger.debug("[audio-timing] LLM generation finished chat_id=%s chunks=%d", persistent_chat_id, len(assistant_chunks))
 
             if persistent_chat_id is not None:
                 self._repository.add_message(

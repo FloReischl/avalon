@@ -97,6 +97,7 @@ async def synthesize_speech_streaming(
     repository: AuthorizationRepository = Depends(get_authorization_repository),
 ) -> Response:
     voice = _voice(request, http_request, repository)
+    logger.debug("[audio-timing] TTS streaming synthesis requested characters=%d", len(request.text))
     try:
         result = await service.synthesize_streaming(request.text, voice)
     except TtsBusyError as exc:
@@ -108,10 +109,15 @@ async def synthesize_speech_streaming(
         raise HTTPException(status_code=500, detail="Speech synthesis failed.") from exc
 
     async def stream():
+        first_chunk = True
         try:
             async with aclosing(result.audio):
                 async for audio in result.audio:
                     yield struct.pack("!I", len(audio)) + audio
+                    if first_chunk:
+                        logger.debug("[audio-timing] first TTS chunk sent playback_id=%s bytes=%d", result.playback_id, len(audio))
+                        first_chunk = False
+            logger.debug("[audio-timing] TTS stream finished playback_id=%s", result.playback_id)
             yield struct.pack("!I", 0)
         except Exception as exc:
             logger.exception("TTS streaming failed.")
