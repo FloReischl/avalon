@@ -803,6 +803,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 
 - `backend/app/runtime/llama_cpp.py:LlamaCppRuntime`: geplanter text-only Stub.
+- `backend/app/stt/base.py`: gemeinsamer asynchroner `SttService`-Vertrag für Warm-up, Transkription, Call-Aktivität und Freigabe.
 - `backend/app/stt/whisper.py`: `FasterWhisperSttService`, `StreamingPcmChunker`, `AudioChunk`, `merge_transcripts`; Whisper `small` strikt CPU/int8, `de`, beam 5; 10/2-Chunking, serialisierte blockierende Inferenz außerhalb des asyncio-Event-Loops, Lazy-/Idle-Lifecycle und Call-Residency.
 - `backend/app/audio/capture.py`: `CaptureError`, `CapturedAudio`, `_DialogTurnBuffer`, `PipeWireRecorder`; PTT/Dialog über 16-kHz-mono-S16-PCM, laufende volle STT-Fenster an Sink liefern, finalen Tail beim Stop erzeugen; Dialog ignoriert Stille vor Sprache und endet über konfigurierte Nachsprechstille; kein Duration-Limit; Abort/Cleanup und SIGINT→kill.
 - `backend/app/tts/base.py`: `TextToSpeech.synthesize(text, voice)->bytes`, `synthesize_streaming`, `unload()` und Voice-Mappings; `tts/factory.py` wählt den Qwen-Adapter.

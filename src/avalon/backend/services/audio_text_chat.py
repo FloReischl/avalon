@@ -1,4 +1,4 @@
-"""Sequential faster-whisper to text-LLM audio orchestration."""
+"""Sequential speech-to-text to text-LLM audio orchestration."""
 
 import asyncio
 import logging
@@ -16,6 +16,7 @@ from avalon.backend.services.context_compression import (
     build_active_context,
     parse_compressed_context,
 )
+from avalon.backend.stt.base import SttService
 from avalon.backend.stt.whisper import (
     AudioChunk,
     FasterWhisperSttService,
@@ -40,9 +41,9 @@ class AudioStreamEvent:
 
 @dataclass(slots=True)
 class _StreamingTranscription:
-    """One capture-local, serial Whisper work queue."""
+    """One capture-local, serial STT work queue."""
 
-    stt: FasterWhisperSttService
+    stt: SttService
     queue: asyncio.Queue[AudioChunk | None]
     transcript: str = ""
     task: asyncio.Task[None] | None = None
@@ -106,7 +107,7 @@ class AudioTextChatService:
         repository: ChatRepository | None = None,
         agents_provider: Callable[[], tuple[AgentConfig, ...]] | None = None,
         compression_service: ContextCompressionService | None = None,
-        stt: FasterWhisperSttService | None = None,
+        stt: SttService | None = None,
         model_key_provider: Callable[[], str] | None = None,
     ) -> None:
         self._model_key_provider = model_key_provider
