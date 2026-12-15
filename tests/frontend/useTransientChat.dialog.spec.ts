@@ -49,6 +49,49 @@ const chatManagement: ChatManagementClient = {
 
 
 describe("useTransientChat dialog turns", () => {
+  it("emits completed text sections while the response is still streaming", async () => {
+    const firstSection = deferred<void>();
+    const release = deferred<void>();
+    const sections: string[] = [];
+    const streamDialog: AudioStreamer = async (_messages, handlers) => {
+      handlers.onChunk("Hallo!");
+      handlers.onChunk(" Wie geht");
+      handlers.onChunk(" es?\u201d");
+      handlers.onChunk("  Gut. Noch eins!\n\nLetzter");
+      firstSection.resolve(undefined);
+      await release.promise;
+      handlers.onChunk(" Rest");
+      handlers.onDone?.();
+    };
+    const chat = useTransientChat(unusedChatStreamer, unusedAudioStreamer, chatManagement, streamDialog);
+    const turn = chat.sendDialogAudio((text) => sections.push(text));
+
+    await firstSection.promise;
+    expect(sections).toEqual(["Hallo!", "Wie geht es?\u201d", "Gut.", "Noch eins!"]);
+    expect(chat.messages.value[1].content).toBe("Hallo! Wie geht es?\u201d  Gut. Noch eins!\n\nLetzter");
+
+    release.resolve(undefined);
+    await turn;
+    expect(sections).toEqual(["Hallo!", "Wie geht es?\u201d", "Gut.", "Noch eins!", "Letzter Rest"]);
+    expect(chat.messages.value[1].content).toBe("Hallo! Wie geht es?\u201d  Gut. Noch eins!\n\nLetzter Rest");
+  });
+
+  it("does not emit the unfinished remainder when the stream fails", async () => {
+    const sections: string[] = [];
+    const streamDialog: AudioStreamer = async (_messages, handlers) => {
+      handlers.onChunk("Fertig. Unvollständig");
+      throw new Error("stream failed");
+    };
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const chat = useTransientChat(unusedChatStreamer, unusedAudioStreamer, chatManagement, streamDialog);
+      await chat.sendDialogAudio((text) => sections.push(text));
+      expect(sections).toEqual(["Fertig."]);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it("keeps backend pending through transcript and clears it on assistant output", async () => {
     const transcriptSent = deferred<void>();
     const release = deferred<void>();

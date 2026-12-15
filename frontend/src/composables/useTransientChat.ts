@@ -25,6 +25,7 @@ import {
 } from "../services/backend";
 
 import type { ChatMessage } from "../types/chat";
+import { DialogTextSegments } from "../services/dialogTextSegments";
 import { agents } from "../services/agents";
 
 export type ChatStreamer = (
@@ -686,7 +687,7 @@ export function useTransientChat(
     }
   }
 
-  async function sendDialogAudio(): Promise<DialogTurnResult | undefined> {
+  async function sendDialogAudio(onTextSegment?: (text: string) => void): Promise<DialogTurnResult | undefined> {
     const state = currentState.value;
 
     if (state.activeTurn || isChatCompressionFailed.value) {
@@ -718,6 +719,7 @@ export function useTransientChat(
     let messagesCreated = false;
     let transcript = "";
     let transcriptFailed = false;
+    const segments = onTextSegment ? new DialogTextSegments(onTextSegment) : undefined;
 
     function ensureMessages() {
       if (messagesCreated) {
@@ -769,6 +771,7 @@ export function useTransientChat(
             }
 
             state.messages[turn.assistantIndex].content += text;
+            segments?.add(text);
           },
           onTranscriptChunk(text) {
             if (state.activeTurn !== turn || transcriptFailed) {
@@ -801,9 +804,11 @@ export function useTransientChat(
         state.chatId,
       );
 
-      if (!responseStarted) {
+      if (!responseStarted || state.activeTurn !== turn) {
         return undefined;
       }
+
+      segments?.finish();
 
       return {
         assistantIndex: turn.assistantIndex,
