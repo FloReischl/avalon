@@ -156,6 +156,7 @@ body {
 .audio-button--recording,
 .audio-button--recording:hover {
   border-color: rgba(255, 150, 150, 0.85);
+  color: #fff;
   background: rgba(205, 55, 65, 0.95);
   box-shadow: 0 0.25rem 1rem rgba(180, 30, 45, 0.45);
 }

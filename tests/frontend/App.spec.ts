@@ -77,6 +77,13 @@ vi.mock("../../frontend/src/services/windowTitle", () => ({
   setAvatarWindowTitle: setAvatarWindowTitleMock,
 }));
 
+vi.mock("../../frontend/src/services/agents", () => ({
+  loadAgents: vi.fn(async () => [
+    { key: "default", name: "Frieda" },
+    { key: "other", name: "Other" },
+  ]),
+}));
+
 vi.mock("../../frontend/src/services/avatarState", () => ({
   listenToAvatarRuntimeState: listenToAvatarRuntimeStateMock,
   listenToCompanionAgent: listenToCompanionAgentMock,
@@ -359,7 +366,7 @@ describe("App", () => {
     expect(wrapper.get('[data-testid="avatar"]').attributes("alt")).toBe(
       "Frieda",
     );
-    expect(setAvatarWindowTitleMock).toHaveBeenCalledWith("Frieda");
+    expect(setAvatarWindowTitleMock).toHaveBeenCalledWith("Avalon: Frieda");
 
   });
 
@@ -378,6 +385,7 @@ describe("App", () => {
     changeAgent?.("other");
     await flushPromises();
     expect(loadCompanionConfigMock).toHaveBeenCalledWith("other");
+    expect(setAvatarWindowTitleMock).toHaveBeenLastCalledWith("Avalon: Other");
     expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("other.png");
     expect(wrapper.get('[data-testid="avatar"]').element.style.height).toBe("36rem");
     expect(wrapper.get('[data-testid="avatar"]').element.style.width).toBe("auto");
@@ -1114,6 +1122,7 @@ describe("App", () => {
 
     expect(callButton.attributes("aria-label")).toBe("Dialog starten");
     expect(callButton.attributes("title")).toBe("Dialog starten");
+    expect(callButton.classes()).not.toContain("audio-button--recording");
   });
 
   it("starts synthesis and playback while the dialog text stream is still open", async () => {
@@ -1149,6 +1158,13 @@ describe("App", () => {
       audioStream.enqueue(new Uint8Array([0, 0, 0, 1, 42]));
       await flushPromises();
       expect(streamAudioAddMock).toHaveBeenCalledWith(new Uint8Array([42]));
+      const callButton = wrapper.get('[data-testid="avatar-call"]');
+      expect(callButton.classes()).toContain("audio-button--recording");
+      expect(callButton.attributes("aria-label")).toBe("Sprachausgabe stoppen");
+      expect(callButton.find('[data-testid="speaking-icon"]').exists()).toBe(true);
+      await callButton.trigger("click");
+      expect(streamAudioStopMock).toHaveBeenCalled();
+      expect(endAudioCallMock).not.toHaveBeenCalled();
       audioStream.enqueue(new Uint8Array([0, 0, 0, 0]));
       audioStream.close();
     } finally {
@@ -1180,6 +1196,8 @@ describe("App", () => {
 
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/chats/42"))).toBe(true);
     expect(wrapper.get('[data-testid="avatar-call"]').attributes("aria-label")).toBe("Dialog beenden");
+    expect(wrapper.get('[data-testid="avatar-call"]').classes()).toContain("audio-button--recording");
+    expect(wrapper.get('[data-testid="avatar-call"] rect').exists()).toBe(true);
     wrapper.unmount();
   });
 

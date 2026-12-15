@@ -28,6 +28,7 @@ import { showChatWindow } from "./services/chatWindow";
 import { showConfirmationWindow } from "./services/confirmationWindow";
 import { startAvatarWindowDrag } from "./services/windowDrag";
 import { setAvatarWindowTitle } from "./services/windowTitle";
+import { loadAgents } from "./services/agents";
 import {
   listenToAvatarRuntimeState,
   listenToCompanionAgent,
@@ -99,6 +100,18 @@ let dialogTtsUrl: string | undefined;
 let dialogTtsPlaybackId: string | undefined;
 let dialogTtsCompletion: (() => void) | undefined;
 let dialogSpeech: DialogSpeech | undefined;
+
+async function updateCompanionTitle(key: string, request: number) {
+  try {
+    const agents = await loadAgents();
+    const agent = agents.find((item) => item.key.toLowerCase() === key.toLowerCase());
+    if (agent && request === companionRequest && !isUnmounted) {
+      await setAvatarWindowTitle(`Avalon: ${agent.name}`);
+    }
+  } catch (error) {
+    console.error("[companion] failed to update window title", error);
+  }
+}
 
 const {
   messages: dialogMessages,
@@ -325,7 +338,7 @@ async function initializeUiConfig() {
     if (config.avatarZoom !== undefined) {
       avatarScalePercent.value = Math.round(config.avatarZoom * 100);
     }
-    await setAvatarWindowTitle(config.name);
+    if (request === companionRequest) void updateCompanionTitle("default", request);
 
   } catch (error) {
     console.error("[ui-config] failed to load UI config", error);
@@ -951,6 +964,7 @@ onMounted(async () => {
         if (request === companionRequest) {
           companionLoadFailed = false;
           uiConfig.value = config;
+          void updateCompanionTitle(key, request);
         }
       }).catch((error) => {
         if (request === companionRequest) companionLoadFailed = true;
@@ -1142,6 +1156,7 @@ onBeforeUnmount(() => {
           <button
             ref="audioButton"
             class="audio-button"
+            :class="{ 'audio-button--recording': isDialogActive }"
             type="button"
             data-testid="avatar-call"
             :aria-label="!isDialogActive ? 'Dialog starten' : isDialogSpeaking ? 'Sprachausgabe stoppen' : 'Dialog beenden'"
@@ -1153,7 +1168,11 @@ onBeforeUnmount(() => {
               viewBox="0 0 24 24"
               aria-hidden="true"
             >
-              <rect v-if="isDialogSpeaking" x="7" y="7" width="10" height="10" />
+              <g v-if="isDialogActive && isDialogSpeaking" data-testid="speaking-icon">
+                <path d="M4 9a3 3 0 0 0 0 6h1a7 7 0 0 0 14 0h1a3 3 0 0 0 0-6h-1a7 7 0 0 0-14 0H4zm4 1a1 1 0 1 1 2 0 1 1 0 0 1-2 0zm6 0a1 1 0 1 1 2 0 1 1 0 0 1-2 0z" fill-rule="evenodd" />
+                <path d="M6 15c1-1 2-1 3-.5l3 1 3-1c1-.5 2-.5 3 .5l-1 3-5-1-5 1z" stroke="#cd3741" stroke-width=".7" />
+              </g>
+              <rect v-else-if="isDialogActive" x="7" y="7" width="10" height="10" />
               <path v-else d="M7.4 3.5l2.2 4.1-1.7 1.7a15 15 0 0 0 6.8 6.8l1.7-1.7 4.1 2.2c.5.3.7.8.5 1.3l-.9 2.8c-.2.5-.7.8-1.2.8C9.8 21.5 2.5 14.2 2.5 5.1c0-.5.3-1 .8-1.2l2.8-.9c.5-.2 1 .1 1.3.5z" />
             </svg>
           </button>
