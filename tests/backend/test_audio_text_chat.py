@@ -13,6 +13,7 @@ from avalon.backend.services.audio_text_chat import (
     _StreamingTranscription,
 )
 from avalon.backend.stt.whisper import AudioChunk
+from avalon.backend.stt.parakeet import NvidiaParakeetSttService
 
 
 class FakeStt:
@@ -100,6 +101,11 @@ DEFAULT_AGENT = SimpleNamespace(
     persona="Du bist Frieda.",
     instructions="Antworte kurz.",
 )
+
+
+def test_default_stt_is_parakeet() -> None:
+    service = AudioTextChatService(FakeRecorder(), FakeRuntime())
+    assert isinstance(service._stt, NvidiaParakeetSttService)
 
 
 class FakeRepository:

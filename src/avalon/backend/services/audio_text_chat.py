@@ -17,9 +17,9 @@ from avalon.backend.services.context_compression import (
     parse_compressed_context,
 )
 from avalon.backend.stt.base import SttService
+from avalon.backend.stt.parakeet import NvidiaParakeetSttService
 from avalon.backend.stt.whisper import (
     AudioChunk,
-    FasterWhisperSttService,
     merge_transcripts,
 )
 from avalon.backend.agents_config import AgentConfig
@@ -51,7 +51,7 @@ class _StreamingTranscription:
     def start(self) -> None:
         self.task = asyncio.create_task(
             self._consume(),
-            name="avalon-streaming-whisper",
+            name="avalon-streaming-stt",
         )
 
     async def enqueue(self, chunk: AudioChunk) -> None:
@@ -116,7 +116,7 @@ class AudioTextChatService:
         self._repository = repository
         self._agents_provider = agents_provider
         self._compression_service = compression_service
-        self._stt = stt or FasterWhisperSttService()
+        self._stt = stt if stt is not None else NvidiaParakeetSttService()
         self._compression_tasks: set[asyncio.Task[object]] = set()
         self._recording_transcription: _StreamingTranscription | None = None
         self._recording_warmup_task: asyncio.Task[None] | None = None
@@ -132,12 +132,12 @@ class AudioTextChatService:
         transcription.start()
         self._recording_transcription = transcription
         try:
-            # Capture must become active immediately. Whisper loading starts
+            # Capture must become active immediately. STT loading starts
             # independently afterwards and must not delay microphone startup.
             await self._recorder.start(transcription.enqueue)
             warmup_task = asyncio.create_task(
                 self._warm_up_ptt(transcription),
-                name="avalon-ptt-whisper-warmup",
+                name="avalon-ptt-stt-warmup",
             )
             warmup_task.add_done_callback(self._consume_background_task_result)
             self._recording_warmup_task = warmup_task
