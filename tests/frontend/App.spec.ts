@@ -23,6 +23,9 @@ const {
   startEventBrokerMock,
   stopEventBrokerMock,
   listenToBrokerEventMock,
+  streamAudioAddMock,
+  streamAudioFinishMock,
+  streamAudioStopMock,
 } = vi.hoisted(() => ({
 
 
@@ -48,6 +51,18 @@ const {
   startEventBrokerMock: vi.fn(),
   stopEventBrokerMock: vi.fn(),
   listenToBrokerEventMock: vi.fn(),
+  streamAudioAddMock: vi.fn(),
+  streamAudioFinishMock: vi.fn(),
+  streamAudioStopMock: vi.fn(),
+}));
+
+vi.mock("../../frontend/src/services/streamingAudio", () => ({
+  StreamingAudio: class {
+    constructor(private onWaiting: (waiting: boolean) => void) {}
+    async add(chunk: Uint8Array) { await streamAudioAddMock(chunk); this.onWaiting(false); }
+    finish = streamAudioFinishMock;
+    stop = streamAudioStopMock;
+  },
 }));
 
 vi.mock("../../frontend/src/services/eventBroker", () => ({
@@ -125,6 +140,9 @@ describe("App", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
+    streamAudioAddMock.mockReset().mockResolvedValue(undefined);
+    streamAudioFinishMock.mockReset().mockResolvedValue(undefined);
+    streamAudioStopMock.mockReset();
     fetchMock.mockResolvedValue(
       new Response(null, { status: 200 }),
     );
@@ -1096,6 +1114,50 @@ describe("App", () => {
 
     expect(callButton.attributes("aria-label")).toBe("Dialog starten");
     expect(callButton.attributes("title")).toBe("Dialog starten");
+  });
+
+  it("starts synthesis and playback while the dialog text stream is still open", async () => {
+    setAgentBearerToken("initial-token");
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
+    let textStream!: ReadableStreamDefaultController<Uint8Array>;
+    let audioStream!: ReadableStreamDefaultController<Uint8Array>;
+    const textBody = new ReadableStream<Uint8Array>({ start(controller) { textStream = controller; } });
+    const audioBody = new ReadableStream<Uint8Array>({ start(controller) { audioStream = controller; } });
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/audio/dialog/turn")) return new Response(textBody);
+      if (url.endsWith("/tts/streaming")) {
+        return new Response(audioBody, { headers: { "X-Avalon-TTS-Playback-ID": "playback-1" } });
+      }
+      return new Response(null, { status: 200 });
+    });
+    const originalAudio = globalThis.Audio;
+    globalThis.Audio = class {
+      onended: (() => void) | null = null;
+      onerror = null;
+      error = null;
+      async play() { queueMicrotask(() => this.onended?.()); }
+      pause() {}
+    } as unknown as typeof Audio;
+    const wrapper = mount(App);
+    try {
+      await flushPromises();
+      await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+      await flushPromises();
+      textStream.enqueue(new TextEncoder().encode('event: chunk\ndata: {"text":"Erster Satz. "}\n\n'));
+      await flushPromises();
+      expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/tts/streaming"))).toBe(true);
+      audioStream.enqueue(new Uint8Array([0, 0, 0, 1, 42]));
+      await flushPromises();
+      expect(streamAudioAddMock).toHaveBeenCalledWith(new Uint8Array([42]));
+      audioStream.enqueue(new Uint8Array([0, 0, 0, 0]));
+      audioStream.close();
+    } finally {
+      wrapper.unmount();
+      textStream.enqueue(new TextEncoder().encode('event: done\ndata: {}\n\n'));
+      textStream.close();
+      await flushPromises();
+      globalThis.Audio = originalAudio;
+    }
   });
 
   it("loads and selects the chat before starting a delegated call", async () => {

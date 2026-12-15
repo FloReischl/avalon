@@ -422,6 +422,10 @@ async function playDialogGreeting() {
 
 function stopDialogTts() {
   dialogSpeech?.stop();
+  stopExternalDialogTts();
+}
+
+function stopExternalDialogTts() {
   const complete = dialogTtsCompletion;
   dialogTtsCompletion = undefined;
   complete?.();
@@ -466,7 +470,7 @@ async function speakDialogResponse(index: number) {
   } catch (error) {
     console.error("[avatar-call] TTS playback failed", error);
   } finally {
-    stopDialogTts();
+    stopExternalDialogTts();
     isDialogThinking.value = false;
   }
 }
@@ -485,19 +489,23 @@ async function runAvatarDialogLoop() {
       speech.add(text);
     });
     if (!result) speech.discardPending();
+    let ownsDialog = false;
     try {
       await speech.finish();
     } catch (error) {
       console.error("[avatar-call] TTS playback failed", error);
-      dialogError.value = "Sprachausgabe fehlgeschlagen.";
+      if (dialogSpeech === speech && isDialogActive.value) {
+        dialogError.value = "Sprachausgabe fehlgeschlagen.";
+      }
     } finally {
       if (dialogSpeech === speech) {
+        ownsDialog = true;
         dialogSpeech = undefined;
         isDialogSpeaking.value = false;
         isDialogThinking.value = false;
       }
     }
-    if (!isDialogActive.value) return;
+    if (!ownsDialog || !isDialogActive.value) return;
     if (!result) {
       if (dialogError.value) {
         await endAvatarDialog();
@@ -651,6 +659,8 @@ async function endAvatarDialog() {
   abortDialogTurn();
   stopDialogGreeting();
   stopDialogTts();
+  dialogSpeech = undefined;
+  isDialogThinking.value = false;
   try {
     await endAudioCall();
   } catch (error) {
