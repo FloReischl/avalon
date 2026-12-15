@@ -29,7 +29,7 @@ async def test_warm_up_and_transcribe_use_cpu_int8_model() -> None:
     })]
     assert np.array_equal(calls[0][0], np.zeros(16000, dtype=np.float32))
     assert calls[0][1] == {'sample_rate': 16000}
-    assert calls[1] == ('input.wav', {})
+    assert calls[1] == ('input.wav', {'channel': 'mean'})
     await service.unload()
 
 

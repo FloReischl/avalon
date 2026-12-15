@@ -54,18 +54,20 @@ async def test_compare_local_stt_services() -> None:
         ('faster-whisper', FasterWhisperSttService()),
         ('parakeet', NvidiaParakeetSttService()),
     ):
-        start = perf_counter()
-        await service.warm_up()
-        warmup_seconds = perf_counter() - start
-        start = perf_counter()
-        transcript = await service.transcribe(VOICE_PATH)
-        transcription_seconds = perf_counter() - start
-        wer = word_error_rate(reference, transcript)
-        print(f'{name}:\n  Transkript: {transcript}\n'
-              f'  Warm-up: {warmup_seconds:.3f} s\n'
-              f'  Transkription: {transcription_seconds:.3f} s\n'
-              f'  WER: {wer:.1%}')
-        results.append((name, wer))
-        await service.unload()
+        try:
+            start = perf_counter()
+            await service.warm_up()
+            warmup_seconds = perf_counter() - start
+            start = perf_counter()
+            transcript = await service.transcribe(VOICE_PATH)
+            transcription_seconds = perf_counter() - start
+            wer = word_error_rate(reference, transcript)
+            print(f'{name}:\n  Transkript: {transcript}\n'
+                  f'  Warm-up: {warmup_seconds:.3f} s\n'
+                  f'  Transkription: {transcription_seconds:.3f} s\n'
+                  f'  WER: {wer:.1%}')
+            results.append((name, wer))
+        finally:
+            await service.unload()
 
     assert all(wer <= .5 for _, wer in results), f'WER über 50 %: {results}'

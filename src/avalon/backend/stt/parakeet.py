@@ -101,7 +101,7 @@ class NvidiaParakeetSttService(SttService):
         self._ensure_model().recognize(np.zeros(16000, dtype=np.float32), sample_rate=16000)
 
     def _transcribe_sync(self, path: Path) -> str:
-        return self._ensure_model().recognize(str(path)).strip()
+        return self._ensure_model().recognize(str(path), channel="mean").strip()
 
     def _unload_sync(self) -> None:
         self._model = None
