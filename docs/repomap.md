@@ -699,7 +699,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Whisper lazy-load; Idle-Unload nach 10 min ohne STT-Nutzung, solange kein Audio-Call aktiv ist. Aktiver Audio-Call hält Whisper resident. Call-Readiness verlangt LLM- und Whisper-Warm-up; erst danach `greeting_audio`.
 - Avatar-Call ohne Chat bindet beim ersten erfolgreichen Sprachturn einen Chat; Bindung bleibt bis Call-Ende. Nach Read-Aloud startet Listener erneut, Ende nur explizit am Avatar.
 - Während Modell/TTS keine Audio-Barge-in. Stop von Antwort-Audio bricht Modell nicht ab; Stop vor TTS überspringt TTS. Call-State umfasst Aufnahme, Modellverarbeitung und Playback als aktiven Turn; Textantworten im gebundenen Call-Chat werden für Avatar-TTS eingereiht.
-- Capture-Vorgaben: `audio_wait_exceed_seconds`, RMS `0.015`, 16 kHz mono S16. MediaRecorder wurde nach WebKitGTK-Nullchunks verworfen.
+- Capture-Vorgaben: `audio_wait_exceed_seconds` (Standard 0,7 s), RMS `0.008`, 16 kHz mono S16. MediaRecorder wurde nach WebKitGTK-Nullchunks verworfen.
 
 ### TTS
 

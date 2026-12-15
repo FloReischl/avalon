@@ -11,7 +11,7 @@ class Settings:
     music_db_path: str = "/media/flo/2TB_SSD/music/mp3db.sqlite3"
     frontend_dev_origin: str = "http://192.168.178.60:5173"
     default_language: str = "de"
-    audio_wait_exceed_seconds: float = 1.0
+    audio_wait_exceed_seconds: float = 0.7
     context_compression_trigger_tokens: int = 8_000
     context_compression_target_tokens: int = 6_000
     context_compression_chars_per_token: int = 3
