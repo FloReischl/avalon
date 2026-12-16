@@ -23,13 +23,14 @@ class FakeRuntime:
     def __init__(self, responses: list[list[dict[str, object]]]) -> None:
         self.responses = responses
         self.requests: list[list[dict[str, object]]] = []
+        self.tool_requests: list[list[dict[str, object]]] = []
 
     async def generate_tool_response_stream(
         self,
         messages: list[dict[str, object]],
         tools: list[dict[str, object]],
     ) -> AsyncIterator[dict[str, object]]:
-        del tools
+        self.tool_requests.append(list(tools))
         self.requests.append([dict(message) for message in messages])
         response = self.responses[len(self.requests) - 1]
         for chunk in response:
@@ -43,7 +44,7 @@ class FakeMcpClient:
         self.calls: list[tuple[str, dict[str, object]]] = []
 
     async def list_tools(self) -> list[dict[str, object]]:
-        return [{"type": "function", "function": {"name": "web.serp_search"}}]
+        return [{"type": "function", "function": {"name": "web.serp_search", "description": "Search the web", "parameters": {"type": "object"}}}]
 
     async def call_tool(
         self, name: str, arguments: dict[str, object]
@@ -290,3 +291,44 @@ async def test_persists_only_successful_tavily_web_search(repository, result, ex
     if expected:
         assert messages[0].tool == "web.ai_search"
         assert json.loads(messages[0].messages) == result
+
+
+@pytest.mark.asyncio
+async def test_load_definitions_for_current_turn_and_report_unknown_names():
+    class Client(FakeMcpClient):
+        async def list_tools(self):
+            return await super().list_tools() + [
+                {"type": "function", "function": {"name": "second", "description": "Another tool", "parameters": {"type": "object"}}}
+            ]
+
+    load = {"function": {"name": "load_tool_definitions", "arguments": {"names": ["web.serp_search", "second", "missing"]}}}
+    single_load = {"function": {"name": "load_tool_definitions", "arguments": {"names": ["second"]}}}
+    runtime = FakeRuntime([[{"tool_calls": [load]}], [{"tool_calls": [TOOL_CALL]}], [{"content": "Done"}], [{"tool_calls": [single_load]}], [{"content": "Next"}]])
+    client = Client()
+    runner = ToolRunner(runtime, lambda agent_id, chat_id: client)
+
+    assert [chunk async for chunk in runner.stream_response(1, [], "", 1)] == ["Done"]
+    assert [tool["function"]["name"] for tool in runtime.tool_requests[0]] == ["load_tool_definitions"]
+    overview = runtime.requests[0][0]["content"]
+    assert "web.serp_search" in overview and "Search the web" in overview
+    assert "parameters" not in overview
+    assert [tool["function"]["name"] for tool in runtime.tool_requests[1]] == ["load_tool_definitions", "web.serp_search", "second"]
+    assert runtime.tool_requests[2] == runtime.tool_requests[1]
+    assert json.loads(runtime.requests[1][-1]["content"]) == {
+        "loaded": ["web.serp_search", "second"], "errors": [{"name": "missing", "error": "Tool not available"}]
+    }
+    assert client.calls == [("web.serp_search", {"keywords": "Avalon"})]
+
+    assert [chunk async for chunk in runner.stream_response(1, [], "", 1)] == ["Next"]
+    assert [tool["function"]["name"] for tool in runtime.tool_requests[3]] == ["load_tool_definitions"]
+    assert [tool["function"]["name"] for tool in runtime.tool_requests[4]] == ["load_tool_definitions", "second"]
+
+
+@pytest.mark.asyncio
+async def test_definition_loading_counts_towards_ten_model_calls():
+    load = {"function": {"name": "load_tool_definitions", "arguments": {"names": ["web.serp_search"]}}}
+    runtime = FakeRuntime([[{"tool_calls": [load]}]] * 10)
+    runner = ToolRunner(runtime, lambda agent_id, chat_id: FakeMcpClient())
+    with pytest.raises(RuntimeError, match="ten iterations"):
+        _ = [chunk async for chunk in runner.stream_response(1, [], "", 1)]
+    assert len(runtime.requests) == 10

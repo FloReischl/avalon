@@ -8,6 +8,22 @@ if TYPE_CHECKING:
     from avalon.backend.persistence.chat_repository import ChatRepository
 
 
+LOAD_TOOLS = {
+    "type": "function",
+    "function": {
+        "name": "load_tool_definitions",
+        "description": "Load the definitions of MCP tools by name before calling them.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "names": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["names"],
+        },
+    },
+}
+
+
 class McpToolClient(Protocol):
     async def list_tools(self) -> list[dict[str, object]]: ...
 
@@ -30,10 +46,20 @@ class ToolRunner:
     ) -> AsyncIterator[str]:
         del source_label
         client = self._mcp_client_factory(agent_id, chat_id)
-        tools = await self._tools_for_agent(agent_id, client)
-        tool_messages: list[dict[str, object]] = list(messages)
+        available_tools = await self._tools_for_agent(agent_id, client)
+        definitions = {tool["function"]["name"]: tool for tool in available_tools}
+        overview = [
+            {"name": tool["function"]["name"], "description": tool["function"].get("description", "")}
+            for tool in available_tools
+        ]
+        tools = [LOAD_TOOLS]
+        tool_messages: list[dict[str, object]] = [
+            {"role": "system", "content": "Available MCP tools (load their definitions before calling them): "
+             + json.dumps(overview, ensure_ascii=False)},
+            *messages,
+        ]
         tool_result_cache: dict[str, object] = {}
-        for _ in range(5):
+        for _ in range(10):
             content_chunks: list[str] = []
             calls: list[object] = []
 
@@ -68,6 +94,22 @@ class ToolRunner:
             )
             for call in calls:
                 name, arguments = self._parse_call(call)
+                if name == "load_tool_definitions":
+                    names = arguments.get("names")
+                    if not isinstance(names, list) or not all(isinstance(item, str) for item in names):
+                        result = {"error": "names must be a list of tool names"}
+                    else:
+                        loaded = {tool["function"]["name"] for tool in tools}
+                        errors = []
+                        for requested in names:
+                            if requested not in definitions:
+                                errors.append({"name": requested, "error": "Tool not available"})
+                            elif requested not in loaded:
+                                tools.append(definitions[requested])
+                                loaded.add(requested)
+                        result = {"loaded": [item for item in names if item in definitions], "errors": errors}
+                    tool_messages.append({"role": "tool", "content": json.dumps(result, ensure_ascii=False)})
+                    continue
                 cache_key = json.dumps(
                     {"name": name, "arguments": arguments},
                     ensure_ascii=False,
@@ -89,7 +131,7 @@ class ToolRunner:
                         ),
                     }
                 )
-        raise RuntimeError("Tool calling exceeded five iterations.")
+        raise RuntimeError("Tool calling exceeded ten iterations.")
 
     @classmethod
     async def _tools_for_agent(
