@@ -125,6 +125,7 @@ vi.mock("../../frontend/src/services/eventBroker", () => ({
 vi.mock("../../frontend/src/services/avatarState", () => ({
   publishAvatarRuntimeState: publishAvatarRuntimeStateMock,
   publishCompanionAgent: publishCompanionAgentMock,
+  publishChatCallSelection: vi.fn(async () => {}),
   listenToChatWindowHidden: listenToChatWindowHiddenMock,
 }));
 
@@ -228,10 +229,10 @@ describe("ChatWindow", () => {
       models: [{ key: "standard" }, { key: "qwen" }],
     });
     setLlmMock.mockReset();
-    setLlmMock.mockResolvedValue({
-      active_model: "qwen",
-      models: [{ key: "standard" }, { key: "qwen" }],
-    });
+    setLlmMock.mockImplementation(async (key: string) => ({
+      active_model: key,
+      models: [{ key: "default" }, { key: "standard" }, { key: "qwen" }],
+    }));
     setChatAgentMock.mockReset();
     setChatAgentMock.mockResolvedValue({ chat_id: 42, agent_key: "hedwig" });
     deleteMessagesFollowingMock.mockReset();
@@ -524,71 +525,6 @@ describe("ChatWindow", () => {
     expect(audioButton.attributes("title")).toBe(
       "Zum Aufnehmen gedrückt halten",
     );
-  });
-
-  it("renders the dialog call button between audio and send", () => {
-    const wrapper = mount(ChatWindow);
-
-    const callButton = wrapper.get('[data-testid="dialog-call"]');
-
-    expect(callButton.attributes("aria-label")).toBe("Call Agent");
-    expect(callButton.attributes("title")).toBe("Call Agent");
-
-    const actions = wrapper.get(".composer-actions");
-    const testIds = actions
-      .findAll("[data-testid]")
-      .map((element) => element.attributes("data-testid"));
-
-    expect(testIds.indexOf("record-audio")).toBeLessThan(
-      testIds.indexOf("dialog-call"),
-    );
-    expect(testIds.indexOf("dialog-call")).toBeLessThan(
-      testIds.indexOf("send-chat"),
-    );
-  });
-
-  it("delegates a persisted chat call to the avatar backend", async () => {
-    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
-    getChatMock.mockResolvedValue({ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01", messages: [] });
-    getAudioCallStatusMock.mockResolvedValue({ active: false, chat_id: null, turn_active: false, pending_speech: null });
-    startAudioCallMock.mockResolvedValue({ active: true, chat_id: 42, turn_active: false, pending_speech: null });
-    const wrapper = mount(ChatWindow);
-    await flushPromises();
-    await wrapper.get('[data-testid="chat-42"]').trigger("click");
-    await flushPromises();
-    await wrapper.get('[data-testid="dialog-call"]').trigger("click");
-    await flushPromises();
-    expect(startAudioCallMock).toHaveBeenCalledWith(42, null);
-    expect(streamDialogResponseMock).not.toHaveBeenCalled();
-  });
-
-  it("shows the connecting state until the call request finishes", async () => {
-    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
-    getChatMock.mockResolvedValue({ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01", messages: [] });
-    let resolveCall!: (status: { active: boolean; chat_id: number; turn_active: boolean; pending_speech: null }) => void;
-    startAudioCallMock.mockReturnValue(new Promise((resolve) => { resolveCall = resolve; }));
-    const wrapper = mount(ChatWindow);
-    await flushPromises();
-    await wrapper.get('[data-testid="chat-42"]').trigger("click");
-    await flushPromises();
-    const button = wrapper.get('[data-testid="dialog-call"]');
-    await button.trigger("click");
-    expect(button.classes()).toContain("dialog-button--connecting");
-    expect(button.attributes("title")).toBe("Verbindung wird aufgebaut");
-    await button.trigger("click");
-    expect(startAudioCallMock).toHaveBeenCalledTimes(1);
-    resolveCall({ active: true, chat_id: 42, turn_active: false, pending_speech: null });
-    await flushPromises();
-    expect(button.classes()).not.toContain("dialog-button--connecting");
-    wrapper.unmount();
-  });
-
-
-  it("leaves dialog execution to the avatar", () => {
-    const wrapper = mount(ChatWindow);
-    expect(wrapper.get('[data-testid="dialog-call"]').attributes("aria-label"))
-      .toBe("Call Agent");
-    expect(streamDialogResponseMock).not.toHaveBeenCalled();
   });
 
   it("refreshes the chat list when the ChatWindow regains focus", async () => {
@@ -938,6 +874,8 @@ describe("ChatWindow", () => {
       expect.any(Object),
       expect.any(AbortSignal),
       undefined,
+      "default",
+      null,
     );
     expect(wrapper.get('[data-testid="message-user"]').text()).toContain(
       "🎤 Sprachnachricht",
@@ -2638,8 +2576,6 @@ describe("ChatWindow", () => {
       .toBeDefined();
     expect(wrapper.get('[data-testid="record-audio"]').attributes("disabled"))
       .toBeDefined();
-    expect(wrapper.get('[data-testid="dialog-call"]').attributes("disabled"))
-      .toBeDefined();
     expect(wrapper.get('[data-testid="send-chat"]').attributes("disabled"))
       .toBeDefined();
   });
@@ -3032,6 +2968,7 @@ describe("ChatWindow", () => {
 
   it.each([true, false, null])("initializes and forwards think mode %s", async (mode) => {
     getLlmStatusMock.mockResolvedValue({ active_model: "standard", models: [{ key: "standard" }], think_support: true, think_mode: mode });
+    setLlmMock.mockResolvedValueOnce({ active_model: "default", models: [{ key: "default" }], think_support: true, think_mode: mode });
     streamChatMessageMock.mockImplementation(async (_request, handlers) => handlers.onDone?.());
     const wrapper = mount(ChatWindow);
     await flushPromises();
@@ -3042,20 +2979,6 @@ describe("ChatWindow", () => {
     await wrapper.get('[data-testid="send-chat"]').trigger("click");
     await flushPromises();
     expect(streamChatMessageMock.mock.calls[0][0].thinkMode).toBe(mode);
-    wrapper.unmount();
-  });
-
-  it.each([true, false, null])("passes think mode %s when starting a call", async (mode) => {
-    getLlmStatusMock.mockResolvedValue({ active_model: "standard", models: [{ key: "standard" }], think_support: true, think_mode: mode });
-    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, model_key: "standard", think_mode: mode, created_at: "2026-01-01" }]);
-    getChatMock.mockResolvedValue({ id: 42, agent_id: 1, title: "Chat", pinned: false, model_key: "standard", think_mode: mode, created_at: "2026-01-01", messages: [] });
-    const wrapper = mount(ChatWindow);
-    await flushPromises();
-    await wrapper.get('[data-testid="chat-42"]').trigger("click");
-    await flushPromises();
-    await wrapper.get('[data-testid="dialog-call"]').trigger("click");
-    await flushPromises();
-    expect(startAudioCallMock).toHaveBeenCalledWith(42, mode);
     wrapper.unmount();
   });
 
@@ -3092,6 +3015,7 @@ describe("ChatWindow", () => {
   it("resets a user selection to the supported new model default", async () => {
     getLlmStatusMock.mockResolvedValue({ active_model: "standard", models: [{ key: "standard" }, { key: "qwen" }], think_support: true, think_mode: true });
     setLlmMock.mockResolvedValue({ active_model: "qwen", models: [{ key: "standard" }, { key: "qwen" }], think_support: true, think_mode: null });
+    setLlmMock.mockResolvedValueOnce({ active_model: "default", models: [{ key: "default" }, { key: "qwen" }], think_support: true, think_mode: true });
     const wrapper = mount(ChatWindow);
     await flushPromises();
     const think = wrapper.get<HTMLSelectElement>('[data-testid="think-select"]');
@@ -3106,6 +3030,7 @@ describe("ChatWindow", () => {
   it("updates think selection on model changes and disables unsupported models", async () => {
     getLlmStatusMock.mockResolvedValue({ active_model: "standard", models: [{ key: "standard" }, { key: "qwen" }], think_support: true, think_mode: true });
     setLlmMock.mockResolvedValue({ active_model: "qwen", models: [{ key: "standard" }, { key: "qwen" }], think_support: false, think_mode: true });
+    setLlmMock.mockResolvedValueOnce({ active_model: "default", models: [{ key: "default" }, { key: "qwen" }], think_support: true, think_mode: true });
     const wrapper = mount(ChatWindow);
     await flushPromises();
     const think = wrapper.get<HTMLSelectElement>('[data-testid="think-select"]');
@@ -3123,7 +3048,7 @@ describe("ChatWindow", () => {
     await flushPromises();
 
     const select = wrapper.get<HTMLSelectElement>('[data-testid="llm-select"]');
-    expect(select.element.value).toBe("standard");
+    expect(select.element.value).toBe("default");
     expect(select.text()).toContain("qwen");
 
     await select.setValue("qwen");
@@ -3148,10 +3073,6 @@ describe("ChatWindow", () => {
   it("refreshes the model selection after an llm set command", async () => {
     getLlmStatusMock
       .mockResolvedValueOnce({
-        active_model: "standard",
-        models: [{ key: "standard" }, { key: "qwen" }],
-      })
-      .mockResolvedValueOnce({
         active_model: "qwen",
         models: [{ key: "standard" }, { key: "qwen" }],
       });
@@ -3165,7 +3086,7 @@ describe("ChatWindow", () => {
     await wrapper.get('[data-testid="send-chat"]').trigger("click");
     await flushPromises();
 
-    expect(getLlmStatusMock).toHaveBeenCalledTimes(2);
+    expect(getLlmStatusMock).toHaveBeenCalledTimes(1);
     expect(
       wrapper.get<HTMLSelectElement>('[data-testid="llm-select"]').element.value,
     ).toBe("qwen");

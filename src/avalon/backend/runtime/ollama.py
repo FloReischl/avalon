@@ -61,8 +61,13 @@ class OllamaRuntime(ModelRuntime):
     def __init__(
         self,
         state_provider: Callable[[], AvalonState] | None = None,
+        *,
+        model: LlmConfig | None = None,
+        think_support: bool | None = None,
     ) -> None:
         self._state_provider = state_provider
+        self._model = model
+        self._model_think_support = think_support
 
     def _state(self) -> AvalonState:
         return (
@@ -78,7 +83,7 @@ class OllamaRuntime(ModelRuntime):
             raise RuntimeError("LLM switch is in progress.")
         state.begin_llm_inference()
         try:
-            yield model if model is not None else state.current_llm
+            yield model if model is not None else self._model or state.current_llm
         finally:
             state.end_llm_inference()
 
@@ -99,7 +104,10 @@ class OllamaRuntime(ModelRuntime):
             raise RuntimeError(f"Ollama error: {exc}") from exc
 
     def _think_parameter(self, think_mode: bool | None) -> dict[str, bool]:
-        if think_mode is not None and self._state().think_support:
+        if self._model is not None and think_mode is None:
+            think_mode = self._model.think_mode
+        supports_think = self._model_think_support if self._model is not None else self._state().think_support
+        if think_mode is not None and supports_think:
             return {"think": think_mode}
         return {}
 

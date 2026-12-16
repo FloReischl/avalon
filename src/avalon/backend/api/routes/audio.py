@@ -37,6 +37,7 @@ _audio_chat_service = AudioChatService(
     _audio_repository,
     lambda: get_avalon_state().agents,
     model_key_provider=lambda: get_avalon_state().current_llm.key,
+    call_state_provider=get_audio_call_state,
 )
 
 
@@ -65,7 +66,7 @@ async def start_audio_call(
             OllamaRuntime().warm_up(),
             service.warm_up_stt(),
         )
-        status_value = get_audio_call_state().start(request.chat_id, request.think_mode)
+        status_value = get_audio_call_state().start(request.chat_id, request.think_mode, request.agent_key)
         await service.set_audio_call_active(True)
     except AudioCallAlreadyActiveError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -135,6 +136,7 @@ async def stream_audio_response(
     messages: list[dict[str, str]],
     chat_id: int | None = None,
     think_mode: bool | None = None,
+    agent_key: str | None = None,
 ) -> AsyncIterator[str]:
     """Translate audio chat output into Avalon's SSE protocol."""
     try:
@@ -142,6 +144,7 @@ async def stream_audio_response(
             messages,
             chat_id,
             **({"think_mode": think_mode} if think_mode is not None else {}),
+            **({"agent_key": agent_key} if agent_key is not None else {}),
         ):
             if event.kind == "chat":
                 yield format_sse_event("chat", {"id": event.text})
@@ -177,6 +180,7 @@ async def stop_audio_recording(
             service, messages, request.chat_id,
             get_audio_call_state().think_mode
             if get_audio_call_state().get_status().active else request.think_mode,
+            request.agent_key,
         ),
         media_type="text/event-stream",
     )

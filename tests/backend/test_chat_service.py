@@ -757,8 +757,9 @@ async def test_successful_turn_persists_model_settings(service, think_mode) -> N
 
     chat_service, repository, _ = service
     chat_service._model_key_provider = lambda: "qwen"
-    turn = replace(chat_service.start_turn(None, "Hallo"), think_mode=think_mode)
-    assert repository.get_chat(turn.chat_id).model_key is None
+    turn = replace(chat_service.start_turn(None, "Hallo", think_mode=think_mode), think_mode=think_mode)
+    created = repository.get_chat(turn.chat_id)
+    assert (created.model_key, created.think_mode) == ("qwen", think_mode)
     _ = [chunk async for chunk in chat_service.stream_response(turn)]
     chat = repository.get_chat(turn.chat_id)
     assert (chat.model_key, chat.think_mode) == ("qwen", think_mode)

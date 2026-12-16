@@ -29,7 +29,7 @@ async def test_prompt_task_uses_internal_chat_execution_without_user_turn(monkey
 
     assert calls == [
         ((8, "Create report"), {
-            "use_context": False, "source_task_id": 4, "source_task_name": "Report",
+            "use_context": False, "source_task_id": 4, "source_task_name": "Report", "think_mode": None,
         })
     ]
 

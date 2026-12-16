@@ -26,7 +26,6 @@ import {
   startAudioRecording as startBackendAudioRecording,
   synthesizeSpeechStreaming,
   readTtsChunks,
-  startAudioCall,
   getAudioCallStatus,
   BACKEND_BASE_URL,
   getLlmStatus,
@@ -50,6 +49,7 @@ import { requestRuntimeWarmUp } from "./services/runtimeWarmup";
 import {
   publishAvatarRuntimeState,
   publishCompanionAgent,
+  publishChatCallSelection,
   listenToChatWindowHidden,
   type AvatarVisualState,
 } from "./services/avatarState";
@@ -89,8 +89,6 @@ const {
   send,
 
   sendAudio,
-  sendDialogAudio,
-  abortDialogTurn,
   stop,
 } = useTransientChat();
 
@@ -105,11 +103,7 @@ const isComposerExpanded = ref(false);
 const isRecording = ref(false);
 const remainingRecordingSeconds = ref(30);
 const isTtsSynthesizing = ref(false);
-const isDialogActive = ref(false);
-const isDialogConnecting = ref(false);
-const isDialogTtsActive = ref(false);
 const isTtsPlaying = ref(false);
-const skipDialogTts = ref(false);
 const callTurnActive = ref(false);
 const boundCallActive = ref(false);
 const selectedAttachments = ref<Attachment[] | undefined>();
@@ -119,6 +113,7 @@ const llmModels = ref<LlmModel[]>([]);
 const selectedLlmKey = ref("");
 const activeLlmKey = ref("");
 const isLlmSwitching = ref(false);
+const llmSelectionValid = ref(false);
 const thinkSupport = ref(false);
 const thinkMode = ref<boolean | null>(null);
 const transientAgentKey = ref("default");
@@ -328,11 +323,32 @@ async function confirmDeleteMessage() {
 }
 
 function newChat() {
+  const alreadyTransient = selectedChatId.value === undefined;
   createNewChat();
+  if (alreadyTransient) void resetDefaultLlm();
   const defaultKey = uiConfig.value?.defaultAgentKey ?? "default";
   transientAgentKey.value = defaultKey;
   const agent = agents.value.find((candidate) => candidate.key === defaultKey);
   if (agent) void refreshAgentToken(agent.id, undefined);
+}
+
+async function resetDefaultLlm() {
+  isLlmSwitching.value = true;
+  llmSelectionValid.value = false;
+  try {
+    const status = await setLlm("default");
+    llmModels.value = status.models;
+    selectedLlmKey.value = status.active_model;
+    activeLlmKey.value = status.active_model;
+    thinkSupport.value = status.think_support;
+    thinkMode.value = status.think_support ? status.think_mode : null;
+    llmSelectionValid.value = true;
+  } catch (error) {
+    console.error("[llm] failed to reset default model", error);
+    errorMessage.value = "Modell konnte nicht gewechselt werden.";
+  } finally {
+    isLlmSwitching.value = false;
+  }
 }
 
 async function refreshLlmStatus() {
@@ -367,6 +383,7 @@ async function switchLlm() {
     activeLlmKey.value = status.active_model;
     thinkSupport.value = status.think_support;
     thinkMode.value = status.think_support ? status.think_mode : null;
+    llmSelectionValid.value = true;
   } catch (error) {
     console.error("[llm] failed to switch model", error);
     errorMessage.value = "Modell konnte nicht gewechselt werden.";
@@ -378,6 +395,7 @@ async function switchLlm() {
 }
 
 async function selectChatWithModel(chatId: number) {
+  llmSelectionValid.value = false;
   await selectChat(chatId);
   if (selectedChatId.value !== chatId) return;
   const chat = chatSummaries.value.find((item) => item.id === chatId);
@@ -398,6 +416,7 @@ async function selectChatWithModel(chatId: number) {
     thinkMode.value = status.think_support
       ? (found ? chat.think_mode ?? null : status.think_mode)
       : null;
+    llmSelectionValid.value = true;
   } catch (error) {
     console.error("[llm] failed to restore chat model", error);
     errorMessage.value = "Modell konnte nicht gewechselt werden.";
@@ -464,14 +483,6 @@ function scheduleCallStatusRefresh() {
   });
 }
 
-const isDialogRespondingOrSpeaking = computed(
-  () => isDialogResponding.value || isDialogTtsActive.value,
-);
-
-const isDialogSpeaking = computed(
-  () => isDialogActive.value && isTtsPlaying.value,
-);
-
 const avatarPending = computed(
   () => backendPending.value || isTtsSynthesizing.value,
 );
@@ -482,13 +493,7 @@ const avatarVisualState = computed<AvatarVisualState>(() => {
   // The audio does not speak until HTMLAudioElement.play() has resolved.
   // Fetching and decoding the WAV remains backend work, thus "thinking".
   if (isTtsSynthesizing.value) return "thinking";
-  if (
-    isDialogActive.value
-    && !isDialogProcessing.value
-    && !isDialogResponding.value
-  ) return "listening";
   if (backendPending.value) return "thinking";
-  if (isDialogActive.value) return "listening";
   return "standard";
 });
 
@@ -524,10 +529,30 @@ const activeAgentKey = computed(
 );
 
 watch(
-  [selectedChatId, () => selectedChat.value?.agent_key],
-  ([chatId, key]) => { if (!chatWindowHidden.value) void publishCompanionAgent(chatId === undefined ? "default" : key ?? "default"); },
+  [selectedChatId, activeAgentKey, agents, selectedLlmKey, thinkMode, chatWindowHidden, isLlmSwitching, llmSelectionValid, isSelectingChat],
+  () => {
+    const agentId = selectedChat.value?.agent_id ?? agents.value.find((agent) => agent.key === activeAgentKey.value)?.id;
+    void publishChatCallSelection(chatWindowHidden.value ? null : {
+      chatId: selectedChatId.value,
+      agentKey: activeAgentKey.value,
+      agentId,
+      modelKey: selectedLlmKey.value,
+      thinkMode: thinkMode.value,
+      ready: llmSelectionValid.value && !isLlmSwitching.value && !isSelectingChat.value && !!selectedLlmKey.value && agentId !== undefined,
+    });
+  },
   { immediate: true },
 );
+
+watch(
+  [activeAgentKey, chatWindowHidden],
+  ([key, hidden]) => { if (!hidden) void publishCompanionAgent(key); },
+  { immediate: true },
+);
+
+watch(selectedChatId, (chatId, previousId) => {
+  if (chatId === undefined && previousId !== undefined) void resetDefaultLlm();
+});
 
 watch(
   () => uiConfig.value?.defaultAgentKey,
@@ -716,7 +741,7 @@ async function startAudioRecording(event: PointerEvent) {
   if (recordingReleaseAction === "finish") {
     recordingReleaseAction = undefined;
     removeRecordingListeners();
-    await sendAudio();
+    await sendAudio(activeAgentKey.value, thinkMode.value);
     return;
   }
 
@@ -750,7 +775,7 @@ async function finishAudioRecording() {
     return;
   }
   resetRecordingState();
-  await sendAudio();
+  await sendAudio(activeAgentKey.value, thinkMode.value);
 }
 
 async function abortAudioRecording() {
@@ -963,7 +988,7 @@ function handleWindowKeydown(event: KeyboardEvent) {
 
 async function handleWindowFocus() {
   chatWindowHidden.value = false;
-  void publishCompanionAgent(selectedChatId.value === undefined ? "default" : selectedChat.value?.agent_key ?? "default");
+  void publishCompanionAgent(activeAgentKey.value);
   await refreshChats();
   await refreshCallStatus();
 }
@@ -1047,13 +1072,15 @@ onMounted(async () => {
   }
 
   await refreshChats(true, 20);
-  await refreshLlmStatus();
+  if (selectedChatId.value === undefined) await resetDefaultLlm();
+  else await refreshLlmStatus();
   await refreshCallStatus();
 });
 
 
 onBeforeUnmount(() => {
   isUnmounted = true;
+  void publishChatCallSelection(null);
   unlistenChatWindowHidden?.();
   document.removeEventListener("pointerdown", closeChatMenu);
   window.removeEventListener("keydown", handleWindowKeydown);
@@ -1064,11 +1091,6 @@ onBeforeUnmount(() => {
     void abortBackendAudioRecording().catch((error) => {
       console.error("[audio] failed to abort recording during cleanup", error);
     });
-  }
-
-  if (isDialogActive.value) {
-    isDialogActive.value = false;
-    abortDialogTurn();
   }
 
   replaceCurrentTts();
@@ -1195,96 +1217,6 @@ async function readMessageAloud(index: number) {
       }
     }
   }
-}
-
-async function runDialogLoop() {
-  while (isDialogActive.value) {
-    if (!isChatIdentityReady.value || isAgentSwitching.value) {
-      isDialogActive.value = false;
-      return;
-    }
-    skipDialogTts.value = false;
-
-    const result = await sendDialogAudio();
-
-    if (!isDialogActive.value) {
-      return;
-    }
-
-    if (!result) {
-      isDialogActive.value = false;
-      return;
-    }
-
-    if (!skipDialogTts.value) {
-      await nextTick();
-
-      isDialogTtsActive.value = true;
-      try {
-        await readMessageAloud(result.assistantIndex);
-      } finally {
-        isDialogTtsActive.value = false;
-      }
-    }
-  }
-}
-
-function startDialog() {
-  if (
-    isDialogActive.value
-    || isRecording.value
-    || recordingStartPending
-    || isGenerating.value
-    || isChatCompressionFailed.value
-  ) {
-    return;
-  }
-
-  errorMessage.value = undefined;
-  isDialogActive.value = true;
-  void runDialogLoop();
-}
-
-function endDialog() {
-  if (!isDialogActive.value || isDialogSpeaking.value) {
-    return;
-  }
-
-  isDialogActive.value = false;
-  abortDialogTurn();
-}
-
-function stopDialogAudio() {
-  if (!isDialogSpeaking.value) {
-    return;
-  }
-
-  skipDialogTts.value = true;
-
-  replaceCurrentTts();
-}
-
-function handleDialogButton() {
-  if (
-    selectedChatId.value === undefined
-    || isChatCompressionFailed.value
-    || isDialogConnecting.value
-  ) return;
-  isDialogConnecting.value = true;
-  requestRuntimeWarmUp();
-  void startAudioCall(selectedChatId.value, thinkMode.value)
-    .then(async (status) => {
-      boundCallActive.value = status.active
-        && status.chat_id === selectedChatId.value;
-      callTurnActive.value = boundCallActive.value && status.turn_active;
-    })
-    .catch((error) => {
-      console.error("[audio-call] failed to delegate call to avatar", error);
-      errorMessage.value = "Dialog konnte nicht gestartet werden.";
-    })
-    .finally(() => {
-      isDialogConnecting.value = false;
-    });
 }
 
 const DEFAULT_SIDEBAR_WIDTH_PX = 280;
@@ -2396,7 +2328,7 @@ function handleInputKeydown(event: KeyboardEvent) {
             data-testid="record-audio"
             aria-label="Sprachnachricht aufnehmen"
             title="Zum Aufnehmen gedrückt halten"
-            :disabled="isGenerating || isDialogActive || isChatCompressionFailed"
+            :disabled="isGenerating || isChatCompressionFailed"
             @pointerdown="startAudioRecording"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2405,55 +2337,9 @@ function handleInputKeydown(event: KeyboardEvent) {
             </svg>
           </button>
 
-          <button
-            class="icon-button dialog-button"
-            :class="{
-              'dialog-button--connecting': isDialogConnecting,
-              'dialog-button--active':
-                isDialogActive && !isDialogSpeaking,
-              'dialog-button--stop':
-                isDialogSpeaking,
-            }"
-            type="button"
-            data-testid="dialog-call"
-            :aria-label="
-              isDialogConnecting ? 'Verbindung wird aufgebaut' : !isDialogActive
-                ? 'Call Agent'
-                : isDialogSpeaking
-                  ? 'Sprachausgabe stoppen'
-                  : 'Dialog beenden'
-            "
-            :title="
-              isDialogConnecting ? 'Verbindung wird aufgebaut' : !isDialogActive
-                ? 'Call Agent'
-                : isDialogSpeaking
-                  ? 'Sprachausgabe stoppen'
-                  : 'Dialog beenden'
-            "
-            :disabled="isRecording || recordingStartPending || isChatCompressionFailed"
-            @click="handleDialogButton"
-          >
-            <svg
-              v-if="isDialogSpeaking"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <rect x="7" y="7" width="10" height="10" />
-            </svg>
-            <svg
-              v-else
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                d="M7.4 3.5l2.2 4.1-1.7 1.7a15 15 0 0 0 6.8 6.8l1.7-1.7 4.1 2.2c.5.3.7.8.5 1.3l-.9 2.8c-.2.5-.7.8-1.2.8C9.8 21.5 2.5 14.2 2.5 5.1c0-.5.3-1 .8-1.2l2.8-.9c.5-.2 1 .1 1.3.5z"
-              />
-            </svg>
-          </button>
-
 
           <button
-            v-if="(isGenerating || isTtsSynthesizing) && !isDialogActive"
+            v-if="isGenerating || isTtsSynthesizing"
             class="icon-button"
             type="button"
             data-testid="stop-chat"
@@ -2470,13 +2356,13 @@ function handleInputKeydown(event: KeyboardEvent) {
           </button>
 
           <button
-            v-else-if="!isDialogActive"
+            v-else
             class="icon-button"
             type="button"
             data-testid="send-chat"
             aria-label="Nachricht senden"
             title="Nachricht senden"
-            :disabled="input.length === 0 || isDialogActive || isBoundCallTurnActive || isChatCompressionFailed || !isChatIdentityReady || isAgentSwitching"
+            :disabled="input.length === 0 || isBoundCallTurnActive || isChatCompressionFailed || !isChatIdentityReady || isAgentSwitching"
             @click="sendComposerInput"
           >
             <svg
@@ -3234,22 +3120,6 @@ function handleInputKeydown(event: KeyboardEvent) {
 }
 
 .audio-record-button--recording {
-  border-color: #b91c1c;
-  background: #fee2e2;
-  color: #b91c1c;
-}
-
-.dialog-button {
-  color: #2563eb;
-}
-
-.dialog-button--connecting {
-  background: #16a34a;
-  color: #ffffff;
-}
-
-.dialog-button--active,
-.dialog-button--stop {
   border-color: #b91c1c;
   background: #fee2e2;
   color: #b91c1c;

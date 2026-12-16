@@ -28,10 +28,12 @@ class ScheduledTaskScheduler:
         *,
         now: Callable[[], datetime] | None = None,
         poll_interval: float = 1.0,
+        default_model_provider: Callable[[], tuple[str, bool | None]] | None = None,
     ) -> None:
         self._repository = repository
         self._chat_repository = chat_repository
         self._executor = executor
+        self._default_model_provider = default_model_provider
         self._now = now or (lambda: datetime.now().astimezone())
         self._poll_interval = poll_interval
         self._queue: asyncio.Queue[int] = asyncio.Queue()
@@ -162,6 +164,9 @@ class ScheduledTaskScheduler:
     def _resolve_chat(self, task: ScheduledTask) -> int:
         if task.chat_id is not None and self._chat_repository.get_chat(task.chat_id) is not None:
             return task.chat_id
-        chat = self._chat_repository.create_chat(task.name, agent_id=task.agent_id)
+        model_key, think_mode = self._default_model_provider() if self._default_model_provider else (None, None)
+        chat = self._chat_repository.create_chat(
+            task.name, agent_id=task.agent_id, model_key=model_key, think_mode=think_mode,
+        )
         self._repository.update_task(task.id, chat_id=chat.id)
         return chat.id

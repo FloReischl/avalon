@@ -32,6 +32,8 @@ import { loadAgents } from "./services/agents";
 import {
   listenToAvatarRuntimeState,
   listenToCompanionAgent,
+  listenToChatCallSelection,
+  type ChatCallSelection,
   type AvatarRuntimeState,
 } from "./services/avatarState";
 import { useTransientChat } from "./composables/useTransientChat";
@@ -42,6 +44,7 @@ import {
   getAudioCallStatus,
   notifyTtsPlaybackEnded,
   startAudioCall,
+  setLlm,
   synthesizeSpeech,
   getPendingAuthorizationRequests,
   getPendingWorkflowConfirmation,
@@ -84,6 +87,9 @@ let unlistenAvatarState: UnlistenFn | undefined;
 let unlistenAudioCallStatus: UnlistenFn | undefined;
 let unlistenAvatarChanged: UnlistenFn | undefined;
 let unlistenCompanionAgent: UnlistenFn | undefined;
+let unlistenChatCallSelection: UnlistenFn | undefined;
+let chatCallSelection: ChatCallSelection | null = null;
+let callAgentId: number | undefined;
 let companionRequest = 0;
 let companionLoading: Promise<void> = Promise.resolve();
 let companionLoadFailed = false;
@@ -121,6 +127,7 @@ const {
   selectedChatId,
   refreshChats,
   selectChat,
+  newChat,
   sendDialogAudio,
   abortDialogTurn,
 } = useTransientChat();
@@ -461,7 +468,7 @@ async function speakDialogResponse(index: number) {
   if (!text) return;
   isDialogThinking.value = true;
   try {
-    const tts = await synthesizeSpeech(text, new AbortController().signal);
+    const tts = await synthesizeSpeech(text, new AbortController().signal, callAgentId);
     dialogTtsPlaybackId = tts.playbackId;
     const blob = await tts.response.blob();
     dialogTtsUrl = URL.createObjectURL(blob);
@@ -546,11 +553,17 @@ async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
 
   isDialogConnecting.value = true;
   try {
-    const runtimeReady = requestRuntimeWarmUp();
-
     if (!alreadyStarted) {
-      await startAudioCall();
+      const selection = chatCallSelection;
+      if (selection && !selection.ready) throw new Error("Chat model selection is not ready.");
+      callAgentId = selection?.agentId;
+      const model = await setLlm(selection?.modelKey ?? "default");
+      chatId = selection?.chatId;
+      if (chatId === undefined) newChat();
+      await startAudioCall(chatId, selection ? selection.thinkMode : model.think_mode, selection?.agentKey ?? "default");
     }
+
+    const runtimeReady = requestRuntimeWarmUp();
 
     if (chatId !== undefined) {
       await refreshChats();
@@ -914,6 +927,7 @@ async function handleExit() {
 }
 
 onMounted(async () => {
+  unlistenChatCallSelection = await listenToChatCallSelection((selection) => { chatCallSelection = selection; });
   window.addEventListener("keydown", handleAvatarScaleKeydown);
   window.addEventListener("resize", handleAvatarWindowResize);
   window.addEventListener("focus", handleAvatarFocus);
@@ -1067,6 +1081,7 @@ watch(
 
 
 onBeforeUnmount(() => {
+  unlistenChatCallSelection?.();
   window.removeEventListener("keydown", handleAvatarScaleKeydown);
   window.removeEventListener("resize", handleAvatarWindowResize);
   window.removeEventListener("focus", handleAvatarFocus);

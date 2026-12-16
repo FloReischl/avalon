@@ -30,10 +30,13 @@ class ScheduledTaskExecutor:
         chat_service: ChatService,
         workflow_service: WorkflowService,
         session_factory: sessionmaker[Session],
+        *,
+        think_mode: bool | None = None,
     ) -> None:
         self._chat_service = chat_service
         self._workflow_service = workflow_service
         self._session_factory = session_factory
+        self._think_mode = think_mode
 
     async def __call__(self, task: ScheduledTask, chat_id: int) -> None:
         self._preflight_permissions(task.agent_id)
@@ -42,6 +45,7 @@ class ScheduledTaskExecutor:
             await self._chat_service.execute_task(
                 chat_id, task.prompt, use_context=task.use_context,
                 source_task_id=task.id, source_task_name=task.name,
+                think_mode=self._think_mode,
             )
             return
         if task.task_type != "workflow" or task.workflow_key is None:

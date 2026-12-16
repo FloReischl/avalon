@@ -259,27 +259,32 @@ def create_app() -> FastAPI:
                 raise RuntimeError(f"Unknown system task: {task.name}")
             return
         state = get_avalon_state()
+        default_model = state.get_llm("default")
+        assert default_model is not None
+        think_support = await OllamaRuntime().get_think_support(default_model)
+        task_runtime = OllamaRuntime(model=default_model, think_support=think_support)
         tool_runner = (
             ToolRunner(
-                OllamaRuntime(),
+                task_runtime,
                 lambda agent_id, task_chat_id: HttpMcpToolClient(
                     agent_id, task_chat_id, non_interactive=True
                 ),
                 ChatRepository(workflow_session_factory),
             )
-            if state.current_llm.tool_support else None
+            if default_model.tool_support else None
         )
         executor = ScheduledTaskExecutor(
             ChatService(
-                OllamaRuntime(), ChatRepository(workflow_session_factory),
+                task_runtime, ChatRepository(workflow_session_factory),
                 tool_runner=tool_runner, agents=state.agents,
-                model_key_provider=lambda: state.current_llm.key,
+                model_key_provider=lambda: default_model.key,
             ),
             WorkflowService(
                 repository=WorkflowExecutionRepository(workflow_session_factory),
                 chat_repository=ChatRepository(workflow_session_factory),
             ),
             workflow_session_factory,
+            think_mode=default_model.think_mode if think_support else None,
         )
         await executor(task, chat_id)
 
@@ -287,6 +292,7 @@ def create_app() -> FastAPI:
         ScheduledTaskRepository(workflow_session_factory),
         ChatRepository(workflow_session_factory),
         execute_scheduled_task,
+        default_model_provider=lambda: ("default", get_avalon_state().get_llm("default").think_mode),
     )
     application.state.mcp = mcp
     application.mount(

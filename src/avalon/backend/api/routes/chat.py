@@ -115,10 +115,9 @@ async def create_chat_response(
     try:
         message = request.message.strip()
         def start_turn() -> ChatTurn:
-            return (
-                service.start_turn(request.chat_id, message, request.agent_key)
-                if request.agent_key is not None
-                else service.start_turn(request.chat_id, message)
+            return service.start_turn(
+                request.chat_id, message, request.agent_key,
+                think_mode=request.think_mode,
             )
 
         if operation_chat_id is None:

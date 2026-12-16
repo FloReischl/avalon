@@ -84,9 +84,11 @@ class FakeRecorder:
 class FakeRuntime:
     def __init__(self) -> None:
         self.contexts: list[list[dict[str, str]]] = []
+        self.think_modes: list[bool | None] = []
 
-    def generate_text_stream(self, messages):
+    def generate_text_stream(self, messages, *, think=None):
         self.contexts.append(messages)
+        self.think_modes.append(think)
 
         async def generate():
             yield "Ant"
@@ -107,16 +109,19 @@ class FakeRepository:
         self.created: list[tuple[str, str, str]] = []
         self.messages: list[tuple[int, str, str]] = []
 
-    def create_chat_with_message(self, title, role, content):
+    def create_chat_with_message(self, title, role, content, **kwargs):
         self.created.append((title, role, content))
-        return SimpleNamespace(id=7, agent_id=1)
+        self.creation_settings = kwargs
+        return SimpleNamespace(id=7, agent_id=kwargs.get("agent_id") or 1)
+
+    def get_agent_by_key(self, agent_key):
+        return SimpleNamespace(id=2 if agent_key == "other" else 1, key=agent_key)
 
     def add_message(self, chat_id, role, content) -> None:
         self.messages.append((chat_id, role, content))
 
     def get_agent_by_id(self, agent_id):
-        assert agent_id == 1
-        return SimpleNamespace(id=1, key="default")
+        return SimpleNamespace(id=agent_id, key="other" if agent_id == 2 else "default")
 
 
 class FakeCompressionService:
@@ -302,3 +307,27 @@ async def test_successful_audio_turn_persists_model_settings(tmp_path: Path) -> 
     repository.add_message.assert_called_once_with(
         7, "assistant", "Antwort", model_key="qwen", think_mode=None,
     )
+
+
+@pytest.mark.asyncio
+async def test_new_audio_chat_persists_call_selection(tmp_path: Path) -> None:
+    from avalon.backend.services.audio_call import AudioCallState
+
+    repository = FakeRepository()
+    call = AudioCallState()
+    call.start(None, False, "other")
+    runtime = FakeRuntime()
+    service = AudioTextChatService(
+        FakeRecorder(), runtime, repository,
+        agents_provider=lambda: (DEFAULT_AGENT, SimpleNamespace(key="other", persona="Andere", instructions="Kurz")),
+        compression_service=FakeCompressionService(),
+        model_key_provider=lambda: "qwen",
+        call_state_provider=lambda: call,
+    )
+    from unittest.mock import Mock
+    repository.add_message = Mock()
+    _ = [event async for event in service._stream_turn(
+        captured(tmp_path), [], None, transcript="Hallo", think_mode=False,
+    )]
+    assert repository.creation_settings == {"agent_id": 2, "model_key": "qwen", "think_mode": False}
+    assert runtime.think_modes == [False]

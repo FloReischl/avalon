@@ -69,7 +69,10 @@ class ChatRepository:
         """Expose the shared factory for collaborating repositories."""
         return self._session_factory
 
-    def create_chat(self, title: str, agent_id: int | None = None) -> Chat:
+    def create_chat(
+        self, title: str, agent_id: int | None = None, *,
+        model_key: str | None = None, think_mode: bool | None = None,
+    ) -> Chat:
         """Create one persistent chat."""
         normalized_title = self._validate_title(title)
 
@@ -77,6 +80,8 @@ class ChatRepository:
             chat = Chat(
                 title=normalized_title,
                 agent_id=self._resolve_agent_id(session, agent_id),
+                model_key=model_key,
+                think_mode=think_mode,
             )
             session.add(chat)
             session.commit()
@@ -91,6 +96,9 @@ class ChatRepository:
         content: str,
         agent_id: int | None = None,
         message_agent_id: int | None = None,
+        *,
+        model_key: str | None = None,
+        think_mode: bool | None = None,
     ) -> Chat:
         """Create a chat and its first message atomically."""
         normalized_title = self._validate_title(title)
@@ -106,6 +114,8 @@ class ChatRepository:
             chat = Chat(
                 title=normalized_title,
                 agent_id=resolved_agent_id,
+                model_key=model_key,
+                think_mode=think_mode,
                 next_message_seq=2,
                 is_summary_dirty=role in ("user", "assistant"),
             )

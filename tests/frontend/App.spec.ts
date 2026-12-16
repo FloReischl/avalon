@@ -14,6 +14,8 @@ const {
   setAvatarWindowTitleMock,
   listenToAvatarRuntimeStateMock,
   listenToCompanionAgentMock,
+  listenToChatCallSelectionMock,
+  setLlmMock,
   getAudioCallStatusMock,
   startAudioCallMock,
   endAudioCallMock,
@@ -42,6 +44,8 @@ const {
   setAvatarWindowTitleMock: vi.fn(),
   listenToAvatarRuntimeStateMock: vi.fn(),
   listenToCompanionAgentMock: vi.fn(async () => () => {}),
+  listenToChatCallSelectionMock: vi.fn(async (_handler: (selection: any) => void) => () => {}),
+  setLlmMock: vi.fn(async () => ({ think_mode: null })),
   getAudioCallStatusMock: vi.fn(),
   startAudioCallMock: vi.fn(),
   endAudioCallMock: vi.fn(),
@@ -87,6 +91,7 @@ vi.mock("../../frontend/src/services/agents", () => ({
 vi.mock("../../frontend/src/services/avatarState", () => ({
   listenToAvatarRuntimeState: listenToAvatarRuntimeStateMock,
   listenToCompanionAgent: listenToCompanionAgentMock,
+  listenToChatCallSelection: listenToChatCallSelectionMock,
 }));
 
 vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
@@ -98,6 +103,7 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
     ...original,
     getAudioCallStatus: getAudioCallStatusMock,
     startAudioCall: startAudioCallMock,
+    setLlm: setLlmMock,
     endAudioCall: endAudioCallMock,
     getPendingAuthorizationRequests: getPendingAuthorizationRequestsMock,
     getPendingWorkflowConfirmation: getPendingWorkflowConfirmationMock,
@@ -165,6 +171,8 @@ describe("App", () => {
     listenToAvatarRuntimeStateMock.mockReset();
     getAudioCallStatusMock.mockReset();
     startAudioCallMock.mockReset();
+    listenToChatCallSelectionMock.mockReset().mockResolvedValue(() => {});
+    setLlmMock.mockReset().mockResolvedValue({ think_mode: null });
     endAudioCallMock.mockReset();
     getPendingAuthorizationRequestsMock.mockReset();
     getPendingAuthorizationRequestsMock.mockResolvedValue([]);
@@ -1123,6 +1131,24 @@ describe("App", () => {
     expect(callButton.attributes("aria-label")).toBe("Call Agent");
     expect(callButton.attributes("title")).toBe("Call Agent");
     expect(callButton.classes()).not.toContain("audio-button--recording");
+  });
+
+  it("starts a call with the transient chat selection", async () => {
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
+    let updateSelection!: (selection: any) => void;
+    listenToChatCallSelectionMock.mockImplementation(async (handler) => {
+      updateSelection = handler;
+      return () => {};
+    });
+    requestRuntimeWarmUpMock.mockReturnValue(new Promise(() => {}));
+    const wrapper = mount(App);
+    await flushPromises();
+    updateSelection({ agentKey: "other", agentId: 2, modelKey: "qwen", thinkMode: false, ready: true });
+    await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+    await flushPromises();
+    expect(setLlmMock).toHaveBeenCalledWith("qwen");
+    expect(startAudioCallMock).toHaveBeenCalledWith(undefined, false, "other");
+    wrapper.unmount();
   });
 
   it("shows the connecting state while starting an avatar call", async () => {

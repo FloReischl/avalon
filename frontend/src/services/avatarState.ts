@@ -11,6 +11,23 @@ export interface AvatarRuntimeState {
   backendPending: boolean;
 }
 
+export interface ChatCallSelection {
+  chatId?: number;
+  agentKey: string;
+  agentId?: number;
+  modelKey: string;
+  thinkMode: boolean | null;
+  ready: boolean;
+}
+
+export function publishChatCallSelection(selection: ChatCallSelection | null): Promise<void> {
+  return emit("chat-call-selection", selection);
+}
+
+export function listenToChatCallSelection(handler: (selection: ChatCallSelection | null) => void): Promise<UnlistenFn> {
+  return listen<ChatCallSelection | null>("chat-call-selection", (event) => handler(event.payload));
+}
+
 const AVATAR_RUNTIME_STATE_EVENT = "avatar-runtime-state";
 
 export function publishAvatarRuntimeState(

@@ -22,6 +22,7 @@ from avalon.backend.stt.whisper import (
     merge_transcripts,
 )
 from avalon.backend.agents_config import AgentConfig
+from avalon.backend.services.audio_call import AudioCallState
 
 logger = logging.getLogger(__name__)
 
@@ -108,8 +109,10 @@ class AudioTextChatService:
         compression_service: ContextCompressionService | None = None,
         stt: FasterWhisperSttService | None = None,
         model_key_provider: Callable[[], str] | None = None,
+        call_state_provider: Callable[[], AudioCallState] | None = None,
     ) -> None:
         self._model_key_provider = model_key_provider
+        self._call_state_provider = call_state_provider
         self._recorder = recorder
         self._runtime = runtime
         self._repository = repository
@@ -198,7 +201,7 @@ class AudioTextChatService:
         self,
         messages: list[dict[str, str]],
         chat_id: int | None = None,
-        *, think_mode: bool | None = None,
+        *, think_mode: bool | None = None, agent_key: str | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         transcription, self._recording_transcription = (
             self._recording_transcription,
@@ -239,6 +242,7 @@ class AudioTextChatService:
             chat_id,
             transcript=transcript,
             think_mode=think_mode,
+            agent_key=agent_key,
         ):
             yield event
 
@@ -288,6 +292,7 @@ class AudioTextChatService:
         *,
         transcript: str,
         think_mode: bool | None = None,
+        agent_key: str | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         try:
             if not transcript.strip():
@@ -297,6 +302,8 @@ class AudioTextChatService:
                 transcript,
                 messages,
                 chat_id,
+                think_mode,
+                agent_key,
             )
             yield AudioStreamEvent(kind="transcript", text=transcript)
             if persistent_chat_id is not None:
@@ -354,15 +361,25 @@ class AudioTextChatService:
         transcript: str,
         messages: list[dict[str, str]],
         chat_id: int | None,
+        think_mode: bool | None = None,
+        agent_key: str | None = None,
     ) -> tuple[list[dict[str, str]], int | None]:
         if self._repository is None:
             return [*messages, {"role": "user", "content": transcript}], None
 
         if chat_id is None:
+            call_state = self._call_state_provider() if self._call_state_provider else None
+            effective_agent = call_state.agent_key if call_state and call_state.get_status().active else agent_key
+            agent = self._repository.get_agent_by_key(effective_agent) if effective_agent else None
+            if effective_agent and agent is None:
+                raise ValueError(f"Agent {effective_agent} does not exist.")
             chat = self._repository.create_chat_with_message(
                 datetime.now().strftime("New %Y-%m-%d %H:%M:%S"),
                 "user",
                 transcript,
+                agent_id=agent.id if agent else None,
+                model_key=self._model_key_provider() if self._model_key_provider else None,
+                think_mode=think_mode,
             )
             identity = self._context_identity(chat.agent_id)
             context = list(messages)

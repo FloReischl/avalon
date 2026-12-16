@@ -189,7 +189,7 @@ describe("streamChatMessage", () => {
     await streamChatMessage({ message: "Hallo", thinkMode: mode }, { onChunk: () => {} }, new AbortController().signal);
     await startAudioCall(42, mode);
     expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toEqual({ message: "Hallo", think_mode: mode });
-    expect(JSON.parse(fetchMock.mock.calls[1][1]!.body as string)).toEqual({ chat_id: 42, think_mode: mode });
+    expect(JSON.parse(fetchMock.mock.calls[1][1]!.body as string)).toEqual({ chat_id: 42, think_mode: mode, agent_key: "default" });
   });
 
   it("forwards chunk events in order until done", async () => {

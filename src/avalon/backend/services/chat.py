@@ -94,6 +94,8 @@ class ChatService:
         chat_id: int | None,
         message: str,
         agent_key: str | None = None,
+        *,
+        think_mode: bool | None = None,
     ) -> ChatTurn:
         """Persist the user input and prepare bounded model context."""
         if chat_id is None:
@@ -116,6 +118,8 @@ class ChatService:
                 "user",
                 message,
                 agent.id,
+                model_key=self._model_key_provider() if self._model_key_provider else None,
+                think_mode=think_mode,
             )
             chat_id = chat.id
         else:
@@ -224,6 +228,7 @@ class ChatService:
     async def execute_task(
         self, chat_id: int, prompt: str, *, use_context: bool,
         source_task_id: int, source_task_name: str,
+        think_mode: bool | None = None,
     ) -> None:
         """Run an internal task prompt without creating a user message."""
         operation = chat_operations.try_acquire_operation(chat_id)
@@ -258,6 +263,7 @@ class ChatService:
                     chat_id, "assistant", response, agent_id=agent_id,
                     source_task_id=source_task_id, source_task_name=source_task_name,
                     model_key=model_key,
+                    think_mode=think_mode,
                 )
             if use_context:
                 await self._compression_service.compress_if_needed(chat_id)

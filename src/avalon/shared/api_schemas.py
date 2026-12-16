@@ -334,12 +334,14 @@ class AudioResponseRequest(BaseModel):
     chat_id: int | None = Field(default=None, gt=0)
     messages: list[ConversationMessage] = Field(default_factory=list)
     think_mode: bool | None = Field(default=None, strict=True)
+    agent_key: str | None = None
 
 
 class AudioCallStartRequest(BaseModel):
     """Start Avalon's one avatar audio call, optionally bound to a chat."""
 
     chat_id: int | None = Field(default=None, gt=0)
+    agent_key: str = "default"
     think_mode: bool | None = Field(default=None, strict=True)
 
 

@@ -39,6 +39,8 @@ class FakeChatService:
         self,
         chat_id: int | None,
         message: str,
+        agent_key: str | None = None,
+        *, think_mode: bool | None = None,
     ) -> ChatTurn:
         del message
 
@@ -251,6 +253,8 @@ def test_chat_streams_command_response_as_regular_chunk() -> None:
             self,
             chat_id: int | None,
             message: str,
+            agent_key: str | None = None,
+            *, think_mode: bool | None = None,
         ) -> ChatTurn:
             del message
             return ChatTurn(

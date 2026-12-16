@@ -39,6 +39,8 @@ export type AudioStreamer = (
   handlers: ChatStreamHandlers,
   signal: AbortSignal,
   chatId?: number,
+  agentKey?: string,
+  thinkMode?: boolean | null,
 ) => Promise<void>;
 
 export type AgentTokenLoader = (agentId: number) => Promise<string>;
@@ -578,7 +580,7 @@ export function useTransientChat(
     }
   }
 
-  async function sendAudio() {
+  async function sendAudio(agentKey?: string, thinkMode?: boolean | null) {
     const state = currentState.value;
 
     if (state.activeTurn || isChatCompressionFailed.value) {
@@ -662,6 +664,8 @@ export function useTransientChat(
         },
         controller.signal,
         state.chatId,
+        agentKey,
+        thinkMode,
       );
     } catch (error) {
       if (state.activeTurn !== turn) {
