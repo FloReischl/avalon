@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from avalon.backend.stt.base import SttService
-
 WINDOW_SECONDS = 10.0
 OVERLAP_SECONDS = 2.0
 STEP_SECONDS = WINDOW_SECONDS - OVERLAP_SECONDS
@@ -57,7 +55,7 @@ def merge_transcripts(previous: str, current: str) -> str:
     appended = new[overlap:]
     return previous.strip() if not appended else f"{previous.rstrip()} {' '.join(appended)}"
 
-class FasterWhisperSttService(SttService):
+class FasterWhisperSttService:
     """Lazy CPU/int8 Whisper lifecycle with serialized inference."""
     def __init__(self, *, idle_unload_seconds: float = IDLE_UNLOAD_SECONDS, model_factory: Callable[..., Any] | None = None) -> None:
         self._idle_unload_seconds = idle_unload_seconds
