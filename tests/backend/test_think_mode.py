@@ -131,10 +131,7 @@ async def test_chat_service_passes_mode_to_runtime():
         def add_message(self, *args, **kwargs):
             pass
 
-    service = ChatService.__new__(ChatService)
-    service._runtime = Runtime()
-    service._repository = Repository()
-    service._tool_runner = None
+    service = ChatService(Runtime(), Repository())
     turn = ChatTurn(chat_id=1, messages=[], think_mode=False)
     assert [chunk async for chunk in service.stream_response(turn)] == ["ok"]
 
