@@ -106,4 +106,16 @@ describe("MarkdownComposer", () => {
 
     expect(wrapper.get(".ProseMirror h1").text()).toBe("Hallo");
   });
+
+  it("undoes and redoes changes through the toolbar", async () => {
+    const wrapper = mount(MarkdownComposer, {
+      props: { modelValue: "Hallo", placeholder: "Prompt", toolbarEnabled: true },
+    });
+    await flushPromises();
+    await wrapper.get('[data-testid="format-heading-1"]').trigger("click");
+    await wrapper.get('[data-testid="undo"]').trigger("click");
+    expect(wrapper.find(".ProseMirror h1").exists()).toBe(false);
+    await wrapper.get('[data-testid="redo"]').trigger("click");
+    expect(wrapper.get(".ProseMirror h1").text()).toBe("Hallo");
+  });
 });

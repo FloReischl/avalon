@@ -463,12 +463,12 @@ export function useTransientChat(
     if (
       state.activeTurn
       || isChatCompressionFailed.value
-      || state.input.length === 0
+      || state.input.trim().length === 0
     ) {
       return;
     }
 
-    const prompt = state.input;
+    const prompt = state.input.trim();
     const startIndex = state.messages.length;
     const controller = new AbortController();
 

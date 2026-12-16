@@ -21,6 +21,18 @@ function createChatManagement(
 
 
 describe("useTransientChat", () => {
+  it("trims outgoing prompts and ignores whitespace-only input", async () => {
+    const streamMessage = vi.fn().mockResolvedValue(undefined);
+    const chat = useTransientChat(streamMessage, undefined, createChatManagement());
+    chat.input.value = "  \n ";
+    await chat.send();
+    expect(streamMessage).not.toHaveBeenCalled();
+
+    chat.input.value = "  Hallo\n Welt  \n";
+    await chat.send();
+    expect(streamMessage.mock.calls[0][0].message).toBe("Hallo\n Welt");
+    expect(chat.messages.value[0].content).toBe("Hallo\n Welt");
+  });
   it("keeps a newer chat-list refresh when an older request finishes later", async () => {
     let resolveFirst: ((value: Array<{ id: number; title: string; pinned: boolean; agent_id: number; created_at: string }>) => void) | undefined;
     const first = new Promise<Array<{ id: number; title: string; pinned: boolean; agent_id: number; created_at: string }>>((resolve) => {

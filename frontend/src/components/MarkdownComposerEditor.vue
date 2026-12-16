@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Editor, defaultValueCtx, rootCtx } from "@milkdown/kit/core";
+import { history, redoCommand, undoCommand } from "@milkdown/kit/plugin/history";
 import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
 import {
   commonmark,
@@ -64,6 +65,7 @@ const { get } = useEditor((root) =>
     })
     .use(commonmark)
     .use(gfm)
+    .use(history)
     .use(listener),
 );
 
@@ -147,6 +149,9 @@ function handleKeydown(event: KeyboardEvent) {
       aria-label="Markdown-Formatierung"
       @mousedown.prevent
     >
+      <button type="button" data-testid="undo" aria-label="Rückgängig" title="Rückgängig" @click="runCommand(undoCommand)">↶</button>
+      <button type="button" data-testid="redo" aria-label="Wiederholen" title="Wiederholen" @click="runCommand(redoCommand)">↷</button>
+      <span class="toolbar-separator" />
       <button
         type="button"
         data-testid="format-bold"
