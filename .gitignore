@@ -43,6 +43,7 @@ data/tts/qwen3tts/
 data/tts/models/
 data/tts/outputs/
 data/tts/samples/
+data/audio/
 data/images/
 
 # deploy

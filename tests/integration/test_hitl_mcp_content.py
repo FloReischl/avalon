@@ -9,6 +9,7 @@ manually with:
 """
 
 from types import SimpleNamespace
+from typing import Literal
 
 import pytest
 
@@ -16,6 +17,7 @@ from avalon.backend.models_config import load_models_config
 from avalon.backend.runtime.ollama import OllamaRuntime
 from hitl_tests import HITL_SKIP_REASON, activate_hitl_tests, is_hitl_tests_active
 from avalon.client import AvalonClient
+from avalon.backend.tts.base import _MAPPINGS
 
 pytestmark = [
     pytest.mark.integration,
@@ -24,14 +26,35 @@ pytestmark = [
 
 
 @pytest.mark.asyncio
-async def test_mcp_content_create_audio() -> None:
-    pass
-    content = "Hallo! 🥰" #"Hallo Flo! Schön, dass du da bist. Heute ist der 7. November 2026."
+async def test_create_greetings() -> None:
+    global _MAPPINGS
 
-    async with AvalonClient(agent_key="news") as client:
-        await client.mcp.content.create_audio(
-            content, "/tmp/avalon/hitl_tests/long_audio.mp3"
-        )
+    content = "Hallo!"
+    print("")
+
+    for i in range(10):
+        print(f"turn: {i}")
+        async with AvalonClient(agent_key="news") as client:
+            await client.mcp.content.create_audio(
+                content, f"/tmp/avalon/annett {i}.mp3", "annett"
+            )
+
+    # for voice, _ in _MAPPINGS.items():
+    #     print(f"voice: {voice}")
+    #     async with AvalonClient(agent_key="news") as client:
+    #         await client.mcp.content.create_audio(
+    #             content, f"/tmp/avalon/{voice}.mp3", voice
+    #         )
+
+
+# @pytest.mark.asyncio
+# async def test_mcp_content_create_audio() -> None:
+#     content = "Hallo! 🥰" #"Hallo Flo! Schön, dass du da bist. Heute ist der 7. November 2026."
+
+#     async with AvalonClient(agent_key="news") as client:
+#         await client.mcp.content.create_audio(
+#             content, "/tmp/avalon/hitl_tests/long_audio.mp3"
+#         )
 
 
 if __name__ == "__main__":
