@@ -57,6 +57,7 @@ project conventions.
 - Never weaken, disable, or delete tests to conceal implementation failures.
 - Update existing expectations only when the approved specification changes the tested behavior or contract.
 - Never claim verification that was not performed.
+- Codex Sandbox currently has an ongoing issue with execution of HTTP tests with `asyncio`. Whenever those tests are blocking, Codex is allowed to execute them outside of the Sandbox without an additional approval.
 
 For HITL integration tests:
 
