@@ -12,8 +12,9 @@ class Settings:
     frontend_dev_origin: str = "http://192.168.178.60:5173"
     default_language: str = "de"
     audio_wait_exceed_seconds: float = 0.7
-    context_compression_trigger_tokens: int = 8_000
-    context_compression_target_tokens: int = 6_000
+    context_compression_trigger_percent: int = 75
+    context_compression_target_percent: int = 25
+    context_compression_acceptance_percent: int = 50
     context_compression_chars_per_token: int = 3
     context_compression_protected_roundtrips: int = 2
     context_compression_max_attempts: int = 3

@@ -10,18 +10,25 @@ from types import SimpleNamespace
 
 import pytest
 
-from avalon.backend.config import settings
+from avalon.backend.config import LlmConfig, settings
 from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
 from avalon.backend.persistence.migrations import run_migrations
 from avalon.backend.services.context_compression import (
     COMPRESSED_CONTEXT_PREFIX,
+    EMPTY_COMPRESSED_CONTEXT,
+    CompressedContext,
+    _fit_to_target_budget,
+    estimate_tokens,
     ContextCompressionService,
     _available_compression_chars,
     build_active_context,
     parse_compressed_context,
     serialize_messages,
 )
+
+
+TEST_MODEL = LlmConfig(key="test", base_url="http://localhost", model="test", num_ctx=4_000)
 
 
 DEFAULT_AGENT = SimpleNamespace(
@@ -37,21 +44,31 @@ class FakeRuntime:
         self.prompts: list[list[dict[str, str]]] = []
         self.thinking: list[bool | None] = []
         self.schemas: list[dict | None] = []
+        self.models: list[LlmConfig | None] = []
 
     async def generate_text_stream(
         self,
         messages: list[dict[str, str]],
         *,
         think: bool | None = None,
+        model: LlmConfig | None = None,
         response_schema: dict | None = None,
     ) -> AsyncIterator[str]:
         self.prompts.append(messages)
         self.thinking.append(think)
+        self.models.append(model)
         self.schemas.append(response_schema)
         output = self.outputs.pop(0)
         if output == "RUNTIME_ERROR":
             raise RuntimeError("offline")
         yield output
+
+
+@pytest.fixture(autouse=True)
+def model_lookup(monkeypatch):
+    import avalon.backend.state as state_module
+
+    monkeypatch.setattr(state_module, "get_avalon_state", lambda: SimpleNamespace(get_llm=lambda key: TEST_MODEL))
 
 
 @pytest.fixture
@@ -71,8 +88,9 @@ def compression_settings(monkeypatch):
 
     configured = replace(
         settings,
-        context_compression_trigger_tokens=1,
-        context_compression_target_tokens=1_000,
+        context_compression_trigger_percent=0,
+        context_compression_target_percent=25,
+        context_compression_acceptance_percent=25,
         context_compression_max_attempts=3,
     )
     monkeypatch.setattr(compression_module, "settings", configured)
@@ -113,12 +131,13 @@ async def test_compression_represents_only_unprotected_old_roundtrips(
     assert '"seq":2' in submitted
     assert '"seq":3' not in submitted
     protected = repository.get_messages(chat_id)[2:]
-    expected_max_chars = _available_compression_chars(protected, DEFAULT_AGENT)
+    expected_max_chars = _available_compression_chars(protected, DEFAULT_AGENT, TEST_MODEL.num_ctx)
     assert (
         f"max_chars-Budgets bleiben: {expected_max_chars} Zeichen"
         in runtime.prompts[0][0]["content"]
     )
     assert runtime.thinking == [False]
+    assert runtime.models == [TEST_MODEL]
     assert runtime.schemas == [{
         "type": "object",
         "properties": {
@@ -184,8 +203,9 @@ async def test_tool_result_inside_protected_roundtrip_uses_contiguous_suffix(
         "settings",
         replace(
             settings,
-            context_compression_trigger_tokens=1,
-            context_compression_target_tokens=1_000,
+            context_compression_trigger_percent=0,
+            context_compression_target_percent=25,
+            context_compression_acceptance_percent=25,
             context_compression_max_attempts=3,
         ),
     )
@@ -212,7 +232,7 @@ async def test_tool_result_inside_protected_roundtrip_uses_contiguous_suffix(
         for message in repository.get_llm_context_messages(chat_id)
         if message.seq >= 3
     ]
-    expected_max_chars = _available_compression_chars(retained, DEFAULT_AGENT)
+    expected_max_chars = _available_compression_chars(retained, DEFAULT_AGENT, TEST_MODEL.num_ctx)
     assert (
         f"max_chars-Budgets bleiben: {expected_max_chars} Zeichen"
         in runtime.prompts[0][0]["content"]
@@ -249,8 +269,9 @@ async def test_compressor_receives_recalculated_budget_after_protected_retry(
         "settings",
         replace(
             settings,
-            context_compression_trigger_tokens=1,
-            context_compression_target_tokens=150,
+            context_compression_trigger_percent=0,
+            context_compression_target_percent=3.75,
+            context_compression_acceptance_percent=3.75,
             context_compression_max_attempts=3,
         ),
     )
@@ -261,8 +282,8 @@ async def test_compressor_receives_recalculated_budget_after_protected_retry(
     await compression_service(runtime, repository).compress_if_needed(chat_id)
 
     messages = repository.get_messages(chat_id)
-    normal_max_chars = _available_compression_chars(messages[2:], DEFAULT_AGENT)
-    fallback_max_chars = _available_compression_chars([], DEFAULT_AGENT)
+    normal_max_chars = _available_compression_chars(messages[2:], DEFAULT_AGENT, TEST_MODEL.num_ctx)
+    fallback_max_chars = _available_compression_chars([], DEFAULT_AGENT, TEST_MODEL.num_ctx)
     assert normal_max_chars < fallback_max_chars
     assert len(runtime.prompts) == 3
     assert (
@@ -285,7 +306,7 @@ async def test_context_at_or_below_trigger_does_not_call_compressor(
     monkeypatch.setattr(
         compression_module,
         "settings",
-        replace(settings, context_compression_trigger_tokens=10_000),
+        replace(settings, context_compression_trigger_percent=250),
     )
     chat_id = add_roundtrips(repository, 1)
     runtime = FakeRuntime([])
@@ -340,8 +361,9 @@ async def test_unfulfillable_star_budget_sets_terminal_error(
         "settings",
         replace(
             settings,
-            context_compression_trigger_tokens=1,
-            context_compression_target_tokens=1,
+            context_compression_trigger_percent=0,
+            context_compression_target_percent=0.025,
+            context_compression_acceptance_percent=0.025,
             context_compression_max_attempts=3,
         ),
     )
@@ -381,3 +403,79 @@ def test_active_context_keeps_compressed_context_and_newer_original_messages(
         ("user", "Frage 1"),
         ("assistant", "Antwort 1"),
     ]
+
+
+@pytest.mark.parametrize("num_ctx", [16_384, 32_768])
+@pytest.mark.asyncio
+async def test_model_relative_trigger_boundary(repository, monkeypatch, num_ctx):
+    import avalon.backend.services.context_compression as compression_module
+    import avalon.backend.state as state_module
+
+    model = replace(TEST_MODEL, num_ctx=num_ctx)
+    monkeypatch.setattr(state_module, "get_avalon_state", lambda: SimpleNamespace(get_llm=lambda key: model))
+    chat_id = add_roundtrips(repository, 3)
+    runtime = FakeRuntime(["RUNTIME_ERROR"])
+    service = compression_service(runtime, repository)
+    threshold = num_ctx * 75 // 100
+    monkeypatch.setattr(compression_module, "estimate_tokens", lambda value: threshold)
+    await service.compress_if_needed(chat_id)
+    assert runtime.prompts == []
+    monkeypatch.setattr(compression_module, "estimate_tokens", lambda value: threshold + 1)
+    await service.compress_if_needed(chat_id)
+    assert runtime.models == [model]
+
+
+def test_acceptance_preserves_summaries_at_limit_and_drops_above(monkeypatch):
+    import avalon.backend.services.context_compression as compression_module
+
+    monkeypatch.setattr(compression_module, "settings", settings)
+    context = CompressedContext(("important", "less important"), ("star",))
+    messages = build_active_context([], context, 1, DEFAULT_AGENT)
+    size = estimate_tokens(serialize_messages(messages))
+    assert _fit_to_target_budget(context, [], DEFAULT_AGENT, size * 2) == context
+    reduced = _fit_to_target_budget(context, [], DEFAULT_AGENT, size * 2 - 1)
+    assert reduced.summaries == ("important",)
+    assert reduced.stars == context.stars
+
+
+@pytest.mark.parametrize("num_ctx", [16_384, 32_768])
+def test_output_budget_subtracts_fixed_and_protected_context(repository, num_ctx):
+    chat_id = add_roundtrips(repository, 1)
+    protected = repository.get_llm_context_messages(chat_id)
+    fixed = build_active_context([], EMPTY_COMPRESSED_CONTEXT, 0, DEFAULT_AGENT)
+    fixed.append({"role": "system", "content": COMPRESSED_CONTEXT_PREFIX})
+    fixed.extend({"role": message.role, "content": message.content} for message in protected)
+    expected = (num_ctx // 4 - estimate_tokens(serialize_messages(fixed))) * 3
+    assert _available_compression_chars(protected, DEFAULT_AGENT, num_ctx) == expected
+
+
+@pytest.mark.asyncio
+async def test_last_inference_model_used_even_when_selection_changes(repository, monkeypatch, compression_settings):
+    import avalon.backend.state as state_module
+
+    used_model = replace(TEST_MODEL, key="used", num_ctx=16_384)
+    selected_model = replace(TEST_MODEL, key="selected", num_ctx=32_768)
+    state = SimpleNamespace(current_llm=selected_model, get_llm=lambda key: {"used": used_model}[key])
+    monkeypatch.setattr(state_module, "get_avalon_state", lambda: state)
+    chat_id = add_roundtrips(repository, 3)
+    repository.add_message(chat_id, "assistant", "response", model_key="used")
+    runtime = FakeRuntime(['{"summaries":["history"],"stars":[]}'])
+    await compression_service(runtime, repository).compress_if_needed(chat_id)
+    assert runtime.models == [used_model]
+    protected = repository.get_llm_context_messages(chat_id)[2:]
+    budget = _available_compression_chars(protected, DEFAULT_AGENT, used_model.num_ctx)
+    assert f"max_chars-Budgets bleiben: {budget} Zeichen" in runtime.prompts[0][0]["content"]
+
+
+@pytest.mark.asyncio
+async def test_rebuild_uses_last_inference_model(repository, monkeypatch, compression_settings):
+    import avalon.backend.state as state_module
+
+    model = replace(TEST_MODEL, key="used", num_ctx=16_384)
+    monkeypatch.setattr(state_module, "get_avalon_state", lambda: SimpleNamespace(get_llm=lambda key: model if key == "used" else None))
+    chat_id = add_roundtrips(repository, 3)
+    repository.add_message(chat_id, "assistant", "response", model_key="used")
+    runtime = FakeRuntime(['{"summaries":["history"],"stars":[]}'])
+    chat = repository.get_chat(chat_id)
+    await compression_service(runtime, repository).rebuild_from_original_messages(chat, repository.get_llm_context_messages(chat_id))
+    assert runtime.models == [model]

@@ -11,7 +11,7 @@ from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from avalon.backend.agents_config import AgentConfig
-from avalon.backend.config import settings
+from avalon.backend.config import LlmConfig, settings
 from avalon.backend.persistence.chat_repository import ChatRepository
 
 from avalon.backend.persistence.models import Message, TechnicalMessage, TextMessage
@@ -235,7 +235,11 @@ class ContextCompressionService:
             identity,
         )
 
-        if estimate_tokens(serialize_messages(active_context)) <= settings.context_compression_trigger_tokens:
+        model = self._model_for_chat(chat.model_key)
+        if (
+            estimate_tokens(serialize_messages(active_context))
+            <= model.num_ctx * settings.context_compression_trigger_percent / 100
+        ):
             return
 
         protected_roundtrips = _protected_messages(
@@ -270,6 +274,7 @@ class ContextCompressionService:
                 if message.seq > chat.compressed_through_seq
             ],
             identity=identity,
+            model=model,
         )
 
 
@@ -284,6 +289,7 @@ class ContextCompressionService:
         protected: list[Message],
         uncompressed: list[Message],
         identity: ContextIdentity | None,
+        model: LlmConfig,
     ) -> None:
 
         include_protected = False
@@ -296,6 +302,7 @@ class ContextCompressionService:
             max_compressed_chars = _available_compression_chars(
                 final_protected,
                 identity,
+                model.num_ctx,
             )
 
 
@@ -305,6 +312,7 @@ class ContextCompressionService:
                     existing,
                     source_messages,
                     max_compressed_chars,
+                    model,
                 )
             except CompressionValidationError:
                 logger.exception("[compression] invalid compressor result")
@@ -318,7 +326,7 @@ class ContextCompressionService:
                     candidate,
                     final_protected,
                     identity,
-                    max_compressed_chars,
+                    model.num_ctx,
                 )
 
             except CompressionBudgetError as exc:
@@ -358,7 +366,11 @@ class ContextCompressionService:
         empty = CompressedContext((), ())
         identity = self._context_identity(chat.agent_id)
         active_context = build_active_context(messages, empty, 0, identity)
-        if estimate_tokens(serialize_messages(active_context)) <= settings.context_compression_trigger_tokens:
+        model = self._model_for_chat(chat.model_key)
+        if (
+            estimate_tokens(serialize_messages(active_context))
+            <= model.num_ctx * settings.context_compression_trigger_percent / 100
+        ):
             return empty.as_json(), 0
 
         logger.info("[compression] starting compression for chat %s", chat.id)
@@ -380,11 +392,11 @@ class ContextCompressionService:
             source_messages = list(messages if include_protected else eligible)
             source_messages.sort(key=lambda message: message.seq)
             final_protected = [] if include_protected else protected
-            max_chars = _available_compression_chars(final_protected, identity)
+            max_chars = _available_compression_chars(final_protected, identity, model.num_ctx)
             try:
-                candidate = await self._generate_context(chat.id, empty, source_messages, max_chars)
+                candidate = await self._generate_context(chat.id, empty, source_messages, max_chars, model)
                 candidate = _fit_to_target_budget(
-                    candidate, final_protected, identity, max_chars
+                    candidate, final_protected, identity, model.num_ctx
                 )
             except CompressionValidationError:
                 logger.exception("[compression] invalid compressor result")
@@ -426,6 +438,15 @@ class ContextCompressionService:
             )
         return configured_agent
 
+    @staticmethod
+    def _model_for_chat(model_key: str | None) -> LlmConfig:
+        from avalon.backend.state import get_avalon_state
+
+        model = get_avalon_state().get_llm(model_key)
+        if model is None:
+            raise ValueError(f"Compression model is unavailable: {model_key!r}")
+        return model
+
     async def _generate_context(
         self,
         chat_id: int,
@@ -433,6 +454,7 @@ class ContextCompressionService:
 
         messages: list[Message],
         max_chars: int,
+        model: LlmConfig,
     ) -> CompressedContext:
         source = {
             "compressed_context": existing.as_dict(),
@@ -461,6 +483,7 @@ class ContextCompressionService:
             async for chunk in self._runtime.generate_text_stream(
                 prompt,
                 think=False,
+                model=model,
                 response_schema=COMPRESSOR_RESPONSE_SCHEMA,
             )
         ]
@@ -473,13 +496,10 @@ def _fit_to_target_budget(
     context: CompressedContext,
     protected: list[Message],
     identity: ContextIdentity | None,
-    max_compressed_chars: int,
+    num_ctx: int,
 ) -> CompressedContext:
-    """Apply deterministic summary GC until the normal context fits 6k."""
-    compacted = garbage_collect_summaries(
-        context,
-        max_compressed_chars,
-    )
+    """Remove least-valued summaries only when the acceptance limit is exceeded."""
+    compacted = context
     while True:
         candidate_messages = build_active_context(
             [], compacted, 1, identity
@@ -490,7 +510,7 @@ def _fit_to_target_budget(
         )
         if (
             estimate_tokens(serialize_messages(candidate_messages))
-            <= settings.context_compression_target_tokens
+            <= num_ctx * settings.context_compression_acceptance_percent / 100
         ):
             return compacted
         if not compacted.summaries:
@@ -501,6 +521,7 @@ def _fit_to_target_budget(
 def _available_compression_chars(
     protected: list[Message],
     identity: ContextIdentity | None,
+    num_ctx: int,
 ) -> int:
     """Return the current JSON-output allowance before invoking the model."""
     fixed = build_active_context([], EMPTY_COMPRESSED_CONTEXT, 0, identity)
@@ -510,7 +531,7 @@ def _available_compression_chars(
         for message in protected
     )
     remaining_tokens = (
-        settings.context_compression_target_tokens
+        num_ctx * settings.context_compression_target_percent // 100
         - estimate_tokens(serialize_messages(fixed))
     )
     return max(

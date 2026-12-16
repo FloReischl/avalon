@@ -244,6 +244,7 @@ class ChatService:
             messages.append({"role": "user", "content": prompt})
             agent_id = chat.agent_id
             assert agent_id is not None
+            model_key = self._model_key_provider() if self._model_key_provider else None
             chunks = (
                 self._tool_runner.stream_response(
                     agent_id, messages, self._authorization_source_label(chat.title), chat_id
@@ -256,6 +257,7 @@ class ChatService:
                 self._repository.add_message(
                     chat_id, "assistant", response, agent_id=agent_id,
                     source_task_id=source_task_id, source_task_name=source_task_name,
+                    model_key=model_key,
                 )
             if use_context:
                 await self._compression_service.compress_if_needed(chat_id)

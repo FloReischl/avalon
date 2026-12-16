@@ -3,6 +3,8 @@
 from collections.abc import AsyncIterator
 from typing import Protocol
 
+from avalon.backend.config import LlmConfig
+
 
 class ModelRuntime(Protocol):
     """Contract implemented by a local text-generation runtime."""
@@ -26,6 +28,7 @@ class ModelRuntime(Protocol):
         messages: list[dict[str, str]],
         *,
         think: bool | None = None,
+        model: LlmConfig | None = None,
         response_schema: dict | None = None,
     ) -> AsyncIterator[str]:
         ...

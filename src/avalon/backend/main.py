@@ -273,6 +273,7 @@ def create_app() -> FastAPI:
             ChatService(
                 OllamaRuntime(), ChatRepository(workflow_session_factory),
                 tool_runner=tool_runner, agents=state.agents,
+                model_key_provider=lambda: state.current_llm.key,
             ),
             WorkflowService(
                 repository=WorkflowExecutionRepository(workflow_session_factory),

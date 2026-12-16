@@ -496,6 +496,7 @@ def test_terminal_compression_error_rejects_before_persisting_user_message(
 @pytest.mark.asyncio
 async def test_contextless_task_ignores_persisted_compression_error(service) -> None:
     chat_service, repository, runtime = service
+    chat_service._model_key_provider = lambda: "qwen"
     chat = repository.create_chat_with_message("Chat", "user", "Old context", agent_id=1)
     assert repository.set_compression_error_if_version(
         chat.id, expected_version=0, error_code="chat_context_compression_failed"
@@ -507,6 +508,7 @@ async def test_contextless_task_ignores_persisted_compression_error(service) -> 
     )
 
     assert_runtime_context(runtime.messages, [{"role": "user", "content": "Current task"}])
+    assert repository.get_chat(chat.id).model_key == "qwen"
 
 
 @pytest.mark.asyncio
