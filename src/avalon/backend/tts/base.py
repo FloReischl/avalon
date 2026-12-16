@@ -9,7 +9,7 @@ _MAPPINGS = {
     "annett": { "tts": "faster_qwen3_tts", "voice": "annett_moeller" },
     "gabriele": { "tts": "faster_qwen3_tts", "voice": "gabriele_pietermann" },
     "josie": { "tts": "faster_qwen3_tts", "voice": "josie" },
-    "luise": { "tts": "faster_qwen3_tts", "voice": "luise_helm" },
+    "dorothea": { "tts": "faster_qwen3_tts", "voice": "dorothea_schupelius" },
     "manfred": { "tts": "faster_qwen3_tts", "voice": "manfred_lehmann" },
     "peter": { "tts": "faster_qwen3_tts", "voice": "peter_flechtner" },
     "fast": { "tts": "faster_qwen3_tts", "voice": "josie" },

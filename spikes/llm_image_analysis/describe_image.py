@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 URL = "http://192.168.178.67:11434/api/generate"
 MODEL = "gemma4:12b"
-IMAGE = Path("/home/flo/.avalon/agents/default/default.png")
+IMAGE = Path("/home/flo/dev/avalon/data/images/dorothea/Gemini_Generated_Image_81s2rd81s2rd81s2.png")
 
 
 def main() -> None:

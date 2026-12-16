@@ -70,7 +70,7 @@ def request(
         ) as client:
             headers = kwargs.pop("headers", {})
             headers.setdefault("Authorization", f"Bearer {bearer_token_for_agent(1)}")
-            state = SimpleNamespace(get_agent=lambda key: SimpleNamespace(audio=SimpleNamespace(voice={"first": "josie", "second": "luise"}[key])))
+            state = SimpleNamespace(get_agent=lambda key: SimpleNamespace(audio=SimpleNamespace(voice={"first": "josie", "second": "gabriele"}[key])))
             with patch("avalon.backend.api.routes.tts.get_avalon_state", return_value=state):
                 return await client.request(method, path, headers=headers, **kwargs)
 
@@ -104,7 +104,7 @@ def test_tts_uses_message_agent_instead_of_bearer_agent() -> None:
     service = FakeTtsService()
     response = request("POST", "/api/v1/tts", service, json={"text": "Hallo", "agent_id": 2})
     assert response.status_code == 200
-    assert service.received_voice == "luise"
+    assert service.received_voice == "josie"
 
 
 def test_tts_rejects_unknown_message_agent() -> None:
@@ -176,7 +176,7 @@ def test_streaming_tts_frames_audio_and_preserves_playback_id() -> None:
     assert response.status_code == 200
     assert response.headers["x-avalon-tts-playback-id"] == "playback-123"
     assert response.content == struct.pack("!I", 3) + b"one" + struct.pack("!I", 3) + b"two" + struct.pack("!I", 0)
-    assert service.received_voice == "luise"
+    assert service.received_voice == "josie"
 
 
 def test_streaming_tts_frames_errors_after_audio() -> None:

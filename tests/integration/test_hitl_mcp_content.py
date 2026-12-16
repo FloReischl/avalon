@@ -36,7 +36,7 @@ async def test_create_greetings() -> None:
         print(f"turn: {i}")
         async with AvalonClient(agent_key="news") as client:
             await client.mcp.content.create_audio(
-                content, f"/tmp/avalon/annett {i}.mp3", "annett"
+                content, f"/tmp/avalon/annett {i}.mp3", "dorothea"
             )
 
     # for voice, _ in _MAPPINGS.items():

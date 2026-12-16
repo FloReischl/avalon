@@ -175,7 +175,7 @@ class AvalonWorkflowClient:
             timeout=self._timeout,
         )
 
-    async def create_audio(self, content: str, output_file: Path, voice: Literal["default", "annett", "gabriele", "josie", "luise", "manfred", "peter", "fast", "podcast"] = "default"):
+    async def create_audio(self, content: str, output_file: Path, voice: Literal["default", "annett", "gabriele", "josie", "dorothea", "manfred", "peter", "fast", "podcast"] = "default"):
         if not content:
             raise ValueError("Content must not be empty.")
 

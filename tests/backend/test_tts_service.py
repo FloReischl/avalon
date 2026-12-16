@@ -27,14 +27,14 @@ async def test_synthesize_returns_audio_and_unique_playback_ids() -> None:
     engine = FakeTextToSpeech()
     service = TtsService(engine)
 
-    first = await service.synthesize("Hallo", "luise")
-    second = await service.synthesize("Nochmal", "luise")
+    first = await service.synthesize("Hallo", "josie")
+    second = await service.synthesize("Nochmal", "josie")
 
     assert first.audio == b"RIFFfake-WAVE"
     assert second.audio == b"RIFFfake-WAVE"
     assert first.playback_id != second.playback_id
     assert engine.synthesized == ["Hallo", "Nochmal"]
-    assert engine.voices == ["luise", "luise"]
+    assert engine.voices == ["josie", "josie"]
 
 
 @pytest.mark.asyncio
@@ -45,7 +45,7 @@ async def test_playback_end_unloads_after_idle_timeout() -> None:
         idle_unload_seconds=0.01,
     )
 
-    result = await service.synthesize("Hallo", "luise")
+    result = await service.synthesize("Hallo", "josie")
     await service.playback_ended(result.playback_id)
 
     assert engine.unload_count == 0
@@ -63,8 +63,8 @@ async def test_stale_playback_end_does_not_start_unload_timer() -> None:
         idle_unload_seconds=0.01,
     )
 
-    first = await service.synthesize("Erste Nachricht", "luise")
-    second = await service.synthesize("Zweite Nachricht", "luise")
+    first = await service.synthesize("Erste Nachricht", "josie")
+    second = await service.synthesize("Zweite Nachricht", "josie")
 
     await service.playback_ended(first.playback_id)
     await asyncio.sleep(0.03)
@@ -85,11 +85,11 @@ async def test_new_synthesis_cancels_pending_idle_unload() -> None:
         idle_unload_seconds=0.03,
     )
 
-    first = await service.synthesize("Erste Nachricht", "luise")
+    first = await service.synthesize("Erste Nachricht", "josie")
     await service.playback_ended(first.playback_id)
 
     await asyncio.sleep(0.01)
-    second = await service.synthesize("Zweite Nachricht", "luise")
+    second = await service.synthesize("Zweite Nachricht", "josie")
 
     await asyncio.sleep(0.04)
 
@@ -116,11 +116,11 @@ async def test_concurrent_synthesis_is_rejected_instead_of_queued() -> None:
     engine = BlockingTextToSpeech()
     service = TtsService(engine)
 
-    first_task = asyncio.create_task(service.synthesize("Erste Nachricht", "luise"))
+    first_task = asyncio.create_task(service.synthesize("Erste Nachricht", "josie"))
     await started.wait()
 
     with pytest.raises(TtsBusyError, match="already active"):
-        await service.synthesize("Zweite Nachricht", "luise")
+        await service.synthesize("Zweite Nachricht", "josie")
 
     release.set()
     first = await first_task
@@ -145,7 +145,7 @@ async def test_cancelled_request_keeps_synthesis_busy_until_engine_finishes() ->
     service = TtsService(engine)
 
     cancelled_request = asyncio.create_task(
-        service.synthesize("Erste Nachricht", "luise")
+        service.synthesize("Erste Nachricht", "josie")
     )
     await started.wait()
 
@@ -153,14 +153,14 @@ async def test_cancelled_request_keeps_synthesis_busy_until_engine_finishes() ->
     await asyncio.sleep(0)
 
     with pytest.raises(TtsBusyError, match="already active"):
-        await service.synthesize("Zweite Nachricht", "luise")
+        await service.synthesize("Zweite Nachricht", "josie")
 
     release.set()
 
     with pytest.raises(asyncio.CancelledError):
         await cancelled_request
 
-    result = await service.synthesize("Dritte Nachricht", "luise")
+    result = await service.synthesize("Dritte Nachricht", "josie")
 
     assert result.audio == b"RIFFfake-WAVE"
     assert engine.synthesized == [
@@ -193,16 +193,16 @@ async def test_stream_holds_engine_until_closed_and_releases_on_cancel() -> None
                 closed.set()
 
     service = TtsService(StreamingEngine())
-    result = await service.synthesize_streaming("Hallo", "luise")
+    result = await service.synthesize_streaming("Hallo", "josie")
     pending = asyncio.create_task(anext(result.audio))
     await started.wait()
     with pytest.raises(TtsBusyError):
-        await service.synthesize_streaming("Andere", "luise")
+        await service.synthesize_streaming("Andere", "josie")
     pending.cancel()
     with pytest.raises(asyncio.CancelledError):
         await pending
     assert closed.is_set()
-    next_result = await service.synthesize_streaming("Andere", "luise")
+    next_result = await service.synthesize_streaming("Andere", "josie")
     next_task = asyncio.create_task(anext(next_result.audio))
     await asyncio.sleep(0)
     next_task.cancel()
@@ -220,7 +220,7 @@ async def test_stream_completion_waits_for_matching_playback_end() -> None:
 
     engine = StreamingEngine()
     service = TtsService(engine, idle_unload_seconds=0.01)
-    result = await service.synthesize_streaming("Hallo", "luise")
+    result = await service.synthesize_streaming("Hallo", "josie")
     assert [audio async for audio in result.audio] == [b"one", b"two"]
     await service.playback_ended("stale")
     await asyncio.sleep(0.03)
@@ -241,7 +241,7 @@ async def test_stream_yields_before_synthesis_finishes() -> None:
             yield b"second"
 
     service = TtsService(StreamingEngine())
-    result = await service.synthesize_streaming("Hallo", "luise")
+    result = await service.synthesize_streaming("Hallo", "josie")
     assert await anext(result.audio) == b"first"
     assert not release.is_set()
     release.set()
@@ -265,7 +265,7 @@ async def test_playback_end_waits_until_stream_releases_engine() -> None:
                 await release.wait()
 
     service = TtsService(StreamingEngine())
-    result = await service.synthesize_streaming("Hallo", "luise")
+    result = await service.synthesize_streaming("Hallo", "josie")
     assert await anext(result.audio) == b"first"
     close = asyncio.create_task(result.audio.aclose())
     await asyncio.sleep(0)
@@ -275,5 +275,5 @@ async def test_playback_end_waits_until_stream_releases_engine() -> None:
     release.set()
     await close
     await ended
-    assert await service.synthesize("Neue Nachricht", "luise")
+    assert await service.synthesize("Neue Nachricht", "josie")
     await service.unload()

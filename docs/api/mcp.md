@@ -28,7 +28,7 @@ Create MP3 audio from text content.
         "annett",
         "gabriele",
         "josie",
-        "luise",
+        "dorothea",
         "fast",
         "podcast"
       ],
