@@ -1120,9 +1120,29 @@ describe("App", () => {
 
     const callButton = wrapper.get('[data-testid="avatar-call"]');
 
-    expect(callButton.attributes("aria-label")).toBe("Dialog starten");
-    expect(callButton.attributes("title")).toBe("Dialog starten");
+    expect(callButton.attributes("aria-label")).toBe("Call Agent");
+    expect(callButton.attributes("title")).toBe("Call Agent");
     expect(callButton.classes()).not.toContain("audio-button--recording");
+  });
+
+  it("shows the connecting state while starting an avatar call", async () => {
+    getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
+    let resolveCall!: (value: any) => void;
+    startAudioCallMock.mockReturnValue(new Promise((resolve) => { resolveCall = resolve; }));
+    requestRuntimeWarmUpMock.mockReturnValue(new Promise(() => {}));
+    const wrapper = mount(App);
+    await flushPromises();
+    const button = wrapper.get('[data-testid="avatar-call"]');
+    await button.trigger("click");
+    expect(button.classes()).toContain("audio-button--connecting");
+    expect(button.attributes("title")).toBe("Verbindung wird aufgebaut");
+    await button.trigger("click");
+    expect(startAudioCallMock).toHaveBeenCalledTimes(1);
+    resolveCall({ active: true, chat_id: null, turn_active: false, pending_speech: null });
+    await flushPromises();
+    expect(button.classes()).not.toContain("audio-button--connecting");
+    expect(button.classes()).toContain("audio-button--recording");
+    wrapper.unmount();
   });
 
   it("starts synthesis and playback while the dialog text stream is still open", async () => {
@@ -1215,7 +1235,7 @@ describe("App", () => {
     await flushPromises();
 
     expect(endAudioCallMock).toHaveBeenCalledOnce();
-    expect(wrapper.get('[data-testid="avatar-call"]').attributes("aria-label")).toBe("Dialog starten");
+    expect(wrapper.get('[data-testid="avatar-call"]').attributes("aria-label")).toBe("Call Agent");
     wrapper.unmount();
     error.mockRestore();
   });

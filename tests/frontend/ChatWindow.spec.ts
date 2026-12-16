@@ -531,8 +531,8 @@ describe("ChatWindow", () => {
 
     const callButton = wrapper.get('[data-testid="dialog-call"]');
 
-    expect(callButton.attributes("aria-label")).toBe("Dialog starten");
-    expect(callButton.attributes("title")).toBe("Dialog starten");
+    expect(callButton.attributes("aria-label")).toBe("Call Agent");
+    expect(callButton.attributes("title")).toBe("Call Agent");
 
     const actions = wrapper.get(".composer-actions");
     const testIds = actions
@@ -562,11 +562,32 @@ describe("ChatWindow", () => {
     expect(streamDialogResponseMock).not.toHaveBeenCalled();
   });
 
+  it("shows the connecting state until the call request finishes", async () => {
+    getChatsMock.mockResolvedValue([{ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01" }]);
+    getChatMock.mockResolvedValue({ id: 42, agent_id: 1, title: "Chat", pinned: false, created_at: "2026-01-01", messages: [] });
+    let resolveCall!: (status: { active: boolean; chat_id: number; turn_active: boolean; pending_speech: null }) => void;
+    startAudioCallMock.mockReturnValue(new Promise((resolve) => { resolveCall = resolve; }));
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+    const button = wrapper.get('[data-testid="dialog-call"]');
+    await button.trigger("click");
+    expect(button.classes()).toContain("dialog-button--connecting");
+    expect(button.attributes("title")).toBe("Verbindung wird aufgebaut");
+    await button.trigger("click");
+    expect(startAudioCallMock).toHaveBeenCalledTimes(1);
+    resolveCall({ active: true, chat_id: 42, turn_active: false, pending_speech: null });
+    await flushPromises();
+    expect(button.classes()).not.toContain("dialog-button--connecting");
+    wrapper.unmount();
+  });
+
 
   it("leaves dialog execution to the avatar", () => {
     const wrapper = mount(ChatWindow);
     expect(wrapper.get('[data-testid="dialog-call"]').attributes("aria-label"))
-      .toBe("Dialog starten");
+      .toBe("Call Agent");
     expect(streamDialogResponseMock).not.toHaveBeenCalled();
   });
 

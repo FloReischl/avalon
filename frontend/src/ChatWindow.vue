@@ -106,6 +106,7 @@ const isRecording = ref(false);
 const remainingRecordingSeconds = ref(30);
 const isTtsSynthesizing = ref(false);
 const isDialogActive = ref(false);
+const isDialogConnecting = ref(false);
 const isDialogTtsActive = ref(false);
 const isTtsPlaying = ref(false);
 const skipDialogTts = ref(false);
@@ -1267,7 +1268,9 @@ function handleDialogButton() {
   if (
     selectedChatId.value === undefined
     || isChatCompressionFailed.value
+    || isDialogConnecting.value
   ) return;
+  isDialogConnecting.value = true;
   requestRuntimeWarmUp();
   void startAudioCall(selectedChatId.value, thinkMode.value)
     .then(async (status) => {
@@ -1278,6 +1281,9 @@ function handleDialogButton() {
     .catch((error) => {
       console.error("[audio-call] failed to delegate call to avatar", error);
       errorMessage.value = "Dialog konnte nicht gestartet werden.";
+    })
+    .finally(() => {
+      isDialogConnecting.value = false;
     });
 }
 
@@ -2402,6 +2408,7 @@ function handleInputKeydown(event: KeyboardEvent) {
           <button
             class="icon-button dialog-button"
             :class="{
+              'dialog-button--connecting': isDialogConnecting,
               'dialog-button--active':
                 isDialogActive && !isDialogSpeaking,
               'dialog-button--stop':
@@ -2410,15 +2417,15 @@ function handleInputKeydown(event: KeyboardEvent) {
             type="button"
             data-testid="dialog-call"
             :aria-label="
-              !isDialogActive
-                ? 'Dialog starten'
+              isDialogConnecting ? 'Verbindung wird aufgebaut' : !isDialogActive
+                ? 'Call Agent'
                 : isDialogSpeaking
                   ? 'Sprachausgabe stoppen'
                   : 'Dialog beenden'
             "
             :title="
-              !isDialogActive
-                ? 'Dialog starten'
+              isDialogConnecting ? 'Verbindung wird aufgebaut' : !isDialogActive
+                ? 'Call Agent'
                 : isDialogSpeaking
                   ? 'Sprachausgabe stoppen'
                   : 'Dialog beenden'
@@ -3234,6 +3241,11 @@ function handleInputKeydown(event: KeyboardEvent) {
 
 .dialog-button {
   color: #2563eb;
+}
+
+.dialog-button--connecting {
+  background: #16a34a;
+  color: #ffffff;
 }
 
 .dialog-button--active,

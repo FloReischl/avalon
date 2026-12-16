@@ -153,6 +153,13 @@ body {
   transform: scale(0.94);
 }
 
+.audio-button--connecting,
+.audio-button--connecting:hover {
+  border-color: #86efac;
+  color: #fff;
+  background: #16a34a;
+}
+
 .audio-button--recording,
 .audio-button--recording:hover {
   border-color: rgba(255, 150, 150, 0.85);

@@ -125,6 +125,7 @@ const {
   abortDialogTurn,
 } = useTransientChat();
 const isDialogActive = ref(false);
+const isDialogConnecting = ref(false);
 const isDialogSpeaking = ref(false);
 const isDialogThinking = ref(false);
 
@@ -541,8 +542,9 @@ watch([isDialogProcessing, isDialogResponding], ([processing, responding]) => {
 });
 
 async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
-  if (isDialogActive.value) return;
+  if (isDialogActive.value || isDialogConnecting.value) return;
 
+  isDialogConnecting.value = true;
   try {
     const runtimeReady = requestRuntimeWarmUp();
 
@@ -560,6 +562,7 @@ async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
     }
 
     isDialogActive.value = true;
+    isDialogConnecting.value = false;
     dialogError.value = undefined;
 
     if (await runtimeReady) {
@@ -571,6 +574,8 @@ async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
     void runAvatarDialogLoop();
   } catch (error) {
     console.error("[avatar-call] failed to start", error);
+  } finally {
+    isDialogConnecting.value = false;
   }
 }
 
@@ -1156,11 +1161,11 @@ onBeforeUnmount(() => {
           <button
             ref="audioButton"
             class="audio-button"
-            :class="{ 'audio-button--recording': isDialogActive }"
+            :class="{ 'audio-button--recording': isDialogActive, 'audio-button--connecting': isDialogConnecting }"
             type="button"
             data-testid="avatar-call"
-            :aria-label="!isDialogActive ? 'Dialog starten' : isDialogSpeaking ? 'Sprachausgabe stoppen' : 'Dialog beenden'"
-            :title="!isDialogActive ? 'Dialog starten' : isDialogSpeaking ? 'Sprachausgabe stoppen' : 'Dialog beenden'"
+            :aria-label="isDialogConnecting ? 'Verbindung wird aufgebaut' : !isDialogActive ? 'Call Agent' : isDialogSpeaking ? 'Sprachausgabe stoppen' : 'Dialog beenden'"
+            :title="isDialogConnecting ? 'Verbindung wird aufgebaut' : !isDialogActive ? 'Call Agent' : isDialogSpeaking ? 'Sprachausgabe stoppen' : 'Dialog beenden'"
             @click="handleDialogButton"
           >
             <svg
