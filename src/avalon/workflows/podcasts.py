@@ -1,6 +1,5 @@
 import asyncio
 import json
-import re
 from datetime import datetime
 from pathlib import Path
 
@@ -51,9 +50,15 @@ async def main() -> None:
             prompt += "</articles>"
             for counter in range(5):
                 try:
-                    raw_response = await workflow.llm(prompt, context=None, persona=None, instructions=None)
-                    json_response = re.search(r"\{.*\}", raw_response, re.DOTALL).group(0)
-                    selected = json.loads(json_response)
+                    raw_response = await workflow.llm(
+                        prompt, context=None, persona=None, instructions=None,
+                        output_json_schema={
+                            "type": "object",
+                            "properties": {"title": {"type": "string"}, "url": {"type": "string"}},
+                            "required": ["title", "url"],
+                        },
+                    )
+                    selected = json.loads(raw_response)
                     break
                 except Exception:
                     if counter >= 2:
