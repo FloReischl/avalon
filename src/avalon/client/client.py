@@ -45,7 +45,7 @@ class AvalonClient:
             response = await self.http.request_api_json(
                 sub_path="ui/token", method="get", params={"agent_key": self._agent_key}, include_auth=False
             )
-            self._bearer_token = response["agentBearerToken"]
+            self._bearer_token = str(response["agentBearerToken"])
             return self._bearer_token
 
     async def __aenter__(self) -> "AvalonClient":
