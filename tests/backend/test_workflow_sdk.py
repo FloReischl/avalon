@@ -46,7 +46,7 @@ def workflow_client() -> AvalonWorkflowClient:
             "avalon": {
                 "backend_url": "http://avalon.test:8095/",
                 "workflow_execution_id": 42,
-                "bearer_token": "parent-agent-token",
+                "agent_key": "parent-agent",
             }
         }
     )
@@ -63,6 +63,9 @@ def install_fake_http(monkeypatch, response: FakeResponse) -> list[dict[str, obj
     real_client = httpx.AsyncClient
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/ui/token":
+            assert request.url.params["agent_key"] == "parent-agent"
+            return httpx.Response(200, json={"agentBearerToken": "parent-agent-token"})
         calls.append({"url": str(request.url), "json": json.loads(request.content),
                       "authorization": request.headers.get("authorization"),
                       "timeout": request.extensions["timeout"]["read"]})
@@ -141,6 +144,33 @@ def test_confirm_propagates_transport_errors_without_retry(monkeypatch) -> None:
         asyncio.run(workflow_client().confirm(CONFIRMATION)
 )
     assert attempts == 1
+
+
+def test_llm_uses_agent_persona_and_instructions_from_envelope() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    client = AvalonWorkflowClient({"avalon": {
+        "backend_url": "http://avalon.test",
+        "workflow_execution_id": 42,
+        "agent_key": "parent-agent",
+        "agent_persona": "Persona",
+        "agent_instructions": "Instructions",
+    }})
+    generate = AsyncMock(return_value=SimpleNamespace(content="Answer"))
+    client.api.llm.generate_text = generate
+
+    async def run():
+        try:
+            assert await client.llm("Question") == "Answer"
+        finally:
+            await client.close()
+
+    asyncio.run(run())
+    messages = generate.await_args.args[0].messages
+    assert [(message.role, message.content) for message in messages] == [
+        ("system", "Persona"), ("system", "Instructions"), ("user", "Question")
+    ]
 
 
 def test_audio_voice_and_typed_news_are_preserved(monkeypatch) -> None:

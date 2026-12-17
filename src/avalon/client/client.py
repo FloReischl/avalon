@@ -35,6 +35,10 @@ class AvalonClient:
         self.api = AvalonApiClient(self.http)
         self.mcp = AvalonMcpClient(self.http)
 
+    @property
+    def agent_key(self) -> str | None:
+        return self._agent_key
+
     async def _get_bearer_token(self) -> str | None:
         async with self._token_lock:
             if self._bearer_token is not None:

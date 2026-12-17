@@ -44,7 +44,7 @@ def local_execution_manager(monkeypatch, tmp_path: Path):
     )
     monkeypatch.setattr(manager_module, "create_database_engine", lambda: engine)
     try:
-        yield WorkflowExecutionManager(None, "podcast"), factory
+        yield WorkflowExecutionManager(SimpleNamespace(agent_key="podcast")), factory
     finally:
         engine.dispose()
 
@@ -102,7 +102,7 @@ def test_rejects_invalid_debug_context_without_partial_records(
         "workflow_key": "create-podcast-list",
     }
     if "agent_key" in kwargs:
-        manager.agent_key = kwargs.pop("agent_key")
+        manager.client.agent_key = kwargs.pop("agent_key")
     arguments.update(kwargs)
 
     with pytest.raises(exception, match=message):
@@ -133,9 +133,10 @@ if __name__ == "__main__":
     pytest.main([__file__, "-v", "-s", "--capture=no"])
 
 
-def test_run_workflow_uses_agent_api_and_token():
+def test_run_workflow_uses_agent_api_and_key():
     agent = SimpleNamespace(key="news", persona="Persona", instructions="Instructions")
     client = SimpleNamespace(
+        agent_key="news",
         http=SimpleNamespace(base_url="http://avalon.test"),
         api=SimpleNamespace(
             agents=SimpleNamespace(get_all=AsyncMock(return_value=[agent])),
@@ -143,7 +144,7 @@ def test_run_workflow_uses_agent_api_and_token():
         ),
         close=AsyncMock(),
     )
-    manager = WorkflowExecutionManager(client, "news")
+    manager = WorkflowExecutionManager(client)
     original_stdin = sys.stdin
     received = []
 
@@ -153,10 +154,16 @@ def test_run_workflow_uses_agent_api_and_token():
     manager.run_workflow(workflow, 42, ["payload"])
     assert sys.stdin is original_stdin
 
-    assert received[0]["avalon"]["model_persona"] == "Persona"
-    assert received[0]["avalon"]["model_instructions"] == "Instructions"
-    assert received[0]["avalon"]["bearer_token"] == "token"
+    assert received[0]["avalon"]["agent_persona"] == "Persona"
+    assert received[0]["avalon"]["agent_instructions"] == "Instructions"
+    assert received[0]["avalon"]["agent_key"] == "news"
+    assert "bearer_token" not in received[0]["avalon"]
     assert received[0]["avalon"]["workflow_execution_id"] == 42
     assert received[0]["payload"] == ["payload"]
-    client.api.ui.get_token.assert_awaited_once_with(agent_key="news")
+    client.api.ui.get_token.assert_not_awaited()
     client.close.assert_awaited_once()
+
+
+def test_manager_requires_agent_key():
+    with pytest.raises(ValueError, match="requires a client with an agent_key"):
+        WorkflowExecutionManager(SimpleNamespace(agent_key=None))

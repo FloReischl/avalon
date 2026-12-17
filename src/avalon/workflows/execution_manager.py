@@ -22,9 +22,10 @@ WORKFLOWS_CONFIG_PATH = PROJECT_ROOT / "deploy/blueprints/user.flo/workflows.yam
 class WorkflowExecutionManager:
     """Run local workflow debugging, closing the supplied client after execution."""
 
-    def __init__(self, client: AvalonClient, agent_key: str) -> None:
+    def __init__(self, client: AvalonClient) -> None:
+        if client.agent_key is None:
+            raise ValueError("Workflow execution requires a client with an agent_key.")
         self.client = client
-        self.agent_key = agent_key
 
     def create_execution(
         self,
@@ -42,10 +43,10 @@ class WorkflowExecutionManager:
         try:
             with factory.begin() as session:
                 agent = session.scalar(
-                    select(Agent).where(Agent.key == self.agent_key)
+                    select(Agent).where(Agent.key == self.client.agent_key)
                 )
                 if agent is None:
-                    raise LookupError(f"Agent '{self.agent_key}' does not exist.")
+                    raise LookupError(f"Agent '{self.client.agent_key}' does not exist.")
 
                 chat = session.scalar(
                     select(Chat)
@@ -93,20 +94,17 @@ class WorkflowExecutionManager:
 
     async def prepare_client(self, execution_id: int, payload: list | dict | None = None, **kwargs):
         agents = await self.client.api.agents.get_all()
-        agent = next((agent for agent in agents if agent.key == self.agent_key), None)
+        agent = next((agent for agent in agents if agent.key == self.client.agent_key), None)
         if agent is None:
-            raise LookupError(f"Agent '{self.agent_key}' does not exist.")
-        token = kwargs.get("bearer_token")
-        if token is None:
-            token = (await self.client.api.ui.get_token(agent_key=self.agent_key)).agentBearerToken
+            raise LookupError(f"Agent '{self.client.agent_key}' does not exist.")
 
         envelope = {
             "avalon": {
                 "backend_url": self.client.http.base_url,
-                "bearer_token": token,
+                "agent_key": self.client.agent_key,
                 "workflow_execution_id": execution_id,
-                "model_persona": agent.persona,
-                "model_instructions": agent.instructions,
+                "agent_persona": agent.persona,
+                "agent_instructions": agent.instructions,
                 "model_context": kwargs.get("model_context"),
                 "current_datetime": kwargs.get("current_datetime", datetime.now().isoformat()),
             },

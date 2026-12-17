@@ -337,6 +337,6 @@ if __name__ == "__main__":
     from avalon.workflows.execution_manager import WorkflowExecutionManager
 
     client = AvalonClient(agent_key="mailorga")
-    wfe = WorkflowExecutionManager(client, "mailorga")
+    wfe = WorkflowExecutionManager(client)
     wfe_id = wfe.create_execution("New 2026-12-07 16:18:51", "gmail-organization")
     wfe.run_workflow(callback=main, execution_id=wfe_id, payload=None)

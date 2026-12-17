@@ -11,7 +11,6 @@ from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
 from avalon.backend.persistence.migrations import run_migrations
 from avalon.backend.persistence.workflow_execution_repository import WorkflowExecutionRepository
-from avalon.backend.mcp.security import agent_from_authorization
 import avalon.backend.user_config as user_config_mod
 
 
@@ -28,7 +27,7 @@ def workflow_config(path: Path = WORKFLOW_FILE) -> WorkflowsConfig:
 @pytest.fixture(autouse=True)
 def configured_avatar_state(monkeypatch: pytest.MonkeyPatch) -> None:
     agent = SimpleNamespace(
-        persona="Test Persona", instructions="Test Instructions"
+        key="default", persona="Test Persona", instructions="Test Instructions"
     )
     monkeypatch.setattr(
         "avalon.backend.services.workflows.get_avalon_state",
@@ -73,11 +72,10 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         assert envelope["payload"] == payload
         assert envelope["avalon"]["workflow_execution_id"] == execution_response.workflow_execution_id
         assert envelope["avalon"]["backend_url"] == "http://localhost"
-        assert agent_from_authorization(
-            f"Bearer {envelope['avalon']['bearer_token']}"
-        ) == chat.agent_id
-        assert envelope["avalon"]["model_persona"] == "Test Persona"
-        assert envelope["avalon"]["model_instructions"] == "Test Instructions"
+        assert envelope["avalon"]["agent_key"] == "default"
+        assert "bearer_token" not in envelope["avalon"]
+        assert envelope["avalon"]["agent_persona"] == "Test Persona"
+        assert envelope["avalon"]["agent_instructions"] == "Test Instructions"
         assert envelope["avalon"]["model_context"] == [
             {"role": "user", "content": "Starte den Workflow"}
         ]

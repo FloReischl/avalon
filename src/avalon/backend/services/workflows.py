@@ -22,7 +22,6 @@ from avalon.backend.services.workflow_events import WorkflowExecutionEvent, get_
 from avalon.backend.services.chat_operations import ChatOperation, chat_operations
 from avalon.shared.service_models import WorkflowExecutionResponse
 from avalon.backend.state import get_avalon_state
-from avalon.backend.mcp.security import bearer_token_for_agent
 
 
 logger = logging.getLogger(__name__)
@@ -121,9 +120,9 @@ class WorkflowService:
             "avalon": {
                 "workflow_execution_id": execution.id,
                 "backend_url": backend_url,
-                "bearer_token": bearer_token_for_agent(agent_id),
-                "model_persona": "" if identity is None else identity.persona,
-                "model_instructions": "" if identity is None else identity.instructions,
+                "agent_key": identity.key,
+                "agent_persona": identity.persona,
+                "agent_instructions": identity.instructions,
                 "model_context": model_context,
                 "current_datetime": build_current_datetime_context(),
                 "non_interactive": non_interactive,

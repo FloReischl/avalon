@@ -68,10 +68,10 @@ class AvalonWorkflowClient:
         self.payload = envelope.get("payload")
         self.backend_url = str(avalon["backend_url"]).rstrip("/")
         self.workflow_execution_id = int(avalon["workflow_execution_id"])
-        self.bearer_token = str(avalon["bearer_token"])
+        self.agent_key = str(avalon["agent_key"])
         self.non_interactive = bool(avalon.get("non_interactive", False))
-        self.model_persona = avalon.get("model_persona")
-        self.model_instructions = avalon.get("model_instructions")
+        self.agent_persona = avalon.get("agent_persona")
+        self.agent_instructions = avalon.get("agent_instructions")
         self.model_context = avalon.get("model_context")
         self.current_datetime = avalon.get("current_datetime")
 
@@ -79,7 +79,7 @@ class AvalonWorkflowClient:
         self._progress_content: list[str] = []
         avalon_kwargs: dict[str, Any] = {
             "base_url": self.backend_url,
-            "bearer_token": self.bearer_token,
+            "agent_key": self.agent_key,
             "timeout": timeout,
         }
         if self.non_interactive:
@@ -138,13 +138,13 @@ class AvalonWorkflowClient:
         messages: list[dict[str, str]] = []
 
         # persona
-        active_persona = self.model_persona if persona is DEFAULT else persona
+        active_persona = self.agent_persona if persona is DEFAULT else persona
         if active_persona:
             self._append_system(messages, active_persona)
 
         # instructions
         active_instructions = (
-            self.model_instructions if instructions is DEFAULT else instructions
+            self.agent_instructions if instructions is DEFAULT else instructions
         )
         if active_instructions:
             self._append_system(messages, active_instructions)

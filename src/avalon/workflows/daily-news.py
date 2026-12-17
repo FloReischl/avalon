@@ -137,7 +137,7 @@ def activate_debug_mode():
     news_get_content = mock_news_get_content
     TOPICS = [TOPICS[0]]
 
-    wfe = WorkflowExecutionManager(AvalonClient(agent_key="news"), "news")
+    wfe = WorkflowExecutionManager(AvalonClient(agent_key="news"))
     wfe_id = wfe.create_execution(
         "Daily News",
         "daily-news",
