@@ -21,8 +21,10 @@ class TavilyWebService:
             self._client = TavilyClient(api_key=get_secrets_config().tavily.api_key)
         return self._client
 
-    def search(self, query: str, max_results: int = 10, include_domains: list[str] | None = None) -> list[AiWebSearchResult]:
+    def search(self, query: str, max_results: int = 10, include_domains: list[str] | None = None, exclude_domains: list[str] | None = None) -> list[AiWebSearchResult]:
         domain_filter = {"include_domains": include_domains, "include_domains_mode": "restrict"} if include_domains else {}
+        if exclude_domains:
+            domain_filter["exclude_domains"] = exclude_domains
         response = self._tavily_client.search(query=query, topic="general", max_results=max_results, **domain_filter)
         logger.debug("Tavily web search response: %s", response)
         return [

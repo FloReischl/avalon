@@ -59,7 +59,7 @@ async def test_mcp_tools_expose_schemas_and_delegate():
     tools = {tool.name: tool for tool in await server.list_tools()}
     search = tools["web.ai_search"]
     fetch = tools["web.ai_fetch"]
-    assert set(search.input_schema["properties"]) == {"query", "max_results", "include_domains"}
+    assert set(search.input_schema["properties"]) == {"query", "max_results", "include_domains", "exclude_domains"}
     assert set(fetch.input_schema["properties"]) == {"urls", "query"}
     assert set(search.output_schema["$defs"]["AiWebSearchResult"]["properties"]) == {"title", "url", "snippet", "published_date", "score"}
     assert set(fetch.output_schema["$defs"]["AiWebContentResponse"]["properties"]) == {"url", "content"}
@@ -73,7 +73,7 @@ async def test_mcp_tools_expose_schemas_and_delegate():
 @pytest.mark.parametrize("domains", [None, []])
 def test_web_search_without_domains_does_not_restrict(domains):
     client = FakeTavilyClient()
-    TavilyWebService(client).search("Avalon", include_domains=domains)
+    TavilyWebService(client).search("Avalon", include_domains=domains, exclude_domains=domains)
     assert client.calls == [("search", {"query": "Avalon", "topic": "general", "max_results": 10})]
 
 
@@ -82,8 +82,14 @@ async def test_web_mcp_forwards_domains_to_tavily():
     client = FakeTavilyClient()
     server = MCPServer("test")
     register_web_tools(server, object(), object(), tavily_web_service=TavilyWebService(client))
-    await server.call_tool("web.ai_search", {"query": "Avalon", "include_domains": ["example.com"]})
+    await server.call_tool("web.ai_search", {"query": "Avalon", "include_domains": ["example.com"], "exclude_domains": ["blocked.example"]})
     assert client.calls == [("search", {
         "query": "Avalon", "topic": "general", "max_results": 10,
-        "include_domains": ["example.com"], "include_domains_mode": "restrict",
+        "include_domains": ["example.com"], "include_domains_mode": "restrict", "exclude_domains": ["blocked.example"],
     })]
+
+
+def test_web_search_excludes_without_including_domains():
+    client = FakeTavilyClient()
+    TavilyWebService(client).search("Avalon", exclude_domains=["blocked.example"])
+    assert client.calls == [("search", {"query": "Avalon", "topic": "general", "max_results": 10, "exclude_domains": ["blocked.example"]})]

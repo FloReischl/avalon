@@ -98,7 +98,7 @@ def test_news_get_content_propagates_tavily_errors():
 @pytest.mark.parametrize("domains", [None, []])
 def test_news_search_without_domains_does_not_restrict(domains):
     client = FakeTavilyClient(search_response={"results": []})
-    TavilyNewsService(client).news_search("Avalon", include_domains=domains)
+    TavilyNewsService(client).news_search("Avalon", include_domains=domains, exclude_domains=domains)
     assert client.calls == [("search", {"query": "Avalon", "topic": "news", "days": 1, "max_results": 10})]
 
 
@@ -110,8 +110,14 @@ async def test_news_mcp_forwards_domains_to_tavily():
     client = FakeTavilyClient(search_response={"results": []})
     server = MCPServer("test")
     register_web_tools(server, object(), object(), tavily_news_service=TavilyNewsService(client))
-    await server.call_tool("news.ai_search", {"query": "Avalon", "include_domains": ["example.com"]})
+    await server.call_tool("news.ai_search", {"query": "Avalon", "include_domains": ["example.com"], "exclude_domains": ["blocked.example"]})
     assert client.calls == [("search", {
         "query": "Avalon", "topic": "news", "days": 1, "max_results": 10,
-        "include_domains": ["example.com"], "include_domains_mode": "restrict",
+        "include_domains": ["example.com"], "include_domains_mode": "prefer", "exclude_domains": ["blocked.example"],
     })]
+
+
+def test_news_search_excludes_without_including_domains():
+    client = FakeTavilyClient(search_response={"results": []})
+    TavilyNewsService(client).news_search("Avalon", exclude_domains=["blocked.example"])
+    assert client.calls == [("search", {"query": "Avalon", "topic": "news", "days": 1, "max_results": 10, "exclude_domains": ["blocked.example"]})]

@@ -56,13 +56,13 @@ def register_web_tools(
         return await content_service.get_content(url)
 
     @mcp.tool(name="web.ai_search")
-    async def ai_search(query: str, max_results: int = 10, include_domains: list[str] | None = None) -> list[AiWebSearchResult]:
-        """Search the web through Tavily, optionally restricting results to specified domains."""
+    async def ai_search(query: str, max_results: int = 10, include_domains: list[str] | None = None, exclude_domains: list[str] | None = None) -> list[AiWebSearchResult]:
+        """Search the web through Tavily, optionally including or excluding domains."""
         logger.info(
             "tool=web.ai_search request=%s",
-            json.dumps({"query": query, "max_results": max_results, **({"include_domains": include_domains} if include_domains else {})}, ensure_ascii=False, separators=(",", ":")),
+            json.dumps({"query": query, "max_results": max_results, **({"include_domains": include_domains} if include_domains else {}), **({"exclude_domains": exclude_domains} if exclude_domains else {})}, ensure_ascii=False, separators=(",", ":")),
         )
-        return tavily_web_service.search(query, max_results, include_domains)
+        return tavily_web_service.search(query, max_results, include_domains, exclude_domains)
 
     @mcp.tool(name="web.ai_fetch")
     async def ai_fetch(urls: list[str], query: str) -> list[AiWebContentResponse]:
@@ -75,14 +75,14 @@ def register_web_tools(
 
     @mcp.tool(name="news.ai_search")
     async def news_search(
-        query: str, days: int = 1, max_results: int = 10, include_domains: list[str] | None = None
+        query: str, days: int = 1, max_results: int = 10, include_domains: list[str] | None = None, exclude_domains: list[str] | None = None
     ) -> list[NewsSearchResult]:
-        """Search current news through Tavily, optionally restricting results to specified domains."""
+        """Search current news through Tavily, optionally including or excluding domains."""
         logger.info(
             "tool=news.ai_search request=%s",
-            json.dumps({"query": query, "days": days, "max_results": max_results, **({"include_domains": include_domains} if include_domains else {})}, ensure_ascii=False, separators=(",", ":")),
+            json.dumps({"query": query, "days": days, "max_results": max_results, **({"include_domains": include_domains} if include_domains else {}), **({"exclude_domains": exclude_domains} if exclude_domains else {})}, ensure_ascii=False, separators=(",", ":")),
         )
-        result = tavily_news_service.news_search(query, days, max_results, include_domains)
+        result = tavily_news_service.news_search(query, days, max_results, include_domains, exclude_domains)
         logger.debug(result)
         return result
 
