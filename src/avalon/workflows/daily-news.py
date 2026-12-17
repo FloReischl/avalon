@@ -138,14 +138,10 @@ def activate_debug_mode():
     TOPICS = [TOPICS[0]]
 
     wfe = WorkflowExecutionManager(AvalonClient(agent_key="news"))
-    wfe_id = wfe.create_execution(
-        "Daily News",
-        "daily-news",
-    )
-
     wfe.run_workflow(
         callback=main,
-        execution_id=wfe_id,
+        chat_title="Daily News",
+        workflow_key="daily-news",
         payload=None,
     )
 

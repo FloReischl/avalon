@@ -10,6 +10,7 @@ from sqlalchemy import select
 import sys
 from typing import Any, Callable, Coroutine
 from avalon.client import AvalonClient
+from avalon.shared.api_schemas import WorkflowRuntimeUpdateRequest
 
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
 from avalon.backend.persistence.models import Agent, Chat, TechnicalMessage, WorkflowExecution
@@ -25,7 +26,7 @@ class WorkflowExecutionManager:
     def __init__(self, client: AvalonClient) -> None:
         self.client = client
 
-    def create_execution(
+    def _create_execution(
         self,
         chat_title: str,
         workflow_key: str,
@@ -74,21 +75,44 @@ class WorkflowExecutionManager:
             engine.dispose()
 
 
-    def run_workflow(self, callback: Callable[[], Coroutine[Any, Any, None]], execution_id: int, payload: list | dict | None = None, **kwargs):
-        async def run() -> None:
+    def run_workflow(
+        self,
+        callback: Callable[[], Coroutine[Any, Any, None]],
+        chat_title: str,
+        workflow_key: str,
+        payload: list | dict | None = None,
+        **kwargs: Any,
+    ) -> int:
+        async def run() -> int:
             original_stdin = sys.stdin
             try:
-                await self.prepare_client(execution_id, payload, **kwargs)
-                print("🚀 Starte Workflow-Skript")
-                print(f"📡 Backend: {self.client.http.base_url}")
-                print("=" * 60)
-                await callback()
+                execution_id = self._create_execution(chat_title, workflow_key)
+                try:
+                    await self.prepare_client(execution_id, payload, **kwargs)
+                    print("🚀 Starte Workflow-Skript")
+                    print(f"📡 Backend: {self.client.http.base_url}")
+                    print("=" * 60)
+                    await callback()
+                except Exception as error:
+                    try:
+                        await self.client.api.workflow_executions.update_runtime(
+                            execution_id=execution_id,
+                            request=WorkflowRuntimeUpdateRequest(state="failed"),
+                        )
+                    except Exception as status_error:
+                        error.add_note(f"Could not mark workflow execution {execution_id} as failed: {status_error}")
+                    raise
+                await self.client.api.workflow_executions.update_runtime(
+                    execution_id=execution_id,
+                    request=WorkflowRuntimeUpdateRequest(state="completed"),
+                )
                 print("✅ Workflow erfolgreich beendet (Exit Code 0).")
+                return execution_id
             finally:
                 sys.stdin = original_stdin
                 await self.client.close()
 
-        asyncio.run(run())
+        return asyncio.run(run())
 
     async def prepare_client(self, execution_id: int, payload: list | dict | None = None, **kwargs):
         envelope = {
