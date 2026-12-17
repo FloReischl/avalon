@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from avalon.client import AvalonClient
 from avalon.client.avalon_api.schemas import (
     AgentResponse,
+    LlmTextRequest,
     AudioResponseRequest,
     ChatRequest,
     RenameChatRequest,
@@ -31,6 +32,33 @@ def mock_transport(handler):
         return await handler(request)
 
     return httpx.MockTransport(handle)
+
+
+def test_llm_client_sends_output_json_schema():
+    schema = {"type": "object", "properties": {"name": {"type": "string"}}}
+
+    async def handler(request):
+        assert request.url.path == "/api/v1/llm/text"
+        assert json.loads(request.content) == {
+            "messages": [{"role": "user", "content": "Name?"}],
+            "output_json_schema": schema,
+        }
+        return httpx.Response(200, json={"content": '{"name":"Avalon"}'})
+
+    async def exercise():
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
+        await client.http._http.aclose()
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
+        try:
+            response = await client.api.llm.generate_text(LlmTextRequest(
+                messages=[{"role": "user", "content": "Name?"}],
+                output_json_schema=schema,
+            ))
+            assert response.content == '{"name":"Avalon"}'
+        finally:
+            await client.close()
+
+    run(exercise())
 
 
 def test_tts_stream_reads_fragmented_frames_and_releases_playback():

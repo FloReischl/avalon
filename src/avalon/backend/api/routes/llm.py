@@ -78,7 +78,9 @@ async def generate_text(request: LlmTextRequest) -> LlmTextResponse:
     ]
 
     try:
-        content = await OllamaRuntime().generate_text_messages(messages, think_mode=request.think_mode)
+        content = await OllamaRuntime().generate_text_messages(
+            messages, think_mode=request.think_mode, output_json_schema=request.output_json_schema
+        )
     except RuntimeError as exc:
         logger.exception("[llm] text inference failed")
         raise HTTPException(

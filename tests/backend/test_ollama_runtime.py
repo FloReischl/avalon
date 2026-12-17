@@ -224,6 +224,27 @@ async def test_generate_text_messages_passes_messages_unchanged(
 
 
 @pytest.mark.asyncio
+async def test_generate_text_messages_passes_json_schema_to_ollama(httpx_mock: HTTPXMock) -> None:
+    messages = [{"role": "user", "content": "Name?"}]
+    schema = {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{STANDARD_LLM.base_url}/api/chat",
+        match_json={
+            "model": STANDARD_LLM.model,
+            "messages": messages,
+            "stream": False,
+            "keep_alive": "12h",
+            "options": {"num_ctx": STANDARD_LLM.num_ctx},
+            "format": schema,
+        },
+        json={"message": {"role": "assistant", "content": '{"name":"Avalon"}'}},
+    )
+
+    assert await OllamaRuntime().generate_text_messages(messages, output_json_schema=schema) == '{"name":"Avalon"}'
+
+
+@pytest.mark.asyncio
 async def test_generate_text_raises_runtime_error_when_ollama_is_unreachable(
     httpx_mock: HTTPXMock,
 ) -> None:

@@ -8,18 +8,21 @@ from avalon.shared.api_schemas import LlmTextMessage, LlmTextRequest
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("schema", [None, {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}])
 async def test_generate_text_passes_messages_without_chat_context(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, schema: dict | None,
 ) -> None:
+    captured_schema = None
     captured_messages: list[dict[str, str]] | None = None
     captured_mode = None
 
     async def fake_generate_text_messages(
         self,
         messages: list[dict[str, str]],
-        *, think_mode: bool | None = None,
+        *, think_mode: bool | None = None, output_json_schema: dict | None = None,
     ) -> str:
-        nonlocal captured_messages, captured_mode
+        nonlocal captured_messages, captured_mode, captured_schema
+        captured_schema = output_json_schema
         captured_messages = messages
         captured_mode = think_mode
         return "Workflow response"
@@ -34,13 +37,14 @@ async def test_generate_text_passes_messages_without_chat_context(
         messages=[
             LlmTextMessage(role="system", content="Workflow instructions"),
             LlmTextMessage(role="user", content="Process payload"),
-        ], think_mode=False
+        ], think_mode=False, output_json_schema=schema
     )
 
     response = await llm.generate_text(request)
 
     assert response.content == "Workflow response"
     assert captured_mode is False
+    assert captured_schema == schema
     assert captured_messages == [
         {"role": "system", "content": "Workflow instructions"},
         {"role": "user", "content": "Process payload"},
@@ -54,7 +58,7 @@ async def test_generate_text_maps_runtime_failure_to_service_unavailable(
     async def fake_generate_text_messages(
         self,
         messages: list[dict[str, str]],
-        *, think_mode: bool | None = None,
+        *, think_mode: bool | None = None, output_json_schema: dict | None = None,
     ) -> str:
         raise RuntimeError("Ollama unavailable")
 

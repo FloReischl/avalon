@@ -121,6 +121,7 @@ class OllamaRuntime(ModelRuntime):
         messages: list[dict[str, str]],
         *,
         think_mode: bool | None = None,
+        output_json_schema: dict[str, object] | None = None,
     ) -> str:
         async with self._inference_model() as model:
             try:
@@ -134,6 +135,7 @@ class OllamaRuntime(ModelRuntime):
                             "keep_alive": OLLAMA_KEEP_ALIVE,
                             "options": {"num_ctx": model.num_ctx},
                             **self._think_parameter(think_mode),
+                            **({"format": output_json_schema} if output_json_schema is not None else {}),
                         },
                     )
                     response.raise_for_status()

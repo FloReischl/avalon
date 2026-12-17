@@ -217,6 +217,10 @@ class LlmTextRequest(BaseModel):
 
     messages: list[LlmTextMessage] = Field(min_length=1)
     think_mode: bool | None = Field(default=None, strict=True)
+    output_json_schema: dict[str, object] | None = Field(
+        default=None,
+        description="JSON schema for the output; None leaves the response as unconstrained free text.",
+    )
 
 
 class LlmTextResponse(BaseModel):
