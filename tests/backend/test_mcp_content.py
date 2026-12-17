@@ -62,8 +62,8 @@ async def test_content_tool_delegates_to_service() -> None:
     service = FakeAudioCreationService()
     mcp = create_mcp_server(web_search_service=Mock(), web_content_service=Mock(), audio_creation_service=service)  # type: ignore[arg-type]
 
-    await mcp.call_tool("content.create-audio", {"content": "Test content", "output_file": "/tmp/avalon/audio/test.mp3", "voice": "annett"})
-    assert service.calls == [("Test content", "/tmp/avalon/audio/test.mp3", "annett")]
+    await mcp.call_tool("content.create-audio", {"content": "Test content", "output_file": "/tmp/avalon/audio/test.mp3", "voice": "bubbie"})
+    assert service.calls == [("Test content", "/tmp/avalon/audio/test.mp3", "bubbie")]
 
 
 @pytest.mark.asyncio

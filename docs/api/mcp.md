@@ -25,10 +25,10 @@ Create MP3 audio from text content.
       "default": "default",
       "enum": [
         "default",
-        "annett",
+        "bubbie",
         "gabriele",
         "josie",
-        "dorothea",
+        "ember",
         "fast",
         "podcast",
         "carina"

@@ -36,7 +36,7 @@ pytestmark = [
 #         print(f"turn: {i}")
 #         async with AvalonClient(agent_key="news") as client:
 #             await client.mcp.content.create_audio(
-#                 content, f"/tmp/avalon/annett {i}.mp3", "dorothea"
+#                 content, f"/tmp/avalon/annett {i}.mp3", "ember"
 #             )
 
     # for voice, _ in _MAPPINGS.items():
@@ -53,7 +53,7 @@ async def test_mcp_content_create_audio() -> None:
 
     async with AvalonClient(agent_key="news") as client:
         await client.mcp.content.create_audio(
-            content, "/tmp/avalon/hitl_tests/long_audio.mp3", voice="annett"
+            content, "/tmp/avalon/hitl_tests/long_audio.mp3", voice="bubbie"
         )
 
 

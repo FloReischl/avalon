@@ -64,9 +64,9 @@ async def test_create_audio_orchestrates_tts_and_ffmpeg(tmp_path: Path, monkeypa
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
 
     service = AudioCreationService(fake_tts)  # type: ignore[arg-type]
-    await service.create_audio("Hello world", str(output_file), "annett")
+    await service.create_audio("Hello world", str(output_file), "bubbie")
 
-    assert fake_tts.synthesized_requests == [("Hello world", "annett")]
+    assert fake_tts.synthesized_requests == [("Hello world", "bubbie")]
     assert len(exec_calls) == 1
     assert exec_calls[0][0] == "ffmpeg"
     assert exec_calls[0][2] == "-i"

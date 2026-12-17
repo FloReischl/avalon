@@ -6,11 +6,11 @@ DEFAULT_VOICE = "default"
 
 _MAPPINGS = {
     "default": { "tts": "faster_qwen3_tts", "voice": "josie" },
-    "annett": { "tts": "faster_qwen3_tts", "voice": "annett_moeller" },
+    "bubbie": { "tts": "faster_qwen3_tts", "voice": "bubbie" },
     "gabriele": { "tts": "faster_qwen3_tts", "voice": "gabriele_pietermann" },
     "carina": { "tts": "faster_qwen3_tts", "voice": "carina" },
     "josie": { "tts": "faster_qwen3_tts", "voice": "josie" },
-    "dorothea": { "tts": "faster_qwen3_tts", "voice": "dorothea_schupelius" },
+    "ember": { "tts": "faster_qwen3_tts", "voice": "ember" },
     "manfred": { "tts": "faster_qwen3_tts", "voice": "manfred_lehmann" },
     "peter": { "tts": "faster_qwen3_tts", "voice": "peter_flechtner" },
     "fast": { "tts": "faster_qwen3_tts", "voice": "josie" },

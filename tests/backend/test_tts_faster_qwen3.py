@@ -69,8 +69,8 @@ async def test_failure_after_audio_does_not_retry(monkeypatch: pytest.MonkeyPatc
 
 @pytest.mark.parametrize("key,voice", [
     ("default", "josie"), ("fast", "josie"), ("podcast", "josie"),
-    ("josie", "josie"), ("annett", "annett_moeller"),
-    ("gabriele", "gabriele_pietermann"), ("dorothea", "dorothea_schupelius"),
+    ("josie", "josie"), ("bubbie", "bubbie"),
+    ("gabriele", "gabriele_pietermann"), ("ember", "ember"),
 ])
 def test_mappings(key: str, voice: str) -> None:
     assert get_tts_engine_name(key) == "faster_qwen3_tts"

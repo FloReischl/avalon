@@ -33,7 +33,7 @@
 
 #     agent = {
 #         "agent_id": 6,
-#         "name": "Dorothea",
+#         "name": "ember",
 #     }
 
 #     wfe = WorkflowExecutionManager()
@@ -49,8 +49,8 @@
 #     workflow.model_context = None
 
 #     output_file = (user_music_path() / "Avalon/news" / f'{datetime.now():%Y-%m-%d} Dorothea.mp3')
-#     # await workflow.create_audio("Hallo Flo", output_file, "dorothea")
-#     await workflow.mcp.content.create_audio("Hallo Flo", output_file, "dorothea")
+#     # await workflow.create_audio("Hallo Flo", output_file, "ember")
+#     await workflow.mcp.content.create_audio("Hallo Flo", output_file, "ember")
 
 
 # if __name__ == "__main__":

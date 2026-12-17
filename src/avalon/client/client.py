@@ -64,5 +64,5 @@ if __name__ == "__main__":
     # agents = asyncio.run(client.api.agents.get_all())
 
     client = AvalonClient(agent_key="news")
-    asyncio.run(client.mcp.content.create_audio("Hallo Flo vom Test Client.", "/tmp/avalon/test.mp3", "annett"))
+    asyncio.run(client.mcp.content.create_audio("Hallo Flo vom Test Client.", "/tmp/avalon/test.mp3", "bubbie"))
     print("done")
