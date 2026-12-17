@@ -452,7 +452,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │           ├── __init__.py
 │           ├── news-flash.py
 │           ├── podcasts.py
-│           ├── run_workflow_local.py
 │           ├── test_mcp_create_audio.py
 │           └── test-workflow.py
 ├── src-tauri
