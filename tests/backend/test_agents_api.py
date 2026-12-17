@@ -93,7 +93,12 @@ def test_list_agents_empty() -> None:
     asyncio.run(run_test())
 
 
-def test_list_agents_with_persisted_database(tmp_path: Path) -> None:
+def test_list_agents_with_persisted_database(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(agents_route, "get_avalon_state", lambda: SimpleNamespace(
+        get_agent=lambda key: None if key == "historic" else SimpleNamespace(
+            persona=f"persona {key}", instructions=f"instructions {key}"
+        )
+    ))
     db_path = tmp_path / "avalon.sqlite"
     run_migrations(db_path)
     engine = create_database_engine(db_path)
@@ -104,6 +109,7 @@ def test_list_agents_with_persisted_database(tmp_path: Path) -> None:
             [
                 Agent(key="hedwig", name="Hedwig", icon="🦉"),
                 Agent(key="mai_ling", name="Mai-Ling", icon="🌸"),
+                Agent(key="historic", name="Historic Agent", icon=""),
             ]
         )
         session.commit()
@@ -122,6 +128,7 @@ def test_list_agents_with_persisted_database(tmp_path: Path) -> None:
             assert "default" in keys
             assert "hedwig" in keys
             assert "mai_ling" in keys
+            assert "historic" not in keys
             for item in data:
                 assert item["portrait_url"] == f"/api/v1/assets/portraits/agents/{item['key']}"
                 assert "id" in item
@@ -130,5 +137,6 @@ def test_list_agents_with_persisted_database(tmp_path: Path) -> None:
 
     try:
         asyncio.run(run_test())
+        assert ChatRepository(factory).get_agent_by_key("historic") is not None
     finally:
         engine.dispose()

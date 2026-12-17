@@ -20,7 +20,7 @@ def list_agents(
     for agent in repository.list_agents():
         configured = state.get_agent(agent.key)
         if configured is None:
-            raise LookupError(f"Agent '{agent.key}' is not configured.")
+            continue
         result.append(AgentResponse(
             id=agent.id,
             key=agent.key,
