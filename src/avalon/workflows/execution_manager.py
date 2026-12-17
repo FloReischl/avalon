@@ -9,34 +9,27 @@ from pathlib import Path
 from sqlalchemy import select
 import sys
 from typing import Any, Callable, Coroutine
-import yaml
 from avalon.client import AvalonClient
 
-from avalon.backend.agents_config import load_agents_config
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
 from avalon.backend.persistence.models import Agent, Chat, TechnicalMessage, WorkflowExecution
 from avalon.backend.workflows_config import load_workflows_config
-from avalon.backend.user_config import initialize_user_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 WORKFLOWS_CONFIG_PATH = PROJECT_ROOT / "deploy/blueprints/user.flo/workflows.yaml"
-AGENTS_CONFIG_PATH = PROJECT_ROOT / "deploy/blueprints/user.flo/agents.yaml"
-BACKEND_URL = initialize_user_config().hosting.base_url
-DEFAULT_AGENT_ID = 1  # Standard Agent ID in Avalon
 
 
 class WorkflowExecutionManager:
-    """Create persisted workflow executions for local debugging."""
+    """Run local workflow debugging, closing the supplied client after execution."""
 
-    def __init__(self) -> None:
-        self.agents_yaml = AGENTS_CONFIG_PATH
-        pass
+    def __init__(self, client: AvalonClient, agent_key: str) -> None:
+        self.client = client
+        self.agent_key = agent_key
 
     def create_execution(
         self,
         chat_title: str,
         workflow_key: str,
-        agent_key: str,
     ) -> int:
         workflows = load_workflows_config(WORKFLOWS_CONFIG_PATH)
         try:
@@ -49,10 +42,10 @@ class WorkflowExecutionManager:
         try:
             with factory.begin() as session:
                 agent = session.scalar(
-                    select(Agent).where(Agent.key == agent_key)
+                    select(Agent).where(Agent.key == self.agent_key)
                 )
                 if agent is None:
-                    raise LookupError(f"Agent '{agent_key}' does not exist.")
+                    raise LookupError(f"Agent '{self.agent_key}' does not exist.")
 
                 chat = session.scalar(
                     select(Chat)
@@ -82,68 +75,41 @@ class WorkflowExecutionManager:
             engine.dispose()
 
 
-    def get_agent_config(self, key: str) -> dict :
-        # blueprint file
-        with self.agents_yaml.open("r") as fs:
-            y = yaml.safe_load(fs)
+    def run_workflow(self, callback: Callable[[], Coroutine[Any, Any, None]], execution_id: int, payload: list | dict | None = None, **kwargs):
+        async def run() -> None:
+            original_stdin = sys.stdin
+            try:
+                await self.prepare_client(execution_id, payload, **kwargs)
+                print("🚀 Starte Workflow-Skript")
+                print(f"📡 Backend: {self.client.http.base_url}")
+                print("=" * 60)
+                await callback()
+                print("✅ Workflow erfolgreich beendet (Exit Code 0).")
+            finally:
+                sys.stdin = original_stdin
+                await self.client.close()
 
-        for _, section in enumerate(y["agents"]):
-            if section["key"] != key: continue
+        asyncio.run(run())
 
-            return { 
-                "model_persona": section["persona"],
-                "model_instructions": section["instructions"]
-            }
+    async def prepare_client(self, execution_id: int, payload: list | dict | None = None, **kwargs):
+        agents = await self.client.api.agents.get_all()
+        agent = next((agent for agent in agents if agent.key == self.agent_key), None)
+        if agent is None:
+            raise LookupError(f"Agent '{self.agent_key}' does not exist.")
+        token = kwargs.get("bearer_token")
+        if token is None:
+            token = (await self.client.api.ui.get_token(agent_key=self.agent_key)).agentBearerToken
 
-        raise KeyError(f"Agent '{key}' not found.")
-
-
-    def get_agent_token(self, agent_id: int) -> str:
-        async def get_token() -> str:
-            async with AvalonClient(base_url=BACKEND_URL) as client:
-                return (await client.api.ui.get_token(agent_id=agent_id)).agentBearerToken
-
-        return asyncio.run(get_token())
-
-
-    def run_workflow(self, callback: Callable[[], Coroutine[Any, Any, None]], agent: dict, execution_id: int, payload: list | dict | None = None, **kwargs):
-        self.prepare_client(agent, execution_id, payload, **kwargs)
-
-        print(f"🚀 Starte Workflow-Skript")
-        print(f"📡 Backend: {BACKEND_URL}")
-        print("=" * 60)
-
-        try:
-            asyncio.run(callback())
-
-            print("✅ Workflow erfolgreich beendet (Exit Code 0).")
-        except Exception as e:
-            print(f"❌ Fehler beim Ausführen des Skripts: {e}")
-
-
-    def prepare_client(self, agent: dict, execution_id: int, payload: list | dict | None = None, **kwargs):
-        agent_key = agent["key"]
-        agent_id = int(agent["agent_id"] if "agent_id" in agent else agent["id"])
-        agent_config = self.get_agent_config(agent_key)
-        token = kwargs.get("bearer_token", None) or self.get_agent_token(agent_id)
-
-        def get_kwarg(key: str, default: object):
-            return { key: kwargs.get(key, default) }
-
-        # Das Envelope, das Avalon normalerweise via stdin an den Workflow übergibt
         envelope = {
             "avalon": {
-                "backend_url": BACKEND_URL,
+                "backend_url": self.client.http.base_url,
                 "bearer_token": token,
                 "workflow_execution_id": execution_id,
-                "model_persona": agent_config["model_persona"],
-                "model_instructions": agent_config["model_instructions"],
-                **get_kwarg("model_context", None),
-                **get_kwarg("current_datetime", datetime.now().isoformat()),
+                "model_persona": agent.persona,
+                "model_instructions": agent.instructions,
+                "model_context": kwargs.get("model_context"),
+                "current_datetime": kwargs.get("current_datetime", datetime.now().isoformat()),
             },
             "payload": payload or [],
         }
-
-        envelope_json = json.dumps(envelope)
-        fake_in = StringIO(envelope_json)
-        sys.stdin = fake_in
+        sys.stdin = StringIO(json.dumps(envelope))

@@ -1,5 +1,8 @@
 """Tests for the local workflow execution debug helper."""
 
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from pathlib import Path
 import sys
 
@@ -39,14 +42,9 @@ def local_execution_manager(monkeypatch, tmp_path: Path):
         "WORKFLOWS_CONFIG_PATH",
         Path("deploy/blueprints/user.flo/workflows.yaml"),
     )
-    monkeypatch.setattr(
-        manager_module,
-        "AGENTS_CONFIG_PATH",
-        Path("deploy/blueprints/user.flo/agents.yaml"),
-    )
     monkeypatch.setattr(manager_module, "create_database_engine", lambda: engine)
     try:
-        yield WorkflowExecutionManager(), factory
+        yield WorkflowExecutionManager(None, "podcast"), factory
     finally:
         engine.dispose()
 
@@ -57,7 +55,7 @@ def test_creates_persistent_execution_for_latest_matching_chat(
     manager, factory = local_execution_manager
 
     execution_id = manager.create_execution(
-        "Debug chat", "create-podcast-list", "podcast"
+        "Debug chat", "create-podcast-list"
     )
 
     with factory() as session:
@@ -102,8 +100,9 @@ def test_rejects_invalid_debug_context_without_partial_records(
     arguments = {
         "chat_title": "Debug chat",
         "workflow_key": "create-podcast-list",
-        "agent_key": "podcast",
     }
+    if "agent_key" in kwargs:
+        manager.agent_key = kwargs.pop("agent_key")
     arguments.update(kwargs)
 
     with pytest.raises(exception, match=message):
@@ -123,7 +122,7 @@ def test_rejects_configured_agent_missing_from_database(
         session.query(Agent).where(Agent.key == "podcast").delete()
 
     with pytest.raises(LookupError, match="Agent 'podcast' does not exist."):
-        manager.create_execution("Debug chat", "create-podcast-list", "podcast")
+        manager.create_execution("Debug chat", "create-podcast-list")
 
     with factory() as session:
         assert session.scalar(select(func.count()).select_from(TechnicalMessage)) == 0
@@ -132,3 +131,32 @@ def test_rejects_configured_agent_missing_from_database(
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "-s", "--capture=no"])
+
+
+def test_run_workflow_uses_agent_api_and_token():
+    agent = SimpleNamespace(key="news", persona="Persona", instructions="Instructions")
+    client = SimpleNamespace(
+        http=SimpleNamespace(base_url="http://avalon.test"),
+        api=SimpleNamespace(
+            agents=SimpleNamespace(get_all=AsyncMock(return_value=[agent])),
+            ui=SimpleNamespace(get_token=AsyncMock(return_value=SimpleNamespace(agentBearerToken="token"))),
+        ),
+        close=AsyncMock(),
+    )
+    manager = WorkflowExecutionManager(client, "news")
+    original_stdin = sys.stdin
+    received = []
+
+    async def workflow():
+        received.append(json.load(sys.stdin))
+
+    manager.run_workflow(workflow, 42, ["payload"])
+    assert sys.stdin is original_stdin
+
+    assert received[0]["avalon"]["model_persona"] == "Persona"
+    assert received[0]["avalon"]["model_instructions"] == "Instructions"
+    assert received[0]["avalon"]["bearer_token"] == "token"
+    assert received[0]["avalon"]["workflow_execution_id"] == 42
+    assert received[0]["payload"] == ["payload"]
+    client.api.ui.get_token.assert_awaited_once_with(agent_key="news")
+    client.close.assert_awaited_once()

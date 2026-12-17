@@ -336,12 +336,7 @@ async def create_gmail_labels() -> None:
 if __name__ == "__main__":
     from avalon.workflows.execution_manager import WorkflowExecutionManager
 
-    client = AvalonClient("mailorga")
-    agents = asyncio.run(client.api.agents.get_all())
-    agent = [x for x in agents if x.key == "mailorga"][0]
-
-    wfe = WorkflowExecutionManager()
-    wfe_id = wfe.create_execution("New 2026-12-07 16:18:51", "gmail-organization", agent.key)
-    agent = json.loads(agent.model_dump_json())
-    wfe.run_workflow(callback=main, agent=agent, execution_id=wfe_id, payload=None)
-
+    client = AvalonClient(agent_key="mailorga")
+    wfe = WorkflowExecutionManager(client, "mailorga")
+    wfe_id = wfe.create_execution("New 2026-12-07 16:18:51", "gmail-organization")
+    wfe.run_workflow(callback=main, execution_id=wfe_id, payload=None)

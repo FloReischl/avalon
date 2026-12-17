@@ -80,6 +80,8 @@ class AgentResponse(BaseModel):
     name: str
     icon: str
     portrait_url: str
+    persona: str
+    instructions: str
 
 
 class ScheduledTaskRequest(BaseModel):

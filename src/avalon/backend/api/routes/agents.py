@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from avalon.backend.api.routes.chats import get_chat_repository
 from avalon.shared.api_schemas import AgentResponse
 from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.state import get_avalon_state
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -14,13 +15,19 @@ def list_agents(
     repository: ChatRepository = Depends(get_chat_repository),
 ) -> list[AgentResponse]:
     """Return all configured and reconciled agents."""
-    return [
-        AgentResponse(
+    state = get_avalon_state()
+    result = []
+    for agent in repository.list_agents():
+        configured = state.get_agent(agent.key)
+        if configured is None:
+            raise LookupError(f"Agent '{agent.key}' is not configured.")
+        result.append(AgentResponse(
             id=agent.id,
             key=agent.key,
             name=agent.name,
             icon=agent.icon,
             portrait_url=f"/api/v1/assets/portraits/agents/{agent.key}",
-        )
-        for agent in repository.list_agents()
-    ]
+            persona=configured.persona,
+            instructions=configured.instructions,
+        ))
+    return result

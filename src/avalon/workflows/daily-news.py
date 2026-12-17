@@ -127,11 +127,6 @@ def activate_debug_mode():
 
     from avalon.workflows.execution_manager import WorkflowExecutionManager
 
-    agent = {
-        "agent_id": 6,
-        "key": "news",
-    }
-
     async def mock_news_search(workflow: AvalonWorkflowClient, search_query: str) -> list[NewsSearchResult]:
         return [NewsSearchResult(**item) for item in workflow_config["testing"]["mock_news_search"]]
 
@@ -142,16 +137,14 @@ def activate_debug_mode():
     news_get_content = mock_news_get_content
     TOPICS = [TOPICS[0]]
 
-    wfe = WorkflowExecutionManager()
+    wfe = WorkflowExecutionManager(AvalonClient(agent_key="news"), "news")
     wfe_id = wfe.create_execution(
         "Daily News",
         "daily-news",
-        "news",
     )
 
     wfe.run_workflow(
         callback=main,
-        agent=agent,
         execution_id=wfe_id,
         payload=None,
     )

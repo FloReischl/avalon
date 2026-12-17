@@ -1,17 +1,26 @@
 """Tests for GET /api/v1/agents API endpoint."""
 
 import asyncio
+from types import SimpleNamespace
 from pathlib import Path
 
 from httpx import ASGITransport, AsyncClient
 import pytest
 
+import avalon.backend.api.routes.agents as agents_route
 from avalon.backend.api.routes.chats import get_chat_repository
 from avalon.backend.main import create_app
 from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
 from avalon.backend.persistence.migrations import run_migrations
 from avalon.backend.persistence.models import Agent
+
+
+@pytest.fixture(autouse=True)
+def configured_agents(monkeypatch):
+    monkeypatch.setattr(agents_route, "get_avalon_state", lambda: SimpleNamespace(
+        get_agent=lambda key: SimpleNamespace(persona=f"persona {key}", instructions=f"instructions {key}")
+    ))
 
 
 class FakeChatRepository:
@@ -45,6 +54,8 @@ def test_list_agents_endpoint_returns_all_agents_with_portrait_urls() -> None:
                     "name": "Default Agent",
                     "icon": "🤖",
                     "portrait_url": "/api/v1/assets/portraits/agents/default",
+                    "persona": "persona default",
+                    "instructions": "instructions default",
                 },
                 {
                     "id": 2,
@@ -52,6 +63,8 @@ def test_list_agents_endpoint_returns_all_agents_with_portrait_urls() -> None:
                     "name": "Hedwig",
                     "icon": "🦉",
                     "portrait_url": "/api/v1/assets/portraits/agents/hedwig",
+                    "persona": "persona hedwig",
+                    "instructions": "instructions hedwig",
                 },
                 {
                     "id": 3,
@@ -59,6 +72,8 @@ def test_list_agents_endpoint_returns_all_agents_with_portrait_urls() -> None:
                     "name": "Coder Agent",
                     "icon": "💻",
                     "portrait_url": "/api/v1/assets/portraits/agents/coder",
+                    "persona": "persona coder",
+                    "instructions": "instructions coder",
                 },
             ]
 
