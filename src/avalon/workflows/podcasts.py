@@ -26,10 +26,10 @@ async def news_ai_search(workflow: AvalonWorkflowClient, topic) -> list[NewsSear
                 topic["search_query"], days=7, max_results=10, include_domains=topic["include_domains"]
             )
 
-async def news_ai_fetch(workflow: AvalonWorkflowClient, url: str, query: str) -> NewsContentResponse:
+async def news_ai_fetch(workflow: AvalonWorkflowClient, urls: list[str], query: str) -> list[NewsContentResponse]:
     if DEBUG_MODE:
-        return NewsContentResponse(**workflow_config["testing"]["news_ai_fetch"])
-    return (await workflow.mcp.news.ai_fetch([url], query))[0]
+        return [NewsContentResponse(**item) for item in workflow_config["testing"]["news_ai_fetch"]]
+    return await workflow.mcp.news.ai_fetch(urls, query)
 
 
 async def main() -> None:
@@ -53,9 +53,12 @@ async def main() -> None:
                     raw_response = await workflow.llm(
                         prompt, context=None, persona=None, instructions=None,
                         output_json_schema={
-                            "type": "object",
-                            "properties": {"title": {"type": "string"}, "url": {"type": "string"}},
-                            "required": ["title", "url"],
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {"title": {"type": "string"}, "url": {"type": "string"}},
+                                "required": ["title", "url"],
+                            },
                         },
                     )
                     selected = json.loads(raw_response)
@@ -63,23 +66,27 @@ async def main() -> None:
                 except Exception:
                     if counter >= 2:
                         raise
-            title, url = selected["title"], selected["url"] # pyright: ignore[reportPossiblyUnboundVariable]
+            if not selected:
+                continue
+            details = await news_ai_fetch(workflow, [item["url"] for item in selected], str(topic["get_content_query"]))
+            details_by_url = {detail.url: detail for detail in details}
+            for item in selected:
+                title, url = item["title"], item["url"]
+                detail = details_by_url[url]
+                prompt = workflow_config["creator_prompt"].format(word_count=topic["word_count"])
+                abstract = await workflow.llm(f"{prompt}\n\n# {title}\n\n{detail.content}", context=None)
 
-            detail = await news_ai_fetch(workflow, url, str(topic["get_content_query"]))
-            prompt = workflow_config["creator_prompt"].format(word_count=topic["word_count"])
-            abstract = await workflow.llm(f"{prompt}\n\n# {title}\n\n{detail.content}", context=None)
+                now = datetime.now()
+                prompt = workflow_config["intro_prompt"].format(
+                    datetime=now.isoformat(), label=topic["label"], title=title
+                )
+                intro = await workflow.llm(prompt)
+                spoken = f"{intro}\n\n{abstract}"
+                await workflow.add_agent_message(f"{spoken}\n\n[Quelle]({url})")
 
-            now = datetime.now()
-            prompt = workflow_config["intro_prompt"].format(
-                datetime=now.isoformat(), label=topic["label"], title=title
-            )
-            intro = await workflow.llm(prompt)
-            spoken = f"{intro}\n\n{abstract}"
-            await workflow.add_agent_message(f"{spoken}\n\n[Quelle]({url})")
-
-            clean_title = title.replace("/", "-").replace("\0", "")
-            output_file = Path.home() / "Music/Avalon/podcasts" / f"{now:%Y-%m-%d} - {clean_title}.mp3"
-            await workflow.mcp.content.create_audio(content=spoken, output_file=str(output_file), voice="carina")
+                clean_title = title.replace("/", "-").replace("\0", "")
+                output_file = Path.home() / "Music/Avalon/podcasts" / f"{now:%Y-%m-%d} - {clean_title}.mp3"
+                await workflow.mcp.content.create_audio(content=spoken, output_file=str(output_file), voice="carina")
 
 
 def debug_run():
