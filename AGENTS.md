@@ -80,7 +80,6 @@ Avoid redundant test runs without a concrete reason.
 - Respect the active Coder or Reviewer role and its responsibilities.
 - Do not modify unrelated files or perform unauthorized external actions.
 - Always commit your completed changes with a clear, descriptive commit message, but never push to remote.
-- Update `docs/repomap.md` only to reflect actual implementation, never intended future architecture.
 - Report material deviations, unresolved questions, and relevant risks factually and concisely.
 
 Role-specific implementation, review, findings classification, retry

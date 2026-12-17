@@ -19,12 +19,10 @@ Implement the approved specification within the existing architecture and the sh
 
 ## Implementation
 
-1. Identify the smallest set of relevant files using the supplied context and, where useful, `docs/repomap.md`.
-2. Inspect the relevant implementation and tests.
-3. Implement the specification with focused, human-readable changes.
-4. Add or update automated tests for the specified behavior and meaningful regressions.
-5. Run targeted tests and expand verification only when justified by the change or failures.
-6. Only update `docs/repomap.md` if implementation was completed without blockers.
+1. Inspect the relevant implementation and tests.
+2. Implement the specification with focused, human-readable changes.
+3. Add or update automated tests for the specified behavior and meaningful regressions.
+4. Run targeted tests and expand verification only when justified by the change or failures.
 
 Do not repeatedly explore unchanged repository areas or rerun successful tests without a reason.
 
@@ -46,7 +44,6 @@ Report concisely:
 
 - What was implemented.
 - Which tests were executed and their results.
-- Whether `docs/repomap.md` was updated.
 - Any deviations, blockers, or unresolved risks.
 
 Do not declare completion when required acceptance criteria remain unmet.
