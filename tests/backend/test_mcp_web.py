@@ -106,7 +106,7 @@ def test_web_tool_input_schemas_use_new_parameters() -> None:
 
     assert set(schemas["web.serp_search"]["properties"]) == {"keywords", "mode", "timelimit", "unseen"}
     assert set(schemas["web.httpx_fetch"]["properties"]) == {"url"}
-    assert set(schemas["news.ai_search"]["properties"]) == {"query", "days", "max_results"}
+    assert set(schemas["news.ai_search"]["properties"]) == {"query", "days", "max_results", "include_domains"}
     assert set(schemas["news.ai_fetch"]["properties"]) == {"urls", "query"}
 
 
@@ -539,8 +539,8 @@ def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
             return await capability(items)
 
     class FakeTavilyWebService:
-        def search(self, query, max_results):
-            assert (query, max_results) == ("Avalon", 4)
+        def search(self, query, max_results, include_domains):
+            assert (query, max_results, include_domains) == ("Avalon", 4, None)
             return [AiWebSearchResult(title="Avalon", url="https://example.test", snippet="Text", published_date=None, score=0.9)]
 
         def get_content(self, urls, query):

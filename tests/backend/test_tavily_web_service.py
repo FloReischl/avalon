@@ -59,7 +59,7 @@ async def test_mcp_tools_expose_schemas_and_delegate():
     tools = {tool.name: tool for tool in await server.list_tools()}
     search = tools["web.ai_search"]
     fetch = tools["web.ai_fetch"]
-    assert set(search.input_schema["properties"]) == {"query", "max_results"}
+    assert set(search.input_schema["properties"]) == {"query", "max_results", "include_domains"}
     assert set(fetch.input_schema["properties"]) == {"urls", "query"}
     assert set(search.output_schema["$defs"]["AiWebSearchResult"]["properties"]) == {"title", "url", "snippet", "published_date", "score"}
     assert set(fetch.output_schema["$defs"]["AiWebContentResponse"]["properties"]) == {"url", "content"}
@@ -68,3 +68,22 @@ async def test_mcp_tools_expose_schemas_and_delegate():
     result = await server.call_tool("web.ai_fetch", {"urls": ["https://one"], "query": "Avalon"})
     assert result.structured_content == {"result": [{"url": "https://one", "content": "# One"}]}
     assert client.calls[0] == ("search", {"query": "Avalon", "topic": "general", "max_results": 10})
+
+
+@pytest.mark.parametrize("domains", [None, []])
+def test_web_search_without_domains_does_not_restrict(domains):
+    client = FakeTavilyClient()
+    TavilyWebService(client).search("Avalon", include_domains=domains)
+    assert client.calls == [("search", {"query": "Avalon", "topic": "general", "max_results": 10})]
+
+
+@pytest.mark.asyncio
+async def test_web_mcp_forwards_domains_to_tavily():
+    client = FakeTavilyClient()
+    server = MCPServer("test")
+    register_web_tools(server, object(), object(), tavily_web_service=TavilyWebService(client))
+    await server.call_tool("web.ai_search", {"query": "Avalon", "include_domains": ["example.com"]})
+    assert client.calls == [("search", {
+        "query": "Avalon", "topic": "general", "max_results": 10,
+        "include_domains": ["example.com"], "include_domains_mode": "restrict",
+    })]

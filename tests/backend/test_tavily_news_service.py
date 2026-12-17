@@ -93,3 +93,25 @@ def test_news_get_content_rejects_partial_extractions(response):
 def test_news_get_content_propagates_tavily_errors():
     with pytest.raises(ConnectionError, match="unavailable"):
         TavilyNewsService(FakeTavilyClient(error=ConnectionError("unavailable"))).news_get_content(["https://one"], "topic")
+
+
+@pytest.mark.parametrize("domains", [None, []])
+def test_news_search_without_domains_does_not_restrict(domains):
+    client = FakeTavilyClient(search_response={"results": []})
+    TavilyNewsService(client).news_search("Avalon", include_domains=domains)
+    assert client.calls == [("search", {"query": "Avalon", "topic": "news", "days": 1, "max_results": 10})]
+
+
+@pytest.mark.asyncio
+async def test_news_mcp_forwards_domains_to_tavily():
+    from mcp.server import MCPServer
+    from avalon.backend.mcp.web import register_web_tools
+
+    client = FakeTavilyClient(search_response={"results": []})
+    server = MCPServer("test")
+    register_web_tools(server, object(), object(), tavily_news_service=TavilyNewsService(client))
+    await server.call_tool("news.ai_search", {"query": "Avalon", "include_domains": ["example.com"]})
+    assert client.calls == [("search", {
+        "query": "Avalon", "topic": "news", "days": 1, "max_results": 10,
+        "include_domains": ["example.com"], "include_domains_mode": "restrict",
+    })]

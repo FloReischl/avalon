@@ -31,6 +31,21 @@ class FakeTransport:
         return response
 
 
+@pytest.mark.parametrize("domains", [None, []])
+def test_search_clients_omit_empty_domain_filters(domains):
+    async def exercise():
+        transport = FakeTransport({"web.ai_search": {"result": []}, "news.ai_search": {"result": []}})
+        client = AvalonMcpClient(transport)
+        await client.web.ai_search("topic", include_domains=domains)
+        await client.news.ai_search("topic", include_domains=domains)
+        return transport.calls
+
+    assert run(exercise()) == [
+        ("call_tool", "web.ai_search", {"query": "topic", "max_results": 10}, None),
+        ("call_tool", "news.ai_search", {"query": "topic", "days": 1, "max_results": 10}, None),
+    ]
+
+
 def test_mcp_namespaces_use_shared_transport_and_serialize_models():
     async def exercise():
         transport = FakeTransport({
@@ -98,9 +113,9 @@ def test_mcp_responses_are_deserialized_and_dates_serialized():
         assert (await client.memories.update_memory(1, "memory")).tags == []
         assert (await client.web.httpx_fetch("https://example.test")).truncated is False
         assert (await client.news.ai_fetch(["https://example.test"], "topic"))[0].content == "text"
-        assert (await client.news.ai_search("topic"))[0].snippet == "text"
+        assert (await client.news.ai_search("topic", include_domains=["news.example"]))[0].snippet == "text"
         assert (await client.web.serp_search("topic"))[0].title == "web"
-        assert (await client.web.ai_search("topic", 3, timeout=7))[0].published_date is None
+        assert (await client.web.ai_search("topic", 3, include_domains=["web.example"], timeout=7))[0].published_date is None
         assert (await client.web.ai_fetch(["https://example.test"], "topic", timeout=8))[0].content == "# Text"
         return transport.calls
 
@@ -109,9 +124,9 @@ def test_mcp_responses_are_deserialized_and_dates_serialized():
     assert calls[-6:] == [
         ("call_tool", "web.httpx_fetch", {"url": "https://example.test"}, None),
         ("call_tool", "news.ai_fetch", {"urls": ["https://example.test"], "query": "topic"}, None),
-        ("call_tool", "news.ai_search", {"query": "topic", "days": 1, "max_results": 10}, None),
+        ("call_tool", "news.ai_search", {"query": "topic", "days": 1, "max_results": 10, "include_domains": ["news.example"]}, None),
         ("call_tool", "web.serp_search", {"keywords": "topic", "mode": "text", "timelimit": None, "unseen": False}, None),
-        ("call_tool", "web.ai_search", {"query": "topic", "max_results": 3}, 7),
+        ("call_tool", "web.ai_search", {"query": "topic", "max_results": 3, "include_domains": ["web.example"]}, 7),
         ("call_tool", "web.ai_fetch", {"urls": ["https://example.test"], "query": "topic"}, 8),
     ]
 

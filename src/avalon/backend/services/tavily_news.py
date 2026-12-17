@@ -24,14 +24,16 @@ class TavilyNewsService:
         return self._client
 
     def news_search(
-        self, query: str, days: int = 1, max_results: int = 10
+        self, query: str, days: int = 1, max_results: int = 10, include_domains: list[str] | None = None
     ) -> list[NewsSearchResult]:
         """Search current news and retain only relevant Tavily results."""
+        domain_filter = {"include_domains": include_domains, "include_domains_mode": "restrict"} if include_domains else {}
         response = self._tavily_client.search(
             query=query,
             topic="news",
             days=days,
             max_results=max_results,
+            **domain_filter,
         )
         logger.debug("Tavily news search response: %s", response)
         return [
