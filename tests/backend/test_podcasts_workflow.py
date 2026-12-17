@@ -1,21 +1,15 @@
 import asyncio
-import importlib.util
-import io
 import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
+from avalon.workflows import podcasts_base as module
 
 
 def test_multiple_selected_articles_are_fetched_together_and_processed_separately(monkeypatch):
-    monkeypatch.setattr(Path, "open", lambda *args, **kwargs: io.StringIO("{}"))
-    path = Path(__file__).resolve().parents[2] / "src/avalon/workflows/podcasts.py"
-    spec = importlib.util.spec_from_file_location("podcasts_workflow_test", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    module.workflow_config = {
+    workflow_config = {
         "topics": [{"label": "News", "get_content_query": "topic", "word_count": 100}],
         "selection_prompt": "Choose {label}",
         "creator_prompt": "Write {word_count}",
@@ -46,7 +40,7 @@ def test_multiple_selected_articles_are_fetched_together_and_processed_separatel
             pass
 
     monkeypatch.setattr(module.AvalonWorkflowClient, "from_stdin", lambda: Context())
-    asyncio.run(module.main())
+    asyncio.run(module.start_creation(workflow_config))
 
     fetch.assert_awaited_once_with(["https://one", "https://two"], "topic")
     assert llm.await_args_list[0].kwargs["output_json_schema"]["type"] == "array"
@@ -59,3 +53,18 @@ def test_multiple_selected_articles_are_fetched_together_and_processed_separatel
     assert audio.await_count == 2
     assert "First.mp3" in str(audio.await_args_list[0].kwargs["output_file"])
     assert "Second.mp3" in str(audio.await_args_list[1].kwargs["output_file"])
+
+
+def test_entrypoint_loads_its_config_and_passes_it_to_shared_workflow(monkeypatch, tmp_path):
+    from avalon.workflows import podcasts
+
+    config_file = tmp_path / "podcasts.yaml"
+    config_file.write_text("topics: []\n", encoding="utf-8")
+    real_expanduser = Path.expanduser
+    monkeypatch.setattr(Path, "expanduser", lambda path: config_file if str(path) == "~/.avalon/workflows/podcasts.yaml" else real_expanduser(path))
+    start = AsyncMock()
+    monkeypatch.setattr(podcasts, "start_creation", start)
+
+    asyncio.run(podcasts.main())
+
+    start.assert_awaited_once_with({"topics": []}, debug_mode=False)
