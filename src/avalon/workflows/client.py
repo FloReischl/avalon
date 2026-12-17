@@ -8,7 +8,6 @@ import logging
 from pathlib import Path
 import sys
 from datetime import datetime
-from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
 
 
@@ -32,24 +31,6 @@ from .confirmation import ConfirmationTable
 
 WORKFLOWS_LOG_FILE = "/tmp/avalon/workflows.log"
 DEFAULT = object()
-
-
-@dataclass
-class MailCategoriesBatchItem:
-    """DTO for a single item in a mail categories batch operation."""
-
-    message_id: str
-    categories: list[str] = field(default_factory=list)
-    archive: bool = False
-    mark_unread: bool | None = None
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "message_id": self.message_id,
-            "categories": self.categories,
-            "archive": self.archive,
-            "mark_unread": self.mark_unread,
-        }
 
 
 class ConfirmationCancelled(Exception):
