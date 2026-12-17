@@ -74,8 +74,8 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         assert envelope["avalon"]["backend_url"] == "http://localhost"
         assert envelope["avalon"]["agent_key"] == "default"
         assert "bearer_token" not in envelope["avalon"]
-        assert envelope["avalon"]["agent_persona"] == "Test Persona"
-        assert envelope["avalon"]["agent_instructions"] == "Test Instructions"
+        assert "agent_persona" not in envelope["avalon"]
+        assert "agent_instructions" not in envelope["avalon"]
         assert envelope["avalon"]["model_context"] == [
             {"role": "user", "content": "Starte den Workflow"}
         ]

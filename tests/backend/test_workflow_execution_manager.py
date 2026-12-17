@@ -133,13 +133,12 @@ if __name__ == "__main__":
     pytest.main([__file__, "-v", "-s", "--capture=no"])
 
 
-def test_run_workflow_uses_agent_api_and_key():
-    agent = SimpleNamespace(key="news", persona="Persona", instructions="Instructions")
+def test_run_workflow_uses_client_agent_key():
     client = SimpleNamespace(
         agent_key="news",
         http=SimpleNamespace(base_url="http://avalon.test"),
         api=SimpleNamespace(
-            agents=SimpleNamespace(get_all=AsyncMock(return_value=[agent])),
+            agents=SimpleNamespace(get_all=AsyncMock()),
             ui=SimpleNamespace(get_token=AsyncMock(return_value=SimpleNamespace(agentBearerToken="token"))),
         ),
         close=AsyncMock(),
@@ -154,12 +153,13 @@ def test_run_workflow_uses_agent_api_and_key():
     manager.run_workflow(workflow, 42, ["payload"])
     assert sys.stdin is original_stdin
 
-    assert received[0]["avalon"]["agent_persona"] == "Persona"
-    assert received[0]["avalon"]["agent_instructions"] == "Instructions"
+    assert "agent_persona" not in received[0]["avalon"]
+    assert "agent_instructions" not in received[0]["avalon"]
     assert received[0]["avalon"]["agent_key"] == "news"
     assert "bearer_token" not in received[0]["avalon"]
     assert received[0]["avalon"]["workflow_execution_id"] == 42
     assert received[0]["payload"] == ["payload"]
+    client.api.agents.get_all.assert_not_awaited()
     client.api.ui.get_token.assert_not_awaited()
     client.close.assert_awaited_once()
 

@@ -93,18 +93,11 @@ class WorkflowExecutionManager:
         asyncio.run(run())
 
     async def prepare_client(self, execution_id: int, payload: list | dict | None = None, **kwargs):
-        agents = await self.client.api.agents.get_all()
-        agent = next((agent for agent in agents if agent.key == self.client.agent_key), None)
-        if agent is None:
-            raise LookupError(f"Agent '{self.client.agent_key}' does not exist.")
-
         envelope = {
             "avalon": {
                 "backend_url": self.client.http.base_url,
                 "agent_key": self.client.agent_key,
                 "workflow_execution_id": execution_id,
-                "agent_persona": agent.persona,
-                "agent_instructions": agent.instructions,
                 "model_context": kwargs.get("model_context"),
                 "current_datetime": kwargs.get("current_datetime", datetime.now().isoformat()),
             },

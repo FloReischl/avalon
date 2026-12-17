@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -18,6 +19,7 @@ from avalon.client import AvalonClient
 from avalon.client.avalon_api import AvalonApiClient
 from avalon.client.avalon_mcp import AvalonMcpClient
 from avalon.shared.api_schemas import (
+    AgentResponse,
     LlmTextMessage,
     LlmTextRequest,
     WorkflowAgentMessageRequest,
@@ -70,12 +72,12 @@ class AvalonWorkflowClient:
         self.workflow_execution_id = int(avalon["workflow_execution_id"])
         self.agent_key = str(avalon["agent_key"])
         self.non_interactive = bool(avalon.get("non_interactive", False))
-        self.agent_persona = avalon.get("agent_persona")
-        self.agent_instructions = avalon.get("agent_instructions")
         self.model_context = avalon.get("model_context")
         self.current_datetime = avalon.get("current_datetime")
 
         self._timeout = timeout
+        self._agent: AgentResponse | None = None
+        self._agent_lock = asyncio.Lock()
         self._progress_content: list[str] = []
         avalon_kwargs: dict[str, Any] = {
             "base_url": self.backend_url,
@@ -97,6 +99,16 @@ class AvalonWorkflowClient:
     @property
     def mcp(self) -> AvalonMcpClient:
         return self._avalon.mcp
+
+    async def get_agent(self) -> AgentResponse:
+        """Load the workflow's agent on first use and cache it for this client."""
+        async with self._agent_lock:
+            if self._agent is None:
+                agents = await self.api.agents.get_all(timeout=self._timeout)
+                self._agent = next((agent for agent in agents if agent.key == self.agent_key), None)
+                if self._agent is None:
+                    raise LookupError(f"Agent '{self.agent_key}' does not exist.")
+            return self._agent
 
     @classmethod
     def from_stdin(cls, *, timeout: float = 60 * 60) -> "AvalonWorkflowClient":
@@ -137,14 +149,16 @@ class AvalonWorkflowClient:
     ) -> str:
         messages: list[dict[str, str]] = []
 
+        agent = await self.get_agent() if persona is DEFAULT or instructions is DEFAULT else None
+
         # persona
-        active_persona = self.agent_persona if persona is DEFAULT else persona
+        active_persona = agent.persona if persona is DEFAULT else persona
         if active_persona:
             self._append_system(messages, active_persona)
 
         # instructions
         active_instructions = (
-            self.agent_instructions if instructions is DEFAULT else instructions
+            agent.instructions if instructions is DEFAULT else instructions
         )
         if active_instructions:
             self._append_system(messages, active_instructions)

@@ -121,8 +121,6 @@ class WorkflowService:
                 "workflow_execution_id": execution.id,
                 "backend_url": backend_url,
                 "agent_key": identity.key,
-                "agent_persona": identity.persona,
-                "agent_instructions": identity.instructions,
                 "model_context": model_context,
                 "current_datetime": build_current_datetime_context(),
                 "non_interactive": non_interactive,

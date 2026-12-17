@@ -146,31 +146,105 @@ def test_confirm_propagates_transport_errors_without_retry(monkeypatch) -> None:
     assert attempts == 1
 
 
-def test_llm_uses_agent_persona_and_instructions_from_envelope() -> None:
+def test_llm_loads_agent_once_and_preserves_overrides() -> None:
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    client = AvalonWorkflowClient({"avalon": {
-        "backend_url": "http://avalon.test",
-        "workflow_execution_id": 42,
-        "agent_key": "parent-agent",
-        "agent_persona": "Persona",
-        "agent_instructions": "Instructions",
-    }})
+    client = workflow_client()
+    agent = SimpleNamespace(key="parent-agent", persona="Persona", instructions="Instructions")
+    get_all = AsyncMock(return_value=[agent])
     generate = AsyncMock(return_value=SimpleNamespace(content="Answer"))
+    client.api.agents.get_all = get_all
     client.api.llm.generate_text = generate
 
     async def run():
         try:
+            assert await client.llm("Explicit", persona=None, instructions="Custom") == "Answer"
+            get_all.assert_not_awaited()
             assert await client.llm("Question") == "Answer"
+            assert await client.llm("Again", persona="Other") == "Answer"
+            assert await client.get_agent() is agent
         finally:
             await client.close()
 
     asyncio.run(run())
-    messages = generate.await_args.args[0].messages
-    assert [(message.role, message.content) for message in messages] == [
+    get_all.assert_awaited_once_with(timeout=3600)
+    messages = [call.args[0].messages for call in generate.await_args_list]
+    assert [(m.role, m.content) for m in messages[0]] == [
+        ("system", "Custom"), ("user", "Explicit")
+    ]
+    assert [(m.role, m.content) for m in messages[1]] == [
         ("system", "Persona"), ("system", "Instructions"), ("user", "Question")
     ]
+    assert [(m.role, m.content) for m in messages[2]] == [
+        ("system", "Other"), ("system", "Instructions"), ("user", "Again")
+    ]
+
+
+def test_get_agent_shares_concurrent_load_and_reports_missing_agent() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    client = workflow_client()
+    agent = SimpleNamespace(key="parent-agent", persona="Persona", instructions="Instructions")
+
+    async def fetch(*, timeout):
+        await asyncio.sleep(0)
+        return [agent]
+
+    get_all = AsyncMock(side_effect=fetch)
+    client.api.agents.get_all = get_all
+
+    async def run():
+        try:
+            assert await asyncio.gather(client.get_agent(), client.get_agent()) == [agent, agent]
+            get_all.assert_awaited_once()
+        finally:
+            await client.close()
+
+    asyncio.run(run())
+
+    missing = workflow_client()
+    missing.api.agents.get_all = AsyncMock(return_value=[])
+
+    async def run_missing():
+        try:
+            with pytest.raises(LookupError, match="Agent 'parent-agent' does not exist"):
+                await missing.get_agent()
+        finally:
+            await missing.close()
+
+    asyncio.run(run_missing())
+
+
+def test_get_agent_uses_official_agents_api() -> None:
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path == "/api/v1/ui/token":
+            assert request.url.params["agent_key"] == "parent-agent"
+            return httpx.Response(200, json={"agentBearerToken": "token"})
+        assert request.url.path == "/api/v1/agents"
+        assert request.headers["Authorization"] == "Bearer token"
+        return httpx.Response(200, json=[
+            {"id": 1, "key": "other", "name": "Other", "icon": "", "portrait_url": "", "persona": "Other", "instructions": "Other"},
+            {"id": 2, "key": "parent-agent", "name": "Parent", "icon": "", "portrait_url": "", "persona": "Persona", "instructions": "Instructions"},
+        ])
+
+    async def run():
+        client = workflow_client()
+        await client.client.http._http.aclose()
+        client.client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        try:
+            agent = await client.get_agent()
+            assert (agent.key, agent.persona, agent.instructions) == ("parent-agent", "Persona", "Instructions")
+            assert await client.get_agent() is agent
+        finally:
+            await client.close()
+
+    asyncio.run(run())
+    assert len(requests) == 2
 
 
 if __name__ == "__main__":
