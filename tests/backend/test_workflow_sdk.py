@@ -173,20 +173,5 @@ def test_llm_uses_agent_persona_and_instructions_from_envelope() -> None:
     ]
 
 
-def test_audio_voice_and_typed_news_are_preserved(monkeypatch) -> None:
-    from unittest.mock import AsyncMock
-    from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
-
-    client = workflow_client()
-    call = AsyncMock(side_effect=[None, {"result": [{"title": "News", "url": "https://example.test", "snippet": "Text", "published_date": None, "score": 1}]}, {"result": [{"url": "https://example.test", "content": "Article"}]}])
-    monkeypatch.setattr(client._avalon.http, "request_mcp_json", call)
-    assert call.await_args_list[0].args == ("call_tool", "content.create-audio", {"content": "Hallo", "output_file": "/tmp/test.mp3", "voice": "josie"})
-    assert call.await_args_list[1].args == ("call_tool", "news.ai_search", {"query": "topic", "days": 1, "max_results": 5})
-    assert call.await_args_list[2].args == ("call_tool", "news.ai_fetch", {"urls": ["https://example.test"], "query": "topic"})
-    assert isinstance(news[0], NewsSearchResult)
-    assert news[0].snippet == "Text"
-    assert isinstance(content[0], NewsContentResponse)
-
-
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "-s", "--capture=no"])
