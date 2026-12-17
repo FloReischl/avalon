@@ -30,7 +30,8 @@ Create MP3 audio from text content.
         "josie",
         "dorothea",
         "fast",
-        "podcast"
+        "podcast",
+        "carina"
       ],
       "title": "Voice",
       "type": "string"

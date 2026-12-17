@@ -8,6 +8,7 @@ _MAPPINGS = {
     "default": { "tts": "faster_qwen3_tts", "voice": "josie" },
     "annett": { "tts": "faster_qwen3_tts", "voice": "annett_moeller" },
     "gabriele": { "tts": "faster_qwen3_tts", "voice": "gabriele_pietermann" },
+    "carina": { "tts": "faster_qwen3_tts", "voice": "carina" },
     "josie": { "tts": "faster_qwen3_tts", "voice": "josie" },
     "dorothea": { "tts": "faster_qwen3_tts", "voice": "dorothea_schupelius" },
     "manfred": { "tts": "faster_qwen3_tts", "voice": "manfred_lehmann" },
