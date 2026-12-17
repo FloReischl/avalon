@@ -14,16 +14,21 @@ def run(coroutine):
     return asyncio.run(coroutine)
 
 
-def test_authentication_parameters_are_exclusive():
-    with pytest.raises(ValueError, match="mutually exclusive"):
+def test_agent_key_is_required():
+    with pytest.raises(TypeError, match="agent_key"):
+        AvalonClient()
+    with pytest.raises(ValueError, match="agent_key is required"):
+        AvalonClient(agent_key=None)
+    with pytest.raises(TypeError, match="bearer_token"):
         AvalonClient(agent_key="monique", bearer_token="secret")
 
 
-def test_explicit_base_url_and_bearer_token_are_used():
+def test_explicit_base_url_is_used():
     async def exercise():
-        client = AvalonClient(bearer_token="secret", base_url="http://example.test/", timeout=12)
+        client = AvalonClient(agent_key="monique", base_url="http://example.test/", timeout=12)
         assert client.http.base_url == "http://example.test"
         assert client.http.timeout == 12
+        assert client.agent_key == "monique"
         await client.close()
 
     run(exercise())
@@ -74,11 +79,13 @@ def test_api_json_binary_streaming_and_timeout_override():
 
 
 def test_http_errors_are_reraised_and_do_not_log_token(caplog):
-    async def handler(_):
-        return httpx.Response(404, request=httpx.Request("GET", "http://example.test/api/v1/nope"))
+    async def handler(request):
+        if request.url.path == "/api/v1/ui/token":
+            return httpx.Response(200, json={"agentBearerToken": "secret-token"})
+        return httpx.Response(404, request=request)
 
     async def exercise():
-        client = AvalonClient(bearer_token="secret-token", base_url="http://example.test")
+        client = AvalonClient(agent_key="monique", base_url="http://example.test")
         await client.http._http.aclose()
         client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
         with pytest.raises(httpx.HTTPStatusError):
@@ -130,7 +137,11 @@ def test_mcp_path_json_and_resource_cleanup(monkeypatch):
     monkeypatch.setattr(http_module, "Client", FakeMcp)
 
     async def exercise():
-        async with AvalonClient(bearer_token="secret", base_url="http://example.test") as client:
+        async with AvalonClient(agent_key="monique", base_url="http://example.test") as client:
+            await client.http._http.aclose()
+            client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(
+                lambda request: httpx.Response(200, json={"agentBearerToken": "secret"})
+            ))
             assert await client.http.request_mcp_json("call_tool", "mail", {"limit": 1}) == {"ok": True}
 
     run(exercise())

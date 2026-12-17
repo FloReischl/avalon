@@ -162,8 +162,3 @@ def test_run_workflow_uses_client_agent_key():
     client.api.agents.get_all.assert_not_awaited()
     client.api.ui.get_token.assert_not_awaited()
     client.close.assert_awaited_once()
-
-
-def test_manager_requires_agent_key():
-    with pytest.raises(ValueError, match="requires a client with an agent_key"):
-        WorkflowExecutionManager(SimpleNamespace(agent_key=None))

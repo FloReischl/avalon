@@ -23,8 +23,6 @@ class WorkflowExecutionManager:
     """Run local workflow debugging, closing the supplied client after execution."""
 
     def __init__(self, client: AvalonClient) -> None:
-        if client.agent_key is None:
-            raise ValueError("Workflow execution requires a client with an agent_key.")
         self.client = client
 
     def create_execution(

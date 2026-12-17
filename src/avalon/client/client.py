@@ -15,16 +15,15 @@ class AvalonClient:
 
     def __init__(
         self,
-        agent_key: str | None = None,
-        bearer_token: str | None = None,
+        agent_key: str,
         base_url: str | None = None,
         timeout: float = 60.0,
         default_headers: dict[str, str] | None = None,
     ) -> None:
-        if agent_key is not None and bearer_token is not None:
-            raise ValueError("agent_key and bearer_token are mutually exclusive.")
+        if agent_key is None:
+            raise ValueError("agent_key is required.")
         self._agent_key = agent_key
-        self._bearer_token = bearer_token
+        self._bearer_token: str | None = None
         self._token_lock = asyncio.Lock()
         self.http = AvalonHttpClient(
             base_url=base_url or initialize_user_config().hosting.base_url,
@@ -36,15 +35,13 @@ class AvalonClient:
         self.mcp = AvalonMcpClient(self.http)
 
     @property
-    def agent_key(self) -> str | None:
+    def agent_key(self) -> str:
         return self._agent_key
 
-    async def _get_bearer_token(self) -> str | None:
+    async def _get_bearer_token(self) -> str:
         async with self._token_lock:
             if self._bearer_token is not None:
                 return self._bearer_token
-            if self._agent_key is None:
-                return None
             response = await self.http.request_api_json(
                 sub_path="ui/token", method="get", params={"agent_key": self._agent_key}, include_auth=False
             )

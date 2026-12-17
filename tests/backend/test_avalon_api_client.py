@@ -24,6 +24,15 @@ def run(coro):
     return asyncio.run(coro)
 
 
+def mock_transport(handler):
+    async def handle(request):
+        if request.url.path == "/api/v1/ui/token" and not request.url.params.get("agent_id") and request.url.params.get("agent_key") == "test-agent":
+            return httpx.Response(200, json={"agentBearerToken": "test-token"})
+        return await handler(request)
+
+    return httpx.MockTransport(handle)
+
+
 def test_tts_stream_reads_fragmented_frames_and_releases_playback():
     seen = []
     payload = struct.pack("!I", 3) + b"one" + struct.pack("!I", 3) + b"two" + struct.pack("!I", 0)
@@ -40,9 +49,9 @@ def test_tts_stream_reads_fragmented_frames_and_releases_playback():
         return httpx.Response(204)
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         assert [chunk async for chunk in client.api.tts.synthesize_streaming(TtsRequest(text="Hallo"))] == [b"one", b"two"]
         await client.close()
 
@@ -64,9 +73,9 @@ def test_tts_stream_error_is_reported_after_received_audio():
         return httpx.Response(204)
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         received = []
         with pytest.raises(RuntimeError, match="model failed"):
             async for chunk in client.api.tts.synthesize_streaming(TtsRequest(text="Hallo")):
@@ -92,9 +101,9 @@ def test_typed_api_methods_send_paths_parameters_and_models():
         raise AssertionError(request.url.path)
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         assert await client.api.agents.get_all() == [AgentResponse(id=1, key="fri", name="Frieda", icon="f", portrait_url="/p", persona="persona", instructions="instructions")]
         assert (await client.api.chats.rename(chat_id=2, request=RenameChatRequest(title="Neu"))).title == "Neu"
         task = await client.api.tasks.create(ScheduledTaskRequest(name="T", task_type="prompt", agent_id=1, schedule_type="daily", schedule_time="08:00"))
@@ -121,9 +130,9 @@ def test_binary_stream_empty_upload_and_errors_are_preserved():
         return httpx.Response(500, request=request)
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         assert await client.api.assets.get_avatar_greeting() == b"audio"
         assert await client.api.runtime.warm_up() is None
         assert (await client.api.attachments.upload(message_id=8, file=b"x", filename="x.txt", content_type="text/plain")).id == 1
@@ -139,9 +148,9 @@ def test_invalid_json_response_keeps_pydantic_error():
         return httpx.Response(200, json=[{"id": "wrong"}])
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         with pytest.raises(ValidationError):
             await client.api.agents.get_all()
         await client.close()
@@ -168,9 +177,9 @@ def test_workflow_confirmation_contracts_and_agent_message():
     handler.changed = True
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         pending = await client.api.workflow_executions.get_pending_confirmations()
         assert pending is not None and pending.confirmation_schema == {"type": "object"}
         handler.pending = None
@@ -215,9 +224,9 @@ def test_chat_and_audio_stream_responses_are_incremental_and_close_early():
         return httpx.Response(200, stream=Stream())
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         requests = (
             client.api.chat.create_response(ChatRequest(message="Hi")),
             client.api.audio.create_dialog_turn(AudioResponseRequest(messages=[])),
@@ -246,9 +255,9 @@ def test_search_omits_unset_parameters_and_token_accepts_both_identifiers():
         return httpx.Response(200, json={"agentBearerToken": "token"})
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         await client.api.chats.search()
         await client.api.chats.search(q="term", sort="recent")
         assert (await client.api.ui.get_token(agent_id=3)).agentBearerToken == "token"
@@ -267,9 +276,9 @@ def test_streaming_endpoints_propagate_http_errors():
         return httpx.Response(500, request=request)
 
     async def exercise():
-        client = AvalonClient(base_url="http://example.test")
+        client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
-        client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
         with pytest.raises(httpx.HTTPStatusError):
             await anext(client.api.chat.create_response(ChatRequest(message="Hi")))
         with pytest.raises(httpx.HTTPStatusError):

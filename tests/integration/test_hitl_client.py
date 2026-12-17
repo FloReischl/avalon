@@ -31,9 +31,9 @@ def test_activate_hitl_tests_sets_environment_variable(monkeypatch) -> None:
     assert is_hitl_tests_active()
 
 
-def test_client_rejects_combined_authentication() -> None:
-    with pytest.raises(ValueError, match="mutually exclusive"):
-        AvalonClient(agent_key="default", bearer_token="token")
+def test_client_requires_agent_key() -> None:
+    with pytest.raises(TypeError, match="agent_key"):
+        AvalonClient()
 
 
 @pytest.mark.asyncio
