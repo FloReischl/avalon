@@ -25,19 +25,19 @@ pytestmark = [
 ]
 
 
-@pytest.mark.asyncio
-async def test_create_greetings() -> None:
-    global _MAPPINGS
+# @pytest.mark.asyncio
+# async def test_create_greetings() -> None:
+#     global _MAPPINGS
 
-    content = "Hallo!"
-    print("")
+#     content = "Hallo!"
+#     print("")
 
-    for i in range(10):
-        print(f"turn: {i}")
-        async with AvalonClient(agent_key="news") as client:
-            await client.mcp.content.create_audio(
-                content, f"/tmp/avalon/annett {i}.mp3", "dorothea"
-            )
+#     for i in range(10):
+#         print(f"turn: {i}")
+#         async with AvalonClient(agent_key="news") as client:
+#             await client.mcp.content.create_audio(
+#                 content, f"/tmp/avalon/annett {i}.mp3", "dorothea"
+#             )
 
     # for voice, _ in _MAPPINGS.items():
     #     print(f"voice: {voice}")
@@ -47,14 +47,14 @@ async def test_create_greetings() -> None:
     #         )
 
 
-# @pytest.mark.asyncio
-# async def test_mcp_content_create_audio() -> None:
-#     content = "Hallo! 🥰" #"Hallo Flo! Schön, dass du da bist. Heute ist der 7. November 2026."
+@pytest.mark.asyncio
+async def test_mcp_content_create_audio() -> None:
+    content = "Flo lässt ausrichten: Über Audio kommunizieren heißt ja nicht, selbst reden müssen."
 
-#     async with AvalonClient(agent_key="news") as client:
-#         await client.mcp.content.create_audio(
-#             content, "/tmp/avalon/hitl_tests/long_audio.mp3"
-#         )
+    async with AvalonClient(agent_key="news") as client:
+        await client.mcp.content.create_audio(
+            content, "/tmp/avalon/hitl_tests/long_audio.mp3", voice="annett"
+        )
 
 
 if __name__ == "__main__":

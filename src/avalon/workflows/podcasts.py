@@ -22,9 +22,7 @@ def get_topics():
 async def news_ai_search(workflow: AvalonWorkflowClient, topic) -> list[NewsSearchResult]:
     if DEBUG_MODE:
         return [NewsSearchResult(**item) for item in workflow_config["testing"]["news_ai_search"]]
-    return await workflow.client.mcp.news.ai_search(
-                topic["search_query"], days=7, max_results=10, include_domains=topic["include_domains"]
-            )
+    return await workflow.client.mcp.news.ai_search(topic["search_query"], 7, 10, topic["include_domains"], topic["exclude_domains"])
 
 async def news_ai_fetch(workflow: AvalonWorkflowClient, urls: list[str], query: str) -> list[NewsContentResponse]:
     if DEBUG_MODE:
