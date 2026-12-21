@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from typing import Any
 
@@ -15,6 +15,7 @@ class WebSearchResult(BaseModel):
     title: str
     url: str
     snippet: str
+    id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     __pydantic_extra__: dict[str, str]
 
 
@@ -24,6 +25,7 @@ class WebContentResponse(BaseModel):
     url: str
     content: str
     truncated: bool
+    id: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AiWebSearchResult(BaseModel):
@@ -34,6 +36,7 @@ class AiWebSearchResult(BaseModel):
     snippet: str
     published_date: str | None
     score: float
+    id: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AiWebContentResponse(BaseModel):
@@ -41,6 +44,29 @@ class AiWebContentResponse(BaseModel):
 
     url: str
     content: str
+    id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class WebSearchResponse(BaseModel):
+    """Search invocation and its individual results."""
+
+    id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    tool: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    query: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    timestamp: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    result_ids: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
+    result: list[WebSearchResult]
+
+
+class AiWebSearchResponse(BaseModel):
+    """AI search invocation and its individual results."""
+
+    id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    tool: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    query: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    timestamp: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    result_ids: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
+    result: list[AiWebSearchResult]
 
 
 class NewsSearchResult(BaseModel):

@@ -21,6 +21,7 @@ from avalon.backend.persistence.database import create_database_engine, create_s
 from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.workflow_execution_repository import WorkflowExecutionRepository
 from avalon.backend.persistence.web_read_history_repository import WebReadHistoryRepository
+from avalon.backend.persistence.tool_call_repository import ToolCallRepository
 from avalon.backend.persistence.scheduled_task_repository import ScheduledTaskRepository
 from avalon.backend.services.web_search import WebSearchService
 from avalon.backend.services.web_content import WebContentService
@@ -308,6 +309,7 @@ def create_app() -> FastAPI:
     mcp = create_mcp_server(
         web_content_service=WebContentService(web_history),
         web_search_service=WebSearchService(history=web_history),
+        tool_results=ToolCallRepository(workflow_session_factory),
         workflow_service=WorkflowService(
             repository=WorkflowExecutionRepository(workflow_session_factory),
             chat_repository=ChatRepository(workflow_session_factory),

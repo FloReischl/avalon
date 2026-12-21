@@ -28,6 +28,9 @@ class WebSearchService:
         self._provider = provider or self._search_duckduckgo
         self._history = history
 
+    def unseen_cache_revision(self) -> int:
+        return self._history.cache_revision()
+
     async def search(
         self, query: str, mode: str = "text", timelimit: str | None = None, unseen: bool = False
     ) -> list[WebSearchResult]:

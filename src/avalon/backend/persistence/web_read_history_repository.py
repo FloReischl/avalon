@@ -2,7 +2,7 @@
 
 from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -46,6 +46,11 @@ class WebReadHistoryRepository:
                 .on_conflict_do_nothing(index_elements=[WebReadHistory.url])
             )
             session.commit()
+
+    def cache_revision(self) -> int:
+        """Change the unseen-search cache key whenever another URL is marked read."""
+        with self._session_factory() as session:
+            return session.scalar(select(func.count()).select_from(WebReadHistory))
 
     def is_read(self, url: str) -> bool:
         with self._session_factory() as session:

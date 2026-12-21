@@ -1563,6 +1563,18 @@ Extract web content as Markdown through Tavily.
           "title": "Content",
           "type": "string"
         },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
         "url": {
           "title": "Url",
           "type": "string"
@@ -1595,13 +1607,43 @@ Extract web content as Markdown through Tavily.
 
 ### `web.ai_search`
 
-Search the web through Tavily.
+Search the web through Tavily, optionally including or excluding domains.
 
 **Input schema**
 
 ```json
 {
   "properties": {
+    "exclude_domains": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Exclude Domains"
+    },
+    "include_domains": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Include Domains"
+    },
     "max_results": {
       "default": 10,
       "title": "Max Results",
@@ -1628,6 +1670,18 @@ Search the web through Tavily.
     "AiWebSearchResult": {
       "description": "One Tavily general web search result.",
       "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
         "published_date": {
           "anyOf": [
             {
@@ -1667,26 +1721,90 @@ Search the web through Tavily.
       "type": "object"
     }
   },
+  "description": "AI search invocation and its individual results.",
   "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "query": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Query"
+    },
     "result": {
       "items": {
         "$ref": "#/$defs/AiWebSearchResult"
       },
       "title": "Result",
       "type": "array"
+    },
+    "result_ids": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Result Ids"
+    },
+    "timestamp": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timestamp"
+    },
+    "tool": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tool"
     }
   },
   "required": [
     "result"
   ],
-  "title": "ai_searchOutput",
+  "title": "AiWebSearchResponse",
   "type": "object"
 }
 ```
 
 ### `web.httpx_fetch`
 
-Fetch a web page or plain-text URL and return its extracted text, limited to 20,000 characters.
+Fetch a web page or plain-text URL and return its extracted text, limited to 10,000 characters.
 
 **Input schema**
 
@@ -1715,6 +1833,18 @@ Fetch a web page or plain-text URL and return its extracted text, limited to 20,
     "content": {
       "title": "Content",
       "type": "string"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
     },
     "truncated": {
       "title": "Truncated",
@@ -1799,6 +1929,18 @@ Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snip
       },
       "description": "One normalized DuckDuckGo search result.",
       "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
         "snippet": {
           "title": "Snippet",
           "type": "string"
@@ -1821,19 +1963,83 @@ Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snip
       "type": "object"
     }
   },
+  "description": "Search invocation and its individual results.",
   "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "query": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Query"
+    },
     "result": {
       "items": {
         "$ref": "#/$defs/WebSearchResult"
       },
       "title": "Result",
       "type": "array"
+    },
+    "result_ids": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Result Ids"
+    },
+    "timestamp": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timestamp"
+    },
+    "tool": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tool"
     }
   },
   "required": [
     "result"
   ],
-  "title": "searchOutput",
+  "title": "WebSearchResponse",
   "type": "object"
 }
 ```

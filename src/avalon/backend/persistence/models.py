@@ -33,6 +33,50 @@ class WebReadHistory(Base):
     )
 
 
+class ToolCallResult(Base):
+    """One cached web invocation or one of its individual results."""
+
+    __tablename__ = "tool_call_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ext_id: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    tool: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    cache_key: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    length: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    content_file: Mapped[str | None] = mapped_column(Text, nullable=True)
+    markdown_file: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_file: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lead_file: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+
+
+class ToolSearchHit(Base):
+    """Search-specific rank and snippet for one result."""
+
+    __tablename__ = "tool_search_hits"
+
+    search_id: Mapped[int] = mapped_column(ForeignKey("tool_call_results.id", ondelete="CASCADE"), primary_key=True)
+    result_id: Mapped[int] = mapped_column(ForeignKey("tool_call_results.id", ondelete="CASCADE"), primary_key=True)
+    rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    snippet: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class ChatToolCallResult(Base):
+    """Associate an occurrence of a tool result with a chat turn."""
+
+    __tablename__ = "chat_tool_call_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"), nullable=False, index=True)
+    result_id: Mapped[int] = mapped_column(ForeignKey("tool_call_results.id", ondelete="CASCADE"), nullable=False)
+    invocation_id: Mapped[str] = mapped_column(String, nullable=False)
+    turn_seq: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class Agent(Base):
     """One configured chat and authorization agent."""
 

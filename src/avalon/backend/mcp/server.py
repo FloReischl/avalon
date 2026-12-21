@@ -20,6 +20,7 @@ from avalon.backend.mcp.mail import register_mail_tools
 from avalon.backend.mcp.memories import register_memory_tools
 from avalon.backend.mcp.recall_memory import register_recall_memory_tool
 from avalon.backend.persistence.chat_repository import ChatRepository
+from avalon.backend.persistence.tool_call_repository import ToolCallRepository
 from avalon.backend.persistence.music_repository import MusicRepository
 from avalon.backend.services.music import MusicService
 from avalon.backend.services.web_search import WebSearchService
@@ -225,6 +226,7 @@ def create_mcp_server(
     web_search_service: WebSearchService,
     web_content_service: WebContentService,
     tavily_news_service: TavilyNewsService | None = None,
+    tool_results: ToolCallRepository | None = None,
 ) -> MCPServer:
     """Create the MCP server mounted by the FastAPI backend."""
     mcp = AuthorizedMcpServer("Avalon Backend")
@@ -237,6 +239,7 @@ def create_mcp_server(
         web_search_service,
         web_content_service,
         tavily_news_service or TavilyNewsService(),
+        tool_results=tool_results,
     )
     register_workflow_tools(mcp, workflow_service or WorkflowService())
     register_content_tools(mcp, audio_creation_service or AudioCreationService())

@@ -91,8 +91,8 @@ def test_web_tool_output_schemas_describe_response_fields() -> None:
     register_web_tools(server, FakeWebSearchService(), FakeWebContentService())  # type: ignore[arg-type]
     schemas = {tool.name: tool.output_schema for tool in asyncio.run(server.list_tools())}
 
-    assert set(schemas["web.serp_search"]["$defs"]["WebSearchResult"]["properties"]) == {"title", "url", "snippet"}
-    assert set(schemas["web.httpx_fetch"]["properties"]) == {"url", "content", "truncated"}
+    assert set(schemas["web.serp_search"]["$defs"]["WebSearchResult"]["properties"]) == {"id", "title", "url", "snippet"}
+    assert set(schemas["web.httpx_fetch"]["properties"]) == {"id", "url", "content", "truncated"}
     assert set(schemas["news.ai_search"]["$defs"]["NewsSearchResult"]["properties"]) == {
         "title", "url", "snippet", "published_date", "score"
     }

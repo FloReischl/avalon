@@ -23,6 +23,15 @@ class WebContentService:
 
     async def get_content(self, url: str) -> WebContentResponse:
         """Fetch, extract, and bound content, propagating fetch/extraction errors."""
+        response, _, _ = await self.get_full_content(url)
+        return WebContentResponse(
+            url=response.url,
+            content=response.content[: self._MAX_CONTENT_CHARS],
+            truncated=len(response.content) > self._MAX_CONTENT_CHARS,
+        )
+
+    async def get_full_content(self, url: str) -> tuple[WebContentResponse, str, str]:
+        """Return the complete extracted content and original response text."""
         self._validate_url(url)
         async with httpx.AsyncClient(
             timeout=self._TIMEOUT_SECONDS,
@@ -35,12 +44,11 @@ class WebContentService:
             raise ValueError(f"Unsupported content type: {content_type or 'missing'}")
 
         content = self._extract_content(response, content_type)
-        truncated = len(content) > self._MAX_CONTENT_CHARS
         self._history.mark_read(url)
-        return WebContentResponse(
-            url=str(response.url),
-            content=content[: self._MAX_CONTENT_CHARS],
-            truncated=truncated,
+        return (
+            WebContentResponse(url=str(response.url), content=content, truncated=False),
+            response.text,
+            "html" if content_type == "text/html" else "txt",
         )
 
     async def _get_final_response(
