@@ -14,7 +14,7 @@ class WebContentService:
 
     _TIMEOUT_SECONDS = 10
     _MAX_REDIRECTS = 20
-    _MAX_CONTENT_CHARS = 20_000
+    _MAX_CONTENT_CHARS = 10_000
     _SUPPORTED_CONTENT_TYPES = {"text/html", "text/plain"}
     _REDIRECT_STATUS_CODES = {301, 302, 303, 307, 308}
 

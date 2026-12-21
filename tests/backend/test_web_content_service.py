@@ -18,7 +18,7 @@ def test_html_is_extracted_as_markdown(httpx_mock):
 
     assert result.model_dump() == {
         "url": "https://example.test/article",
-        "content": "Avalon\nLocal AI companion.",
+        "content": "# Avalon\n\nLocal AI companion.",
         "truncated": False,
     }
 
@@ -46,7 +46,7 @@ def test_content_is_limited_to_twenty_thousand_characters(httpx_mock):
 
     result = asyncio.run(WebContentService(Mock()).get_content("https://example.test/long.txt"))
 
-    assert result.content == "x" * 20_000
+    assert result.content == "x" * 10_000
     assert result.truncated is True
 
 
