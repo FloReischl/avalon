@@ -65,8 +65,13 @@ class AvalonWorkflowClient:
             "agent_key": self.agent_key,
             "timeout": timeout,
         }
+        headers: dict[str, str] = {}
         if self.non_interactive:
-            avalon_kwargs["default_headers"] = {"X-Avalon-Non-Interactive": "true"}
+            headers["X-Avalon-Non-Interactive"] = "true"
+        if avalon.get("invocation_id") is not None:
+            headers["X-Avalon-Invocation-ID"] = str(avalon["invocation_id"])
+        if headers:
+            avalon_kwargs["default_headers"] = headers
         self._avalon = AvalonClient(**avalon_kwargs)
 
     @property

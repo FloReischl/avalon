@@ -119,6 +119,7 @@ class WorkflowService:
         envelope = {
             "avalon": {
                 "workflow_execution_id": execution.id,
+                "invocation_id": invocation_id,
                 "backend_url": backend_url,
                 "agent_key": identity.key,
                 "model_context": model_context,

@@ -71,6 +71,7 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         envelope = json.loads(output.split("\n", 1)[1])
         assert envelope["payload"] == payload
         assert envelope["avalon"]["workflow_execution_id"] == execution_response.workflow_execution_id
+        assert envelope["avalon"]["invocation_id"] == "turn-1"
         assert envelope["avalon"]["backend_url"] == "http://localhost"
         assert envelope["avalon"]["agent_key"] == "default"
         assert "bearer_token" not in envelope["avalon"]

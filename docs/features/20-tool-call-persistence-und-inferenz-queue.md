@@ -37,6 +37,8 @@ Sub-Inferenzen gehören zur Verarbeitungseinheit des auslösenden Main-Calls. Si
 
 Direkte MCP-Aufrufe außerhalb eines Chat-Turns werden unmittelbar in die Queue eingereiht und ausgeführt, sobald sie an der Reihe sind. MCP-Aufrufe innerhalb eines laufenden Main-Calls bleiben Teil seiner Verarbeitungseinheit; ihre Deferred Operations werden dort registriert, damit kein Main-Call auf einen hinter ihm eingereihten Sub-Call wartet.
 
+Die Invocation-ID wird über die Aufrufgrenzen mitgeführt. Ein MCP-Aufruf wird dem laufenden Main-Call nur zugeordnet, wenn seine Invocation-ID mit der des Main-Calls übereinstimmt; andernfalls ist er eigenständig. Workflow-Prozesse erhalten die Invocation-ID in ihrem Ausführungskontext und geben sie im Header `X-Avalon-Invocation-ID` an den Backend-Client weiter. Dies gilt auch für LLM- und MCP-Aufrufe aus dem Workflow, damit insbesondere ein wartender nicht interaktiver Workflow keinen Deadlock mit seinem Main-Call erzeugt.
+
 Trennt ein Client die Verbindung, während sein Main-Call wartet, wird der wartende Call entfernt. Ein laufender Chat-Turn wird bei Verbindungsabbruch abgebrochen. Bereits gespeicherte Ergebnisse und registrierte Deferred Operations dürfen entweder fertiggestellt oder abgebrochen werden; die einfachere Umsetzung ist zu wählen.
 
 Es gibt keine allgemeine, einheitliche Fehlerbehandlung für alle Deferred Operations. Für die neuen Summary- und Lead-Aufgaben gelten die unten festgelegten Regeln.

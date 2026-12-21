@@ -52,6 +52,24 @@ def workflow_client() -> AvalonWorkflowClient:
     )
 
 
+def test_workflow_client_passes_invocation_id_and_non_interactive_headers(monkeypatch) -> None:
+    received = {}
+
+    def make_client(**kwargs):
+        received.update(kwargs)
+        return object()
+
+    monkeypatch.setattr(client_module, "AvalonClient", make_client)
+    AvalonWorkflowClient({"avalon": {
+        "backend_url": "http://avalon.test", "workflow_execution_id": 42,
+        "agent_key": "parent-agent", "invocation_id": "turn-1", "non_interactive": True,
+    }})
+
+    assert received["default_headers"] == {
+        "X-Avalon-Non-Interactive": "true", "X-Avalon-Invocation-ID": "turn-1",
+    }
+
+
 class FakeResponse:
     def __init__(self, status_code: int, body: object) -> None:
         self.status_code = status_code
