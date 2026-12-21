@@ -1,6 +1,7 @@
 """Text-chat application service."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -20,6 +21,9 @@ from avalon.backend.services.context_compression import (
 )
 from avalon.backend.services.chat_operations import chat_operations
 from avalon.backend.services.tool_runner import ToolRunner
+from avalon.backend.services.inference_queue import current_inference_turn
+
+logger = logging.getLogger(__name__)
 
 
 class ChatNotFoundError(Exception):
@@ -352,6 +356,25 @@ class ChatService:
 
     async def finalize_turn(self, turn: ChatTurn) -> None:
         """Run optional post-response work after the client receives done."""
+
+        inference_turn = current_inference_turn.get()
+        if inference_turn is not None:
+            async def compress() -> None:
+                try:
+                    await self._compression_service.compress_if_needed(turn.chat_id)
+                except Exception:
+                    logger.exception("Chat compression failed for chat %s", turn.chat_id)
+
+            async def title() -> None:
+                try:
+                    await self._try_auto_title(turn.chat_id)
+                except Exception:
+                    logger.exception("Chat title generation failed for chat %s", turn.chat_id)
+
+            inference_turn.defer(compress)
+            if turn.command_response is None and turn.command_request is None:
+                inference_turn.defer(title)
+            return
 
         self._schedule_compression(turn.chat_id)
 

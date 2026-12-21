@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
@@ -12,7 +13,8 @@ from avalon.backend.api.router import api_router
 from avalon.backend.config import configure_logging, settings
 from avalon.backend.models_config import initialize_models_config
 from avalon.backend.mcp.server import create_mcp_server
-from avalon.backend.mcp.security import current_agent_id, current_non_interactive, agent_from_authorization
+from avalon.backend.mcp.security import current_agent_id, current_non_interactive, current_invocation_id, agent_from_authorization
+from avalon.backend.services.inference_queue import current_inference_turn, inference_queue
 from avalon.backend.persistence.migrations import run_migrations
 from avalon.backend.persistence.authorization_repository import AuthorizationRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
@@ -157,6 +159,11 @@ class AgentBearerMiddleware:
         non_interactive_token = current_non_interactive.set(
             dict(scope["headers"]).get(b"x-avalon-non-interactive") == b"true"
         )
+        invocation_token = current_invocation_id.set(
+            dict(scope["headers"]).get(b"x-avalon-invocation-id", b"").decode("ascii") or None
+        )
+        completed_turns = []
+        scope["avalon.completed_mcp_turns"] = completed_turns
 
         try:
             await self.app(scope, receive, logging_send)
@@ -169,16 +176,88 @@ class AgentBearerMiddleware:
             raise
 
         finally:
-            current_agent_id.reset(token)
-            current_non_interactive.reset(non_interactive_token)
-            logger.info(
-                "[mcp] %s %s -> %s (%.1f ms) agent=%s",
-                method,
-                path,
-                status_code if status_code is not None else "no response",
-                (time.perf_counter() - started) * 1000,
-                agent_id,
-            )
+            try:
+                for turn in completed_turns:
+                    turn_token = current_inference_turn.set(turn)
+                    try:
+                        await turn.finish()
+                    finally:
+                        current_inference_turn.reset(turn_token)
+                        inference_queue.release(turn, True)
+            finally:
+                current_agent_id.reset(token)
+                current_non_interactive.reset(non_interactive_token)
+                current_invocation_id.reset(invocation_token)
+                logger.info(
+                    "[mcp] %s %s -> %s (%.1f ms) agent=%s",
+                    method,
+                    path,
+                    status_code if status_code is not None else "no response",
+                    (time.perf_counter() - started) * 1000,
+                    agent_id,
+                )
+
+
+class InferenceQueueMiddleware:
+    """Hold one queue slot for an entire chat or standalone LLM response."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if (scope["type"] != "http" or scope.get("method") != "POST"
+                or scope.get("path") not in {"/api/v1/chat", "/api/v1/llm/text"}):
+            await self.app(scope, receive, send)
+            return
+        invocation_id = dict(scope["headers"]).get(b"x-avalon-invocation-id", b"").decode("ascii") or None
+        messages = []
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            messages.append(message)
+            if not message.get("more_body", False):
+                break
+
+        acquire = asyncio.create_task(inference_queue.acquire(invocation_id))
+        disconnect = asyncio.create_task(receive())
+        try:
+            done, _ = await asyncio.wait({acquire, disconnect}, return_when=asyncio.FIRST_COMPLETED)
+            if disconnect in done and disconnect.result()["type"] == "http.disconnect":
+                if acquire.done():
+                    turn, owner = acquire.result()
+                    inference_queue.release(turn, owner)
+                else:
+                    acquire.cancel()
+                    await asyncio.gather(acquire, return_exceptions=True)
+                return
+            turn, owner = await acquire
+        except BaseException:
+            if not acquire.done():
+                acquire.cancel()
+                await asyncio.gather(acquire, return_exceptions=True)
+            elif not acquire.cancelled() and acquire.exception() is None:
+                turn, owner = acquire.result()
+                inference_queue.release(turn, owner)
+            disconnect.cancel()
+            await asyncio.gather(disconnect, return_exceptions=True)
+            raise
+
+        async def queued_receive():
+            if messages:
+                return messages.pop(0)
+            return await disconnect
+
+        token = current_inference_turn.set(turn)
+        try:
+            await self.app(scope, queued_receive, send)
+            if owner:
+                await turn.finish()
+        finally:
+            current_inference_turn.reset(token)
+            inference_queue.release(turn, owner)
+            disconnect.cancel()
+            await asyncio.gather(disconnect, return_exceptions=True)
 
 async def require_api_agent(request: Request) -> None:
     """Resolve the bearer agent for API routes where identity matters."""
@@ -210,6 +289,7 @@ def create_app() -> FastAPI:
         dependencies=[Depends(require_api_agent)],
     )
     application.add_middleware(AgentBearerMiddleware)
+    application.add_middleware(InferenceQueueMiddleware)
     application.add_middleware(StderrExceptionMiddleware)
     application.add_middleware(
         CORSMiddleware,
@@ -245,6 +325,16 @@ def create_app() -> FastAPI:
     )
     application.state.workflow_engine = workflow_engine
     async def execute_scheduled_task(task, chat_id):
+        turn, owner = await inference_queue.acquire()
+        token = current_inference_turn.set(turn)
+        try:
+            await execute_scheduled_task_inner(task, chat_id)
+            await turn.finish()
+        finally:
+            current_inference_turn.reset(token)
+            inference_queue.release(turn, owner)
+
+    async def execute_scheduled_task_inner(task, chat_id):
         if task.task_type == "system":
             if task.name == SUMMARY_TASK_NAME:
                 await summarize_dirty_chats(

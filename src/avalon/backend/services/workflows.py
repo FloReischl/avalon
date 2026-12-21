@@ -20,6 +20,7 @@ from avalon.backend.services.context_compression import (
 )
 from avalon.backend.services.workflow_events import WorkflowExecutionEvent, get_workflow_event_manager
 from avalon.backend.services.chat_operations import ChatOperation, chat_operations
+from avalon.backend.services.inference_queue import current_inference_turn
 from avalon.shared.service_models import WorkflowExecutionResponse
 from avalon.backend.state import get_avalon_state
 
@@ -119,7 +120,10 @@ class WorkflowService:
         envelope = {
             "avalon": {
                 "workflow_execution_id": execution.id,
-                "invocation_id": invocation_id,
+                "invocation_id": (
+                    current_inference_turn.get().invocation_id
+                    if current_inference_turn.get() is not None else invocation_id
+                ),
                 "backend_url": backend_url,
                 "agent_key": identity.key,
                 "model_context": model_context,

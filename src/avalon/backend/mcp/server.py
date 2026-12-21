@@ -28,7 +28,8 @@ from avalon.backend.services.tavily_news import TavilyNewsService
 from avalon.backend.services.audio_creation import AudioCreationService
 from avalon.backend.persistence.authorization_repository import AuthorizationRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
-from avalon.backend.mcp.security import current_agent_id, current_non_interactive
+from avalon.backend.mcp.security import current_agent_id, current_non_interactive, current_invocation_id
+from avalon.backend.services.inference_queue import current_inference_turn, inference_queue
 from avalon.backend.services.workflows import WorkflowService
 from avalon.backend.services.file_copy import FileCopyService
 from avalon.backend.authorization.permissions import FileCopyPermission
@@ -70,6 +71,28 @@ class AuthorizedMcpServer(MCPServer):
             engine.dispose()
 
     async def call_tool(self, name: str, arguments: dict[str, Any], context=None):
+        request = context.request_context.request if context is not None else None
+        invocation_id = (
+            request.headers.get("X-Avalon-Invocation-ID")
+            if request is not None else current_invocation_id.get()
+        )
+        turn, owner = await inference_queue.acquire(invocation_id)
+        token = current_inference_turn.set(turn)
+        try:
+            result = await self._call_tool_authorized(name, arguments, context)
+            if owner:
+                completed_turns = request.scope.get("avalon.completed_mcp_turns") if request is not None else None
+                if completed_turns is None:
+                    await turn.finish()
+                else:
+                    completed_turns.append(turn)
+                    owner = False
+            return result
+        finally:
+            current_inference_turn.reset(token)
+            inference_queue.release(turn, owner)
+
+    async def _call_tool_authorized(self, name: str, arguments: dict[str, Any], context=None):
         """Authorize every HTTP MCP capability call before delegation."""
         logger.info(f"call_tool: '{name}'. arguments: {str(arguments)}")
 

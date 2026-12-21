@@ -13,6 +13,7 @@ from fastapi import HTTPException
 
 current_agent_id: ContextVar[int | None] = ContextVar("agent_id", default=None)
 current_non_interactive: ContextVar[bool] = ContextVar("non_interactive", default=False)
+current_invocation_id: ContextVar[str | None] = ContextVar("invocation_id", default=None)
 
 
 def bearer_token_for_agent(agent_id: int) -> str:

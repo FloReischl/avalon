@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from avalon.backend.services.workflows import WorkflowExecutionError, WorkflowService
+from avalon.backend.services.inference_queue import InferenceTurn, current_inference_turn
 from avalon.backend.workflows_config import WorkflowsConfig
 from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
@@ -44,7 +45,8 @@ def configured_avatar_state(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> None:
+@pytest.mark.parametrize("queue_id", [None, "queue-turn"])
+async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path, queue_id: str | None) -> None:
     OUTPUT_FILE.unlink(missing_ok=True)
     payload = {"message": "Hallo Kenny", "items": [1, True, None]}
     database = tmp_path / "avalon.sqlite"
@@ -61,9 +63,13 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         chat_repository,
     )
 
-    execution_response = await service.execute(
-        "test-workflow", payload, chat.id, "turn-1", "http://localhost", chat.agent_id
-    )
+    token = current_inference_turn.set(InferenceTurn(queue_id) if queue_id else None)
+    try:
+        execution_response = await service.execute(
+            "test-workflow", payload, chat.id, "turn-1", "http://localhost", chat.agent_id
+        )
+    finally:
+        current_inference_turn.reset(token)
     await asyncio.wait_for(service.wait_for_completion(execution_response.workflow_execution_id), timeout=5)
 
     try:
@@ -71,7 +77,7 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
         envelope = json.loads(output.split("\n", 1)[1])
         assert envelope["payload"] == payload
         assert envelope["avalon"]["workflow_execution_id"] == execution_response.workflow_execution_id
-        assert envelope["avalon"]["invocation_id"] == "turn-1"
+        assert envelope["avalon"]["invocation_id"] == (queue_id or "turn-1")
         assert envelope["avalon"]["backend_url"] == "http://localhost"
         assert envelope["avalon"]["agent_key"] == "default"
         assert "bearer_token" not in envelope["avalon"]

@@ -20,6 +20,7 @@ from avalon.backend.services.chat import ChatService
 from avalon.backend.services.workflows import WorkflowExecutionError, WorkflowService
 from avalon.backend.workflow_confirmations import get_workflow_confirmation_manager
 from avalon.backend.user_config import initialize_user_config
+from avalon.backend.services.inference_queue import current_inference_turn
 
 
 class ScheduledTaskExecutor:
@@ -53,8 +54,10 @@ class ScheduledTaskExecutor:
 
         await self._authorize_workflow(task)
         payload = json.loads(task.workflow_payload or "null")
+        turn = current_inference_turn.get()
+        invocation_id = turn.invocation_id if turn is not None else str(uuid.uuid4())
         execution = await self._workflow_service.execute(
-            task.workflow_key, payload, chat_id, str(uuid.uuid4()),
+            task.workflow_key, payload, chat_id, invocation_id,
             initialize_user_config().hosting.base_url, task.agent_id,
             use_context=task.use_context, source_task_id=task.id,
             source_task_name=task.name, non_interactive=True,
