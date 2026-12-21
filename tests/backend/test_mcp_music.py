@@ -117,7 +117,7 @@ def test_mcp_is_available_at_backend_mcp_path(monkeypatch):
     monkeypatch.setattr(
         main_module,
         "ScheduledTaskScheduler",
-        lambda *_: SimpleNamespace(start=lambda: None, stop=stop_scheduler),
+        lambda *_, **__: SimpleNamespace(start=lambda: None, stop=stop_scheduler),
     )
 
     async def request_mcp():

@@ -121,7 +121,7 @@ def test_typed_api_methods_send_paths_parameters_and_models():
     async def handler(request):
         seen.append(request)
         if request.url.path == "/api/v1/agents":
-            return httpx.Response(200, json=[{"id": 1, "key": "fri", "name": "Frieda", "icon": "f", "portrait_url": "/p", "persona": "persona", "instructions": "instructions"}])
+            return httpx.Response(200, json=[{"id": 1, "key": "fri", "name": "Frieda", "icon": "f", "portrait_url": "/p", "persona": "persona", "instructions": "instructions", "voice": "josie"}])
         if request.url.path == "/api/v1/chats/2":
             return httpx.Response(200, json={"id": 2, "title": "Neu", "pinned": False, "agent_id": 1, "created_at": "2026-01-01T00:00:00Z"})
         if request.url.path == "/api/v1/tasks":
@@ -132,7 +132,7 @@ def test_typed_api_methods_send_paths_parameters_and_models():
         client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
         client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
-        assert await client.api.agents.get_all() == [AgentResponse(id=1, key="fri", name="Frieda", icon="f", portrait_url="/p", persona="persona", instructions="instructions")]
+        assert await client.api.agents.get_all() == [AgentResponse(id=1, key="fri", name="Frieda", icon="f", portrait_url="/p", persona="persona", instructions="instructions", voice="josie")]
         assert (await client.api.chats.rename(chat_id=2, request=RenameChatRequest(title="Neu"))).title == "Neu"
         task = await client.api.tasks.create(ScheduledTaskRequest(name="T", task_type="prompt", agent_id=1, schedule_type="daily", schedule_time="08:00"))
         assert task.id == 3

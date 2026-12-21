@@ -28,7 +28,7 @@ def test_multiple_selected_articles_are_fetched_together_and_processed_separatel
     ])
     message = AsyncMock()
     audio = AsyncMock()
-    workflow = SimpleNamespace(llm=llm, add_agent_message=message, mcp=SimpleNamespace(
+    workflow = SimpleNamespace(llm=llm, add_agent_message=message, get_agent=AsyncMock(return_value=SimpleNamespace(voice="josie")), mcp=SimpleNamespace(
         news=SimpleNamespace(ai_fetch=fetch), content=SimpleNamespace(create_audio=audio)
     ))
 
@@ -51,6 +51,7 @@ def test_multiple_selected_articles_are_fetched_together_and_processed_separatel
         "Second intro\n\nSecond podcast\n\n[Quelle](https://two)",
     ]
     assert audio.await_count == 2
+    assert all(call.kwargs["voice"] == "josie" for call in audio.await_args_list)
     assert "First.mp3" in str(audio.await_args_list[0].kwargs["output_file"])
     assert "Second.mp3" in str(audio.await_args_list[1].kwargs["output_file"])
 

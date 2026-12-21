@@ -230,8 +230,8 @@ def test_get_agent_uses_official_agents_api() -> None:
         assert request.url.path == "/api/v1/agents"
         assert request.headers["Authorization"] == "Bearer token"
         return httpx.Response(200, json=[
-            {"id": 1, "key": "other", "name": "Other", "icon": "", "portrait_url": "", "persona": "Other", "instructions": "Other"},
-            {"id": 2, "key": "parent-agent", "name": "Parent", "icon": "", "portrait_url": "", "persona": "Persona", "instructions": "Instructions"},
+            {"id": 1, "key": "other", "name": "Other", "icon": "", "portrait_url": "", "persona": "Other", "instructions": "Other", "voice": "josie"},
+            {"id": 2, "key": "parent-agent", "name": "Parent", "icon": "", "portrait_url": "", "persona": "Persona", "instructions": "Instructions", "voice": "gabriele"},
         ])
 
     async def run():
@@ -240,7 +240,7 @@ def test_get_agent_uses_official_agents_api() -> None:
         client.client.http._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
         try:
             agent = await client.get_agent()
-            assert (agent.key, agent.persona, agent.instructions) == ("parent-agent", "Persona", "Instructions")
+            assert (agent.key, agent.persona, agent.instructions, agent.voice) == ("parent-agent", "Persona", "Instructions", "gabriele")
             assert await client.get_agent() is agent
         finally:
             await client.close()

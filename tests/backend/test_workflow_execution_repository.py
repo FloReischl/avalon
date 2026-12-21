@@ -134,7 +134,7 @@ async def test_start_failure_appends_clear_system_progress(monkeypatch, reposito
         lambda: SimpleNamespace(
             current_avatar=SimpleNamespace(persona="Test", instructions="Test"),
             get_agent=lambda key: (
-                SimpleNamespace(persona="Test", instructions="Test")
+                SimpleNamespace(key="default", persona="Test", instructions="Test")
                 if key == "default"
                 else None
             ),

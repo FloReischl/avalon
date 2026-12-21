@@ -19,7 +19,7 @@ from avalon.backend.persistence.models import Agent
 @pytest.fixture(autouse=True)
 def configured_agents(monkeypatch):
     monkeypatch.setattr(agents_route, "get_avalon_state", lambda: SimpleNamespace(
-        get_agent=lambda key: SimpleNamespace(persona=f"persona {key}", instructions=f"instructions {key}")
+        get_agent=lambda key: SimpleNamespace(persona=f"persona {key}", instructions=f"instructions {key}", audio=None)
     ))
 
 
@@ -56,6 +56,7 @@ def test_list_agents_endpoint_returns_all_agents_with_portrait_urls() -> None:
                     "portrait_url": "/api/v1/assets/portraits/agents/default",
                     "persona": "persona default",
                     "instructions": "instructions default",
+                    "voice": "default",
                 },
                 {
                     "id": 2,
@@ -65,6 +66,7 @@ def test_list_agents_endpoint_returns_all_agents_with_portrait_urls() -> None:
                     "portrait_url": "/api/v1/assets/portraits/agents/hedwig",
                     "persona": "persona hedwig",
                     "instructions": "instructions hedwig",
+                    "voice": "default",
                 },
                 {
                     "id": 3,
@@ -74,6 +76,7 @@ def test_list_agents_endpoint_returns_all_agents_with_portrait_urls() -> None:
                     "portrait_url": "/api/v1/assets/portraits/agents/coder",
                     "persona": "persona coder",
                     "instructions": "instructions coder",
+                    "voice": "default",
                 },
             ]
 
@@ -96,7 +99,7 @@ def test_list_agents_empty() -> None:
 def test_list_agents_with_persisted_database(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(agents_route, "get_avalon_state", lambda: SimpleNamespace(
         get_agent=lambda key: None if key == "historic" else SimpleNamespace(
-            persona=f"persona {key}", instructions=f"instructions {key}"
+            persona=f"persona {key}", instructions=f"instructions {key}", audio=None
         )
     ))
     db_path = tmp_path / "avalon.sqlite"

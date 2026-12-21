@@ -64,7 +64,7 @@ async def test_executes_registered_workflow_with_json_stdin(tmp_path: Path) -> N
     execution_response = await service.execute(
         "test-workflow", payload, chat.id, "turn-1", "http://localhost", chat.agent_id
     )
-    await asyncio.sleep(0.1)
+    await asyncio.wait_for(service.wait_for_completion(execution_response.workflow_execution_id), timeout=5)
 
     try:
         output = OUTPUT_FILE.read_text(encoding="utf-8")
@@ -143,14 +143,16 @@ async def test_nonzero_workflow_exit_marks_execution_failed(tmp_path: Path) -> N
     chat = ChatRepository(factory).create_chat("Workflow")
     repository = WorkflowExecutionRepository(factory)
     try:
-        execution_response = await WorkflowService(
+        service = WorkflowService(
             workflow_config(failing),
             repository,
             ChatRepository(factory),
-        ).execute(
+        )
+        execution_response = await service.execute(
             "test-workflow", ["payload"], chat.id, "turn-1", "http://localhost", chat.agent_id
         )
-        await asyncio.sleep(0.1)
+        with pytest.raises(WorkflowExecutionError, match="Workflow execution failed"):
+            await asyncio.wait_for(service.wait_for_completion(execution_response.workflow_execution_id), timeout=5)
         execution = repository.get(execution_response.workflow_execution_id)
         assert execution is not None
         assert execution.state == "failed"
