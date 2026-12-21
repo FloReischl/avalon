@@ -35,6 +35,8 @@ Eine während des Tool-Calls registrierte Content-Summary steht vor der später 
 
 Sub-Inferenzen gehören zur Verarbeitungseinheit des auslösenden Main-Calls. Sie dürfen sich nicht als unabhängige Main-Calls hinter diesen einreihen und von ihm abgewartet werden: Das würde einen Deadlock verursachen. Die nachgelagerte Arbeit verwendet Modell und Think-Modus des auslösenden Requests. Die aktuellen Request-Verträge erlauben bei Chat und direktem LLM-Aufruf die Modellauswahl; ein explizit ausgewähltes Modell ist an die jeweilige Runtime gebunden.
 
+Direkte MCP-Aufrufe außerhalb eines Chat-Turns werden unmittelbar in die Queue eingereiht und ausgeführt, sobald sie an der Reihe sind. MCP-Aufrufe innerhalb eines laufenden Main-Calls bleiben Teil seiner Verarbeitungseinheit; ihre Deferred Operations werden dort registriert, damit kein Main-Call auf einen hinter ihm eingereihten Sub-Call wartet.
+
 Trennt ein Client die Verbindung, während sein Main-Call wartet, wird der wartende Call entfernt. Ein laufender Chat-Turn wird bei Verbindungsabbruch abgebrochen. Bereits gespeicherte Ergebnisse und registrierte Deferred Operations dürfen entweder fertiggestellt oder abgebrochen werden; die einfachere Umsetzung ist zu wählen.
 
 Es gibt keine allgemeine, einheitliche Fehlerbehandlung für alle Deferred Operations. Für die neuen Summary- und Lead-Aufgaben gelten die unten festgelegten Regeln.
@@ -120,7 +122,7 @@ Für jeden neu erzeugten erfolgreichen Fetch beziehungsweise jedes Snippet eines
 
 Die Summary wird chunkweise erzeugt. Das Modell erhält die bisherige Summary und den aktuellen Chunk und liefert als strukturiertes JSON eine einfache Liste von Strings mit den neuen Stichpunkten, beispielsweise `["neuer Stichpunkt"]`. Die Beiträge sollen neue Informationen redundanzarm ergänzen und werden deterministisch angehängt. Sobald die Summary die konfigurierbare Grenze von initial **10.000 Zeichen** erreicht oder überschreitet, wird sie bei Bedarf anhand der gemeinsamen Backwalk-Regel gekürzt; weitere Chunks werden nicht verarbeitet.
 
-Wenn die Summary höchstens 100 Wörter enthält, wird sie als Lead verwendet. Andernfalls erzeugt das LLM aus der Summary einen Lead mit höchstens 100 Wörtern als strukturiertes JSON.
+Wenn die Summary höchstens 100 Wörter enthält, wird sie als Lead verwendet. Andernfalls erzeugt das LLM aus der Summary einen Lead mit höchstens 100 Wörtern als strukturiertes JSON: ebenfalls eine einfache Liste von Strings.
 
 ### Wiederholungen und Fallbacks
 
@@ -169,8 +171,7 @@ Der Standardwert für `max_characters` und die Begrenzung des Fetch-Detailinhalt
 
 ## Offene Punkte vor Implementierungsfreigabe
 
-1. Einordnung direkter MCP-Aufrufe außerhalb eines Chat-Turns in Queue und Deferred-Verarbeitung.
-2. Konkretes JSON-Schema für den Lead und Name des Textfelds der MCP-Antwort.
+- Name des Textfelds der MCP-Antwort.
 
 ## Nicht im Umfang
 
