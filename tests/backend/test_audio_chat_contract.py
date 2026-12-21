@@ -1,8 +1,10 @@
 import asyncio
 from collections.abc import AsyncIterator
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
+from avalon.backend.api.routes import audio as audio_routes
 from avalon.backend.api.routes.audio import get_audio_chat_service
 from avalon.backend.audio.capture import CaptureError
 from avalon.backend.main import create_app
@@ -109,6 +111,58 @@ def test_audio_stop_streams_response_with_conversation_context() -> None:
         'event: chunk\ndata: {"text": "Flo"}\n\n'
         "event: done\ndata: {}\n\n"
     )
+
+
+@pytest.mark.parametrize("endpoint", ["/api/v1/audio/recording/stop", "/api/v1/audio/dialog/turn"])
+def test_audio_turn_passes_selected_model_and_think_mode(monkeypatch, endpoint) -> None:
+    runtime = object()
+    resolved = []
+
+    async def resolve_model(key):
+        resolved.append(key)
+        return runtime
+
+    class SelectedAudioService(FakeAudioChatService):
+        received = None
+
+        async def stream_response_with_transcription(self, messages, chat_id=None, **kwargs):
+            self.received = kwargs
+            assert await kwargs["runtime_factory"]() is runtime
+            yield AudioStreamEvent(kind="assistant", text="Antwort")
+
+        async def stream_dialog_response_with_transcription(self, messages, chat_id=None, **kwargs):
+            self.received = kwargs
+            assert await kwargs["runtime_factory"]() is runtime
+            yield AudioStreamEvent(kind="assistant", text="Antwort")
+
+    monkeypatch.setattr(audio_routes, "selected_runtime", resolve_model)
+    monkeypatch.setattr(audio_routes, "get_avalon_state", lambda: type("State", (), {"get_llm": lambda self, key: object()})())
+    service = SelectedAudioService()
+    response = request("POST", endpoint, service, json={"messages": [], "model_key": "qwen", "think_mode": False})
+    assert response.status_code == 200
+    assert resolved == ["qwen"]
+    assert service.received["model_key"] == "qwen"
+    assert service.received["think_mode"] is False
+
+
+def test_audio_call_keeps_latest_turn_selection(monkeypatch) -> None:
+    from avalon.backend.services.audio_call import AudioCallState
+
+    call = AudioCallState()
+    call.start(42, True, "default", "old")
+    monkeypatch.setattr(audio_routes, "get_audio_call_state", lambda: call)
+    monkeypatch.setattr(audio_routes, "audio_runtime_factory", lambda key: None)
+    class CallService(FakeAudioChatService):
+        async def stream_dialog_response_with_transcription(self, messages, chat_id=None, **kwargs):
+            assert kwargs["think_mode"] is False
+            yield AudioStreamEvent(kind="assistant", text="Antwort")
+
+    service = CallService()
+    response = request("POST", "/api/v1/audio/dialog/turn", service,
+                       json={"chat_id": 42, "messages": [], "model_key": "new", "think_mode": False})
+    assert response.status_code == 200
+    assert '"Antwort"' in response.text
+    assert (call.model_key, call.think_mode) == ("new", False)
 
 
 def test_audio_stop_keeps_stream_contract_on_capture_failure() -> None:

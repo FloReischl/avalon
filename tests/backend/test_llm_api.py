@@ -109,6 +109,22 @@ class FakeLlmState:
 
 
 @pytest.mark.asyncio
+async def test_reading_model_capabilities_does_not_change_active_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    state = FakeLlmState()
+    monkeypatch.setattr(llm, "get_avalon_state", lambda: state)
+
+    async def supports_thinking(self, model):
+        assert model.key == "qwen"
+        return True
+
+    monkeypatch.setattr(llm.OllamaRuntime, "get_think_support", supports_thinking)
+    result = await llm.get_llm("qwen")
+    assert result.active_model == "qwen"
+    assert result.think_support is True
+    assert state.current_llm.key == "default"
+
+
+@pytest.mark.asyncio
 async def test_get_llm_returns_configured_models_and_active_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -78,7 +78,8 @@ class FakeChatService:
     ("tool_support", "has_tool_runner"),
     [(False, False), (True, True)],
 )
-def test_chat_service_creates_tool_runner_only_for_tool_capable_llm(
+@pytest.mark.asyncio
+async def test_chat_service_creates_tool_runner_only_for_tool_capable_llm(
     monkeypatch: pytest.MonkeyPatch,
     tool_support: bool,
     has_tool_runner: bool,
@@ -100,6 +101,7 @@ def test_chat_service_creates_tool_runner_only_for_tool_capable_llm(
             ),
             "current_avatar": None,
             "agents": (),
+            "think_support": False,
         },
     )()
 
@@ -114,16 +116,46 @@ def test_chat_service_creates_tool_runner_only_for_tool_capable_llm(
         lambda state, repository: command_registry,
     )
 
-    service_factory = chat_route.get_chat_service()
-    service = next(service_factory)
+    service_factory = chat_route.get_chat_service(ChatRequest(message="hello"))
+    service = await anext(service_factory)
 
     assert (service._tool_runner is not None) is has_tool_runner
     assert service._command_registry is command_registry
     assert service._compression_service.__class__.__name__ == "ContextCompressionService"
 
-    with pytest.raises(StopIteration):
-        next(service_factory)
+    await service_factory.aclose()
     assert disposed is True
+
+
+@pytest.mark.asyncio
+async def test_chat_service_uses_requested_model_without_changing_global_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    default = LlmConfig("default", "http://default", "default", 4096, tool_support=False)
+    selected = LlmConfig("selected", "http://selected", "selected", 4096, tool_support=True)
+    state = type("State", (), {
+        "current_llm": default, "agents": (),
+        "get_llm": lambda self, key: selected if key == "selected" else None,
+    })()
+    class Engine:
+        def dispose(self):
+            pass
+    async def supports_thinking(self, model):
+        assert model is selected
+        return True
+    monkeypatch.setattr(chat_route, "create_database_engine", Engine)
+    monkeypatch.setattr(chat_route, "create_session_factory", lambda engine: object())
+    monkeypatch.setattr(chat_route, "ChatRepository", lambda factory: object())
+    monkeypatch.setattr(chat_route, "get_avalon_state", lambda: state)
+    monkeypatch.setattr(chat_route, "build_command_registry", lambda state, repository: object())
+    monkeypatch.setattr(chat_route.OllamaRuntime, "get_think_support", supports_thinking)
+    factory = chat_route.get_chat_service(ChatRequest(message="hello", model_key="selected", think_mode=False))
+    service = await anext(factory)
+    assert service._runtime._model is selected
+    assert service._runtime._think_parameter(False) == {"think": False}
+    assert service._runtime._think_parameter(None) == {}
+    assert service._model_key_provider() == "selected"
+    assert service._tool_runner is not None
+    assert state.current_llm is default
+    await factory.aclose()
 
 
 def post_chat(

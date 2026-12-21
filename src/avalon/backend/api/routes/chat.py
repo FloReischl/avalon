@@ -36,25 +36,30 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
-def get_chat_service():
+async def get_chat_service(request: ChatRequest):
     """Create the text-chat service for one request."""
     engine = create_database_engine()
     repository = ChatRepository(create_session_factory(engine))
 
     try:
         state = get_avalon_state()
+        model = state.get_llm(request.model_key) if request.model_key is not None else state.current_llm
+        if model is None:
+            raise HTTPException(status_code=400, detail=f"Unknown LLM: '{request.model_key}'.")
+        think_support = await OllamaRuntime().get_think_support(model) if request.model_key is not None else state.think_support
+        runtime = OllamaRuntime(model=model, think_support=think_support, use_model_think_default=False)
         tool_runner = (
-            ToolRunner(OllamaRuntime(), HttpMcpToolClient, repository)
-            if state.current_llm.tool_support
+            ToolRunner(runtime, HttpMcpToolClient, repository)
+            if model.tool_support
             else None
         )
         yield ChatService(
-            OllamaRuntime(),
+            runtime,
             repository,
             build_command_registry(state, repository),
             tool_runner=tool_runner,
             agents=state.agents,
-            model_key_provider=lambda: state.current_llm.key,
+            model_key_provider=lambda: model.key,
 
         )
     finally:

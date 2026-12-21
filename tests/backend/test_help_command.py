@@ -129,8 +129,4 @@ async def test_factory_registers_help_for_the_normal_command_path():
     matched = registry.match(request)
     assert matched is not None
     assert matched.key == "help"
-    assert await registry.execute(matched) == (
-        "/llm set <llm>\n\n"
-        "Changes the active LLM.\n\n"
-        "Available LLMs:\n  (none)"
-    )
+    assert await registry.execute(matched) == "No commands found for: llm"

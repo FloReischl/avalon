@@ -44,7 +44,7 @@ import {
   getAudioCallStatus,
   notifyTtsPlaybackEnded,
   startAudioCall,
-  setLlm,
+  getLlmStatus,
   synthesizeSpeech,
   getPendingAuthorizationRequests,
   getPendingWorkflowConfirmation,
@@ -498,6 +498,7 @@ async function speakDialogResponse(index: number) {
 
 async function runAvatarDialogLoop() {
   while (isDialogActive.value) {
+    const selection = chatCallSelection?.chatId === selectedChatId.value ? chatCallSelection : null;
     const speech = new DialogSpeech((waiting) => {
       if (dialogSpeech !== speech || !isDialogActive.value) return;
       isDialogSpeaking.value = !waiting;
@@ -508,7 +509,7 @@ async function runAvatarDialogLoop() {
       if (dialogSpeech !== speech || !isDialogActive.value) return;
       if (!isDialogSpeaking.value) isDialogThinking.value = true;
       speech.add(text);
-    });
+    }, selection?.modelKey, selection?.thinkMode);
     if (!result) speech.discardPending();
     let ownsDialog = false;
     try {
@@ -557,10 +558,10 @@ async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
       const selection = chatCallSelection;
       if (selection && !selection.ready) throw new Error("Chat model selection is not ready.");
       callAgentId = selection?.agentId;
-      const model = await setLlm(selection?.modelKey ?? "default");
+      const model = selection ? undefined : await getLlmStatus("default");
       chatId = selection?.chatId;
       if (chatId === undefined) newChat();
-      await startAudioCall(chatId, selection ? selection.thinkMode : model.think_mode, selection?.agentKey ?? "default");
+      await startAudioCall(chatId, selection ? selection.thinkMode : model!.think_mode, selection?.agentKey ?? "default", selection?.modelKey ?? "default");
     }
 
     const runtimeReady = requestRuntimeWarmUp();

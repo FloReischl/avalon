@@ -37,6 +37,7 @@ class AudioCallState:
         self._chat_id: int | None = None
         self.think_mode: bool | None = None
         self.agent_key = "default"
+        self.model_key: str | None = None
         self._turn_active = False
         self._pending_speech: str | None = None
         self._subscribers: set[_Subscriber] = set()
@@ -71,7 +72,7 @@ class AudioCallState:
             pending_speech=self._pending_speech,
         )
 
-    def start(self, chat_id: int | None = None, think_mode: bool | None = None, agent_key: str = "default") -> AudioCallStatus:
+    def start(self, chat_id: int | None = None, think_mode: bool | None = None, agent_key: str = "default", model_key: str | None = None) -> AudioCallStatus:
         if self._active:
             raise AudioCallAlreadyActiveError("An audio call is already active.")
 
@@ -80,6 +81,7 @@ class AudioCallState:
         self._chat_id = chat_id
         self.think_mode = think_mode
         self.agent_key = agent_key
+        self.model_key = model_key
         self._turn_active = False
         self._publish_if_changed(previous)
         return self.get_status()
@@ -111,6 +113,7 @@ class AudioCallState:
         self._chat_id = None
         self.think_mode = None
         self.agent_key = "default"
+        self.model_key = None
         self._turn_active = False
         self._pending_speech = None
         self._publish_if_changed(previous)

@@ -64,10 +64,12 @@ class OllamaRuntime(ModelRuntime):
         *,
         model: LlmConfig | None = None,
         think_support: bool | None = None,
+        use_model_think_default: bool = True,
     ) -> None:
         self._state_provider = state_provider
         self._model = model
         self._model_think_support = think_support
+        self._use_model_think_default = use_model_think_default
 
     def _state(self) -> AvalonState:
         return (
@@ -104,7 +106,7 @@ class OllamaRuntime(ModelRuntime):
             raise RuntimeError(f"Ollama error: {exc}") from exc
 
     def _think_parameter(self, think_mode: bool | None) -> dict[str, bool]:
-        if self._model is not None and think_mode is None:
+        if self._model is not None and think_mode is None and self._use_model_think_default:
             think_mode = self._model.think_mode
         supports_think = self._model_think_support if self._model is not None else self._state().think_support
         if think_mode is not None and supports_think:

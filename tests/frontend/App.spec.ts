@@ -102,6 +102,7 @@ vi.mock("../../frontend/src/services/backend", async (importOriginal) => {
   return {
     ...original,
     getAudioCallStatus: getAudioCallStatusMock,
+    getLlmStatus: setLlmMock,
     startAudioCall: startAudioCallMock,
     setLlm: setLlmMock,
     endAudioCall: endAudioCallMock,
@@ -1146,8 +1147,8 @@ describe("App", () => {
     updateSelection({ agentKey: "other", agentId: 2, modelKey: "qwen", thinkMode: false, ready: true });
     await wrapper.get('[data-testid="avatar-call"]').trigger("click");
     await flushPromises();
-    expect(setLlmMock).toHaveBeenCalledWith("qwen");
-    expect(startAudioCallMock).toHaveBeenCalledWith(undefined, false, "other");
+    expect(setLlmMock).not.toHaveBeenCalled();
+    expect(startAudioCallMock).toHaveBeenCalledWith(undefined, false, "other", "qwen");
     wrapper.unmount();
   });
 

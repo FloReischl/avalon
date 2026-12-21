@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import shutil
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -202,6 +202,7 @@ class AudioTextChatService:
         messages: list[dict[str, str]],
         chat_id: int | None = None,
         *, think_mode: bool | None = None, agent_key: str | None = None,
+        runtime_factory: Callable[[], Awaitable[ModelRuntime]] | None = None, model_key: str | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         transcription, self._recording_transcription = (
             self._recording_transcription,
@@ -243,6 +244,8 @@ class AudioTextChatService:
             transcript=transcript,
             think_mode=think_mode,
             agent_key=agent_key,
+            runtime_factory=runtime_factory,
+            model_key=model_key,
         ):
             yield event
 
@@ -250,7 +253,8 @@ class AudioTextChatService:
         self,
         messages: list[dict[str, str]],
         chat_id: int | None = None,
-        *, think_mode: bool | None = None,
+        *, think_mode: bool | None = None, runtime_factory: Callable[[], Awaitable[ModelRuntime]] | None = None,
+        model_key: str | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         transcription = _StreamingTranscription(
             stt=self._stt,
@@ -281,6 +285,8 @@ class AudioTextChatService:
             chat_id,
             transcript=transcript,
             think_mode=think_mode,
+            runtime_factory=runtime_factory,
+            model_key=model_key,
         ):
             yield event
 
@@ -293,6 +299,8 @@ class AudioTextChatService:
         transcript: str,
         think_mode: bool | None = None,
         agent_key: str | None = None,
+        runtime_factory: Callable[[], Awaitable[ModelRuntime]] | None = None,
+        model_key: str | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         try:
             if not transcript.strip():
@@ -304,12 +312,13 @@ class AudioTextChatService:
                 chat_id,
                 think_mode,
                 agent_key,
+                model_key,
             )
             yield AudioStreamEvent(kind="transcript", text=transcript)
             if persistent_chat_id is not None:
                 yield AudioStreamEvent(kind="chat", text=str(persistent_chat_id))
 
-            model_key = self._model_key_provider() if self._model_key_provider else None
+            model_key = model_key if model_key is not None else (self._model_key_provider() if self._model_key_provider else None)
             logger.info(
                 "[audio-timing] input-text length: %d | llm: %s | think: %s",
                 len(transcript), model_key, "null" if think_mode is None else str(think_mode).lower(),
@@ -317,7 +326,8 @@ class AudioTextChatService:
             assistant_chunks: list[str] = []
             first_chunk_logged = False
             logger.debug("[audio-timing] LLM generation started chat_id=%s", persistent_chat_id)
-            async for chunk in self._runtime.generate_text_stream(
+            runtime = await runtime_factory() if runtime_factory is not None else self._runtime
+            async for chunk in runtime.generate_text_stream(
                 context, **({"think": think_mode} if think_mode is not None else {})
             ):
                 if not first_chunk_logged and chunk:
@@ -363,6 +373,7 @@ class AudioTextChatService:
         chat_id: int | None,
         think_mode: bool | None = None,
         agent_key: str | None = None,
+        model_key: str | None = None,
     ) -> tuple[list[dict[str, str]], int | None]:
         if self._repository is None:
             return [*messages, {"role": "user", "content": transcript}], None
@@ -378,7 +389,7 @@ class AudioTextChatService:
                 "user",
                 transcript,
                 agent_id=agent.id if agent else None,
-                model_key=self._model_key_provider() if self._model_key_provider else None,
+                model_key=model_key if model_key is not None else (self._model_key_provider() if self._model_key_provider else None),
                 think_mode=think_mode,
             )
             identity = self._context_identity(chat.agent_id)

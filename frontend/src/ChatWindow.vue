@@ -29,7 +29,6 @@ import {
   getAudioCallStatus,
   BACKEND_BASE_URL,
   getLlmStatus,
-  setLlm,
   setChatAgent,
   deleteMessagesFollowing,
   loadAgentBearerToken,
@@ -110,7 +109,7 @@ const selectedAttachments = ref<Attachment[] | undefined>();
 const copiedMessages = ref<ChatMessage[]>([]);
 const copyFeedbackTimers = new Map<ChatMessage, ReturnType<typeof setTimeout>>();
 const llmModels = ref<LlmModel[]>([]);
-const selectedLlmKey = ref("");
+const selectedLlmKey = ref("default");
 const activeLlmKey = ref("");
 const isLlmSwitching = ref(false);
 const llmSelectionValid = ref(false);
@@ -336,7 +335,7 @@ async function resetDefaultLlm() {
   isLlmSwitching.value = true;
   llmSelectionValid.value = false;
   try {
-    const status = await setLlm("default");
+    const status = await getLlmStatus("default");
     llmModels.value = status.models;
     selectedLlmKey.value = status.active_model;
     activeLlmKey.value = status.active_model;
@@ -353,7 +352,7 @@ async function resetDefaultLlm() {
 
 async function refreshLlmStatus() {
   try {
-    const status = await getLlmStatus();
+    const status = await getLlmStatus(selectedLlmKey.value || "default");
     const modelChanged = activeLlmKey.value !== status.active_model;
     llmModels.value = status.models;
     selectedLlmKey.value = status.active_model;
@@ -376,8 +375,9 @@ async function switchLlm() {
   ) return;
 
   isLlmSwitching.value = true;
+  thinkMode.value = null;
   try {
-    const status = await setLlm(selectedLlmKey.value);
+    const status = await getLlmStatus(selectedLlmKey.value);
     llmModels.value = status.models;
     selectedLlmKey.value = status.active_model;
     activeLlmKey.value = status.active_model;
@@ -404,10 +404,8 @@ async function selectChatWithModel(chatId: number) {
     let status = await getLlmStatus();
     const found = status.models.some((model) => model.key === chat.model_key);
     const key = found ? chat.model_key! : "default";
-    if (status.active_model !== key) {
-      isLlmSwitching.value = true;
-      status = await setLlm(key);
-    }
+    isLlmSwitching.value = true;
+    status = await getLlmStatus(key);
     if (selectedChatId.value !== chatId) return;
     llmModels.value = status.models;
     selectedLlmKey.value = status.active_model;
@@ -741,7 +739,7 @@ async function startAudioRecording(event: PointerEvent) {
   if (recordingReleaseAction === "finish") {
     recordingReleaseAction = undefined;
     removeRecordingListeners();
-    await sendAudio(activeAgentKey.value, thinkMode.value);
+    await sendAudio(activeAgentKey.value, thinkMode.value, selectedLlmKey.value);
     return;
   }
 
@@ -775,7 +773,7 @@ async function finishAudioRecording() {
     return;
   }
   resetRecordingState();
-  await sendAudio(activeAgentKey.value, thinkMode.value);
+  await sendAudio(activeAgentKey.value, thinkMode.value, selectedLlmKey.value);
 }
 
 async function abortAudioRecording() {
@@ -1379,13 +1377,7 @@ function toggleComposerExpanded() {
 
 function sendComposerInput() {
   if (!isChatIdentityReady.value || isAgentSwitching.value || isTtsSynthesizing.value) return;
-  const isLlmCommand = /^\/llm\s+set(?:\s|$)/i.test(input.value);
-  void send(selectedChatId.value === undefined ? transientAgentKey.value : undefined, thinkMode.value)
-    .then(async () => {
-      if (isLlmCommand) {
-        await refreshLlmStatus();
-      }
-    })
+  void send(selectedChatId.value === undefined ? transientAgentKey.value : undefined, thinkMode.value, selectedLlmKey.value)
     .catch((error) => {
       console.error("[audio-call] failed to publish chat response", error);
     });

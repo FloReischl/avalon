@@ -1,10 +1,8 @@
 from avalon.backend.persistence.chat_repository import ChatRepository
-from avalon.backend.runtime.ollama import OllamaRuntime
 from avalon.backend.state import AvalonState
 
 from .agent import AgentInviteCommand
 from .help import HelpCommand
-from .llm_set import LlmCommand
 from .registry import CommandRegistry
 
 
@@ -15,12 +13,6 @@ def build_command_registry(
 
     """Build the process command set against the current runtime state."""
     registry = CommandRegistry()
-    registry.register(
-        LlmCommand(
-            state,
-            OllamaRuntime(lambda: state),
-        )
-    )
     if repository is not None:
         registry.register(AgentInviteCommand(repository, state.agents))
     registry.register(HelpCommand(registry))

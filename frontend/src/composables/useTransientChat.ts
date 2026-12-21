@@ -41,6 +41,7 @@ export type AudioStreamer = (
   chatId?: number,
   agentKey?: string,
   thinkMode?: boolean | null,
+  modelKey?: string,
 ) => Promise<void>;
 
 export type AgentTokenLoader = (agentId: number) => Promise<string>;
@@ -458,7 +459,7 @@ export function useTransientChat(
     return true;
   }
 
-  async function send(agentKey?: string, thinkMode?: boolean | null) {
+  async function send(agentKey?: string, thinkMode?: boolean | null, modelKey?: string) {
 
     const state = currentState.value;
 
@@ -506,10 +507,11 @@ export function useTransientChat(
     }
 
     const request: ChatStreamRequest = state.chatId === undefined
-      ? { message: prompt, agentKey, ...(thinkMode === undefined ? {} : { thinkMode }) }
+      ? { message: prompt, agentKey, modelKey, ...(thinkMode === undefined ? {} : { thinkMode }) }
       : {
           chatId: state.chatId,
           message: prompt,
+          modelKey,
           ...(thinkMode === undefined ? {} : { thinkMode }),
         };
 
@@ -580,7 +582,7 @@ export function useTransientChat(
     }
   }
 
-  async function sendAudio(agentKey?: string, thinkMode?: boolean | null) {
+  async function sendAudio(agentKey?: string, thinkMode?: boolean | null, modelKey?: string) {
     const state = currentState.value;
 
     if (state.activeTurn || isChatCompressionFailed.value) {
@@ -666,6 +668,7 @@ export function useTransientChat(
         state.chatId,
         agentKey,
         thinkMode,
+        modelKey,
       );
     } catch (error) {
       if (state.activeTurn !== turn) {
@@ -691,7 +694,7 @@ export function useTransientChat(
     }
   }
 
-  async function sendDialogAudio(onTextSegment?: (text: string) => void): Promise<DialogTurnResult | undefined> {
+  async function sendDialogAudio(onTextSegment?: (text: string) => void, modelKey?: string, thinkMode?: boolean | null): Promise<DialogTurnResult | undefined> {
     const state = currentState.value;
 
     if (state.activeTurn || isChatCompressionFailed.value) {
@@ -806,6 +809,9 @@ export function useTransientChat(
         },
         controller.signal,
         state.chatId,
+        undefined,
+        thinkMode,
+        modelKey,
       );
 
       if (!responseStarted || state.activeTurn !== turn) {

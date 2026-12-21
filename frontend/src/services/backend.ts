@@ -41,6 +41,7 @@ export interface ChatStreamRequest {
   message: string;
   agentKey?: string;
   thinkMode?: boolean | null;
+  modelKey?: string;
 }
 
 export interface ChatAgentResponse {
@@ -223,8 +224,8 @@ export async function warmUpRuntime(): Promise<void> {
   }
 }
 
-export async function getLlmStatus(): Promise<LlmStatus> {
-  const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/llm`);
+export async function getLlmStatus(key?: string): Promise<LlmStatus> {
+  const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/llm${key === undefined ? "" : `?key=${encodeURIComponent(key)}`}`);
   if (!response.ok) {
     throw new Error(`LLM status request failed with ${response.status}`);
   }
@@ -389,12 +390,14 @@ export async function streamChatMessage(
     ? {
         message: request.message,
         think_mode: request.thinkMode ?? null,
+        ...(request.modelKey === undefined ? {} : { model_key: request.modelKey }),
         ...(request.agentKey === undefined ? {} : { agent_key: request.agentKey }),
       }
     : {
         chat_id: request.chatId,
         message: request.message,
         think_mode: request.thinkMode ?? null,
+        ...(request.modelKey === undefined ? {} : { model_key: request.modelKey }),
       };
 
   const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/chat`, {
@@ -527,6 +530,7 @@ export async function streamAudioResponse(
   chatId?: number,
   agentKey?: string,
   thinkMode?: boolean | null,
+  modelKey?: string,
 ): Promise<void> {
   const response = await authenticatedFetch(
     `${BACKEND_BASE_URL}/api/v1/audio/recording/stop`,
@@ -540,6 +544,7 @@ export async function streamAudioResponse(
         messages,
         ...(agentKey === undefined ? {} : { agent_key: agentKey }),
         ...(thinkMode === undefined ? {} : { think_mode: thinkMode }),
+        ...(modelKey === undefined ? {} : { model_key: modelKey }),
       }),
       signal,
     },
@@ -553,6 +558,9 @@ export async function streamDialogResponse(
   handlers: ChatStreamHandlers,
   signal: AbortSignal,
   chatId?: number,
+  _agentKey?: string,
+  thinkMode?: boolean | null,
+  modelKey?: string,
 ): Promise<void> {
   const response = await authenticatedFetch(
     `${BACKEND_BASE_URL}/api/v1/audio/dialog/turn`,
@@ -561,11 +569,9 @@ export async function streamDialogResponse(
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(
-        chatId === undefined
-          ? { messages }
-          : { chat_id: chatId, messages },
-      ),
+      body: JSON.stringify({ messages, ...(chatId === undefined ? {} : { chat_id: chatId }),
+        ...(thinkMode === undefined ? {} : { think_mode: thinkMode }),
+        ...(modelKey === undefined ? {} : { model_key: modelKey }) }),
       signal,
     },
   );
@@ -573,11 +579,11 @@ export async function streamDialogResponse(
   await consumeChatStream(response, handlers);
 }
 
-export async function startAudioCall(chatId?: number, thinkMode: boolean | null = null, agentKey = "default"): Promise<AudioCallStatus> {
+export async function startAudioCall(chatId?: number, thinkMode: boolean | null = null, agentKey = "default", modelKey?: string): Promise<AudioCallStatus> {
   const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/audio/call/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...(chatId === undefined ? {} : { chat_id: chatId }), think_mode: thinkMode, agent_key: agentKey }),
+    body: JSON.stringify({ ...(chatId === undefined ? {} : { chat_id: chatId }), think_mode: thinkMode, agent_key: agentKey, ...(modelKey === undefined ? {} : { model_key: modelKey }) }),
   });
   if (!response.ok) throw new Error(`Audio call start failed with ${response.status}`);
   return response.json() as Promise<AudioCallStatus>;

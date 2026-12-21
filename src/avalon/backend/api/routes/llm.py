@@ -39,9 +39,17 @@ def model_status() -> LlmStatusResponse:
 
 
 @router.get("", response_model=LlmStatusResponse)
-async def get_llm() -> LlmStatusResponse:
+async def get_llm(key: str | None = None) -> LlmStatusResponse:
     """Return selectable configured models and the active model."""
-    return model_status()
+    result = model_status()
+    if key is not None:
+        model = get_avalon_state().get_llm(key)
+        if model is None:
+            raise HTTPException(status_code=400, detail=f"Unknown LLM: '{key}'.")
+        result.active_model = model.key
+        result.think_support = await OllamaRuntime().get_think_support(model)
+        result.think_mode = model.think_mode if result.think_support else None
+    return result
 
 
 @router.put("", response_model=LlmStatusResponse)

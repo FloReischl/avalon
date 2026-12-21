@@ -1,7 +1,7 @@
 """Backend-local push-to-talk control and response streaming."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -46,6 +46,30 @@ def get_audio_chat_service() -> AudioChatService:
     return _audio_chat_service
 
 
+async def selected_runtime(key: str | None) -> OllamaRuntime | None:
+    if key is None:
+        return None
+    model = get_avalon_state().get_llm(key)
+    if model is None:
+        raise HTTPException(status_code=400, detail=f"Unknown LLM: '{key}'.")
+    think_support = await OllamaRuntime().get_think_support(model)
+    return OllamaRuntime(model=model, think_support=think_support, use_model_think_default=False)
+
+
+def audio_runtime_factory(key: str | None) -> Callable[[], Awaitable[OllamaRuntime]] | None:
+    if key is None:
+        return None
+    if get_avalon_state().get_llm(key) is None:
+        raise HTTPException(status_code=400, detail=f"Unknown LLM: '{key}'.")
+
+    async def create() -> OllamaRuntime:
+        runtime = await selected_runtime(key)
+        assert runtime is not None
+        return runtime
+
+    return create
+
+
 @router.get("/call/status", response_model=AudioCallStatusResponse)
 async def get_audio_call_status() -> AudioCallStatusResponse:
     """Return the global audio-call state for any frontend window."""
@@ -62,11 +86,12 @@ async def start_audio_call(
         raise HTTPException(status_code=409, detail="An audio call is already active.")
 
     try:
+        runtime = await selected_runtime(request.model_key)
         await asyncio.gather(
-            OllamaRuntime().warm_up(),
+            (runtime or OllamaRuntime()).warm_up(),
             service.warm_up_stt(),
         )
-        status_value = get_audio_call_state().start(request.chat_id, request.think_mode, request.agent_key)
+        status_value = get_audio_call_state().start(request.chat_id, request.think_mode, request.agent_key, request.model_key)
         await service.set_audio_call_active(True)
     except AudioCallAlreadyActiveError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -137,6 +162,8 @@ async def stream_audio_response(
     chat_id: int | None = None,
     think_mode: bool | None = None,
     agent_key: str | None = None,
+    runtime_factory: Callable[[], Awaitable[OllamaRuntime]] | None = None,
+    model_key: str | None = None,
 ) -> AsyncIterator[str]:
     """Translate audio chat output into Avalon's SSE protocol."""
     try:
@@ -145,6 +172,7 @@ async def stream_audio_response(
             chat_id,
             **({"think_mode": think_mode} if think_mode is not None else {}),
             **({"agent_key": agent_key} if agent_key is not None else {}),
+            **({"runtime_factory": runtime_factory, "model_key": model_key} if runtime_factory is not None else {}),
         ):
             if event.kind == "chat":
                 yield format_sse_event("chat", {"id": event.text})
@@ -174,13 +202,24 @@ async def stop_audio_recording(
         await service.abort_recording()
         raise HTTPException(status_code=409, detail=error_code)
 
+    call = get_audio_call_state()
+    model_key = request.model_key or (call.model_key if call.get_status().active else None)
+    try:
+        runtime_factory = audio_runtime_factory(model_key)
+    except Exception:
+        await service.abort_recording()
+        raise
+    if request.model_key is not None and call.get_status().active and call.get_status().chat_id == request.chat_id:
+        call.model_key = request.model_key
+        call.think_mode = request.think_mode
     messages = [message.model_dump() for message in request.messages]
     return StreamingResponse(
         stream_audio_response(
             service, messages, request.chat_id,
             get_audio_call_state().think_mode
-            if get_audio_call_state().get_status().active else request.think_mode,
+            if request.model_key is None and get_audio_call_state().get_status().active else request.think_mode,
             request.agent_key,
+            runtime_factory, model_key,
         ),
         media_type="text/event-stream",
     )
@@ -191,6 +230,8 @@ async def stream_dialog_response(
     messages: list[dict[str, str]],
     chat_id: int | None = None,
     think_mode: bool | None = None,
+    runtime_factory: Callable[[], Awaitable[OllamaRuntime]] | None = None,
+    model_key: str | None = None,
 ) -> AsyncIterator[str]:
     """Translate one automatic dialog turn into Avalon's SSE protocol."""
     try:
@@ -198,6 +239,7 @@ async def stream_dialog_response(
             messages,
             chat_id,
             **({"think_mode": think_mode} if think_mode is not None else {}),
+            **({"runtime_factory": runtime_factory, "model_key": model_key} if runtime_factory is not None else {}),
         ):
             if event.kind == "processing":
                 if get_audio_call_state().get_status().active:
@@ -233,12 +275,19 @@ async def create_dialog_turn(
     if error_code is not None:
         raise HTTPException(status_code=409, detail=error_code)
 
+    call = get_audio_call_state()
+    model_key = request.model_key or (call.model_key if call.get_status().active else None)
+    runtime_factory = audio_runtime_factory(model_key)
+    if request.model_key is not None and call.get_status().active and call.get_status().chat_id == request.chat_id:
+        call.model_key = request.model_key
+        call.think_mode = request.think_mode
     messages = [message.model_dump() for message in request.messages]
     return StreamingResponse(
         stream_dialog_response(
             service, messages, request.chat_id,
             get_audio_call_state().think_mode
-            if get_audio_call_state().get_status().active else request.think_mode,
+            if request.model_key is None and get_audio_call_state().get_status().active else request.think_mode,
+            runtime_factory, model_key,
         ),
         media_type="text/event-stream",
     )

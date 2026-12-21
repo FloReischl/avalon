@@ -131,6 +131,7 @@ class ChatRequest(BaseModel):
     chat_id: int | None = Field(default=None, gt=0)
     message: str = Field(min_length=1)
     agent_key: str | None = None
+    model_key: str | None = None
     think_mode: bool | None = Field(default=None, strict=True)
 
 
@@ -342,6 +343,7 @@ class AudioResponseRequest(BaseModel):
     messages: list[ConversationMessage] = Field(default_factory=list)
     think_mode: bool | None = Field(default=None, strict=True)
     agent_key: str | None = None
+    model_key: str | None = None
 
 
 class AudioCallStartRequest(BaseModel):
@@ -350,6 +352,7 @@ class AudioCallStartRequest(BaseModel):
     chat_id: int | None = Field(default=None, gt=0)
     agent_key: str = "default"
     think_mode: bool | None = Field(default=None, strict=True)
+    model_key: str | None = None
 
 
 class AudioCallStatusResponse(BaseModel):
