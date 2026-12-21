@@ -12,7 +12,7 @@ Diese Spezifikation beschreibt den im Refinement zuletzt vereinbarten Stand. Off
 
 ## Begriffe
 
-- **Main-Call:** ein Chat-Turn oder ein direkter Text-LLM-Aufruf.
+- **Main-Call:** ein Chat-Turn, ein direkter Text-LLM-Aufruf oder eine interne geplante Chat-Aufgabe.
 - **Alpha-Turn:** der Chat-Turn, in dem das Tool-Ergebnis erzeugt oder aus dem Cache zurückgegeben wird. Folge-Turns sind darauf folgende Chat-Turns desselben Threads, nicht einzelne Modellaufrufe im Tool-Loop.
 - **Detailinhalt:** der vollständige für ein einzelnes Ergebnis gespeicherte Tool-Inhalt. Bei `web.ai_fetch` ist das die vollständige von Tavily zurückgelieferte Ausgabe, nicht notwendigerweise die vollständige Webseite.
 - **Summary:** eine aus Chunks des Detailinhalts erzeugte strukturierte Verdichtung.
@@ -23,7 +23,7 @@ Diese Spezifikation beschreibt den im Refinement zuletzt vereinbarten Stand. Off
 
 ### Reihenfolge und Zuständigkeit
 
-Die Queue serialisiert die beiden Main-Call-Arten. Sie umfasst auch die LLM-Inferenzen für Content-Summary, Lead, bestehende Chat-Kompression und automatische Titelgenerierung. Sie ist lokal; eine externe Message-Queue ist nicht vorgesehen.
+Die Queue serialisiert Main-Calls, einschließlich interner geplanter Chat-Aufgaben. Geplante Aufgaben warten wie andere Main-Calls, bis laufende Deferred Operations abgeschlossen sind. Die Queue umfasst auch die LLM-Inferenzen für Content-Summary, Lead, bestehende Chat-Kompression und automatische Titelgenerierung. Sie ist lokal; eine externe Message-Queue ist nicht vorgesehen.
 
 1. Ein Main-Call wird eingereiht und erhält zur Ausführung seinen Modell- und Think-Kontext.
 2. Der Chat-Main-Call führt seinen vollständigen Tool-Loop aus. Ein Tool-Aufruf kann Deferred Operations registrieren, führt die Summary-Inferenz aber nicht innerhalb des MCP-Aufrufs aus.
@@ -35,7 +35,7 @@ Eine während des Tool-Calls registrierte Content-Summary steht vor der später 
 
 Sub-Inferenzen gehören zur Verarbeitungseinheit des auslösenden Main-Calls. Sie dürfen sich nicht als unabhängige Main-Calls hinter diesen einreihen und von ihm abgewartet werden: Das würde einen Deadlock verursachen. Die nachgelagerte Arbeit verwendet Modell und Think-Modus des auslösenden Requests. Die aktuellen Request-Verträge erlauben bei Chat und direktem LLM-Aufruf die Modellauswahl; ein explizit ausgewähltes Modell ist an die jeweilige Runtime gebunden.
 
-Trennt ein Client die Verbindung, während sein Main-Call wartet, wird der wartende Call entfernt. Ein laufender Chat-Turn wird bei Verbindungsabbruch abgebrochen. Die fachliche Behandlung bereits entstandener Ergebnisse und Deferred Operations in diesem Fall ist noch nicht festgelegt.
+Trennt ein Client die Verbindung, während sein Main-Call wartet, wird der wartende Call entfernt. Ein laufender Chat-Turn wird bei Verbindungsabbruch abgebrochen. Bereits gespeicherte Ergebnisse und registrierte Deferred Operations dürfen entweder fertiggestellt oder abgebrochen werden; die einfachere Umsetzung ist zu wählen.
 
 Es gibt keine allgemeine, einheitliche Fehlerbehandlung für alle Deferred Operations. Für die neuen Summary- und Lead-Aufgaben gelten die unten festgelegten Regeln.
 
@@ -43,17 +43,19 @@ Es gibt keine allgemeine, einheitliche Fehlerbehandlung für alle Deferred Opera
 
 ### Speicherung
 
-Tool-Ergebnisse werden dauerhaft unter `~/.avalon/storage/tool_calls/` gespeichert. Der ursprüngliche Entwurf sieht eine Tabelle `tool_call_results` mit mindestens interner ID, externer ID, Tool, Erstellungszeit, Länge, Datei-Referenzen, Lead und Summary vor. Das endgültige Schema für Suchen, Treffer, Thread-Zuordnungen und Dateien ist noch auszuarbeiten; der Entwurf ist kein fertig festgelegtes Schema.
+Tool-Ergebnisse werden dauerhaft unter `~/.avalon/storage/tool_calls/` gespeichert. Vorgesehen ist eine Tabelle `tool_call_results` mit interner ID, externer ID, Tool, Erstellungszeit, Länge und Datei-Referenzen. Die konkrete Ausgestaltung des Datenbankschemas, der Search-Treffer-Identität zwischen Suchläufen desselben Tools und der Thread-Zuordnung liegt bei der Implementierung und erfüllt die hier beschriebenen Verträge.
 
 Externe IDs kennzeichnen den Ergebnistyp beziehungsweise das Tool, beispielsweise `serp_123`, `ai_src_124`, `httpx_125` und `ai_ft_126`. Die interne Datenbank-ID und die externe ID sind getrennte Felder. Ein Search-Eintrag besitzt eine eigene ID und verweist auf die IDs seiner Einzeltreffer.
 
 Für `web.httpx_fetch` wird die ursprüngliche HTML-Seite als `.html` gespeichert und der extrahierte Markdown-Inhalt als `.md` daneben abgelegt. Für Text und bereits als Markdown vorliegende Inhalte sind `.txt` beziehungsweise `.md` vorgesehen. Die Markdown-Datei enthält den vollständigen gespeicherten Detailinhalt, bevor ein Inhalt für den Kontext begrenzt wird. PDF, DOCX und ODT sind nicht Bestandteil dieses Vorhabens.
 
+Summary und Lead werden als separate Markdown-Dateien neben dem Originalinhalt gespeichert: `<file-name> - summary.md` und `<file-name> - lead.md`.
+
 Die ursprüngliche URL bleibt unverändert gespeichert. Für Fetch-Ergebnisse wird vorerst kein Titel gespeichert; URL, Lead und Summary stehen zur Verfügung. Ein Search-Titel wird aus den Suchkriterien gebildet, zum Beispiel `Search results for ai development`.
 
 Ein Search-Eintrag enthält Tool, Suchkriterien, Zeitstempel und Referenzen auf seine Treffer. Einzeltreffer enthalten insbesondere URL und Titel. Rank und Snippet gehören zur jeweiligen Zuordnung von Suche und Treffer, weil sie sich zwischen Suchen unterscheiden können. Für jeden Treffer von `web.ai_search` werden Summary und Lead seines Snippets separat erzeugt.
 
-Search und Fetch sind unabhängige Ergebnisse: Dieselbe URL erzeugt keine gemeinsame ID und keine technische Verknüpfung zwischen ihnen. Auch die vier Tool-Caches sind voneinander getrennt. Wie Treffer mit derselben URL innerhalb verschiedener Suchläufe desselben Tools identifiziert werden, ist noch offen.
+Search und Fetch sind unabhängige Ergebnisse: Dieselbe URL erzeugt keine gemeinsame ID und keine technische Verknüpfung zwischen ihnen. Auch die vier Tool-Caches sind voneinander getrennt.
 
 ### Cache
 
@@ -87,7 +89,24 @@ Die Bereitstellung im Alpha-Turn erfolgt deterministisch in Python. Ein MCP-Call
 
 Die Fetch-Begrenzung beträgt initial 10.000 Zeichen und ist konfigurierbar. Bei `web.ai_fetch` gilt sie je zurückgegebener URL. Der vollständige Detailinhalt wird vor der Begrenzung gespeichert. Der Kontext enthält einen kurzen Hinweis, dass Details über `fetch_tool_call_result` abgerufen werden können.
 
-Bestehende technische Chat-Nachrichten für Web-Suchergebnisse und der vorhandene komprimierte Chat-Kontext müssen mit den neuen Regeln zusammenspielen: Der Kontext darf nicht zusätzlich unbegrenzt das alte vollständige Ergebnis enthalten. Thread-Zuordnung und Altersstufe müssen auch bei einem Cache-Hit im neuen Thread korrekt sein.
+Der vorhandene komprimierte Chat-Kontext muss mit den neuen Regeln zusammenspielen: Der Kontext darf nicht zusätzlich unbegrenzt vollständige Ergebnisse enthalten. Thread-Zuordnung und Altersstufe müssen auch bei einem Cache-Hit im neuen Thread korrekt sein. Es gibt keine bestehenden persistierten Daten, die für diese Umstellung migriert werden müssen.
+
+Die Tool-Ergebnisse werden im Kontext unter `<tool_call_results>` mit toolspezifischen Elementen dargestellt. Welche Elemente enthalten sind, richtet sich nach Tool und Alter gemäß der Tabelle; die folgende Darstellung illustriert die Struktur und legt keine zusätzlichen Inhalte für eine Altersstufe fest:
+
+```xml
+<tool_call_results>
+  <web_search>
+    <id>serp_id</id>
+    <lead>...</lead>
+    <summary>...</summary>
+  </web_search>
+  <httpx_fetch>
+    <url>http://temp.uri</url>
+    <content>...</content>
+    <summary>...</summary>
+  </httpx_fetch>
+</tool_call_results>
+```
 
 ## Chunking, Summary und Lead
 
@@ -99,9 +118,9 @@ lambda text: max(1, len(text) // 3)
 
 Für jeden neu erzeugten erfolgreichen Fetch beziehungsweise jedes Snippet eines neuen `web.ai_search`-Ergebnisses wird die Verarbeitung nach dem Main-Call registriert. Fetch-Cache-Hits und Search-Cache-Hits starten keine erneute Verarbeitung.
 
-Die Summary wird chunkweise erzeugt. Das Modell erhält die bisherige Summary und den aktuellen Chunk und liefert ein strukturiertes JSON-Ergebnis mit ergänzenden Stichpunkten. Die Beiträge sollen neue Informationen redundanzarm ergänzen und werden deterministisch angehängt. Sobald die Summary die konfigurierbare Grenze von initial **10.000 Zeichen** erreicht oder überschreitet, wird sie bei Bedarf anhand der gemeinsamen Backwalk-Regel gekürzt; weitere Chunks werden nicht verarbeitet.
+Die Summary wird chunkweise erzeugt. Das Modell erhält die bisherige Summary und den aktuellen Chunk und liefert als strukturiertes JSON eine einfache Liste von Strings mit den neuen Stichpunkten, beispielsweise `["neuer Stichpunkt"]`. Die Beiträge sollen neue Informationen redundanzarm ergänzen und werden deterministisch angehängt. Sobald die Summary die konfigurierbare Grenze von initial **10.000 Zeichen** erreicht oder überschreitet, wird sie bei Bedarf anhand der gemeinsamen Backwalk-Regel gekürzt; weitere Chunks werden nicht verarbeitet.
 
-Wenn die Summary höchstens 100 Wörter enthält, wird sie als Lead verwendet. Andernfalls erzeugt das LLM aus der Summary einen Lead mit höchstens 100 Wörtern als strukturiertes JSON. Die konkreten JSON-Schemas sind noch festzulegen.
+Wenn die Summary höchstens 100 Wörter enthält, wird sie als Lead verwendet. Andernfalls erzeugt das LLM aus der Summary einen Lead mit höchstens 100 Wörtern als strukturiertes JSON.
 
 ### Wiederholungen und Fallbacks
 
@@ -134,7 +153,7 @@ Der Standardwert für `max_characters` und die Begrenzung des Fetch-Detailinhalt
 - `OllamaRuntime` zählt aktive Inferenzen für den Modellwechsel, serialisiert sie aber nicht. Modellgebundene Runtimes existieren bereits für beide Main-Call-Arten bei expliziter Modellauswahl.
 - `WebContentService` extrahiert HTML bereits mit Trafilatura und kürzt derzeit auf 20.000 Zeichen; der vollständige Originalinhalt und das vollständige Markdown müssen vor der neuen Kontextbegrenzung gespeichert werden.
 - `web.ai_fetch` übergibt URL-Liste und Query an Tavily mit `chunks_per_source=3`. Das Ergebnis kann daher queryabhängig und ein Ausschnitt sein.
-- Die bestehende Queue des `ScheduledTaskScheduler` ist keine zentrale Inferenz-Queue. Interne geplante Chat-Aufgaben nutzen ebenfalls `ChatService.execute_task`; ihre Einordnung in die neue globale Reihenfolge ist noch zu klären.
+- Die bestehende Queue des `ScheduledTaskScheduler` ist keine zentrale Inferenz-Queue. Interne geplante Chat-Aufgaben nutzen ebenfalls `ChatService.execute_task` und werden wie Main-Calls in die neue globale Reihenfolge eingeordnet.
 - `web.httpx_fetch` und `web.ai_fetch` liefern derzeit keinen Titel in ihren Response-Modellen. Diese Spezifikation verlangt vorerst keinen Fetch-Titel.
 
 ## Akzeptanz und Prüfung
@@ -150,11 +169,8 @@ Der Standardwert für `max_characters` und die Begrenzung des Fetch-Detailinhalt
 
 ## Offene Punkte vor Implementierungsfreigabe
 
-1. Einordnung interner geplanter Chat-Aufgaben und direkter MCP-Aufrufe außerhalb eines Chat-Turns in Queue und Deferred-Verarbeitung.
-2. Umgang mit bereits gespeicherten Ergebnissen und registrierten Deferred Operations, wenn ein laufender Chat-Turn abgebrochen wird.
-3. Konkretes Datenbankschema, Search-Treffer-Identität zwischen Suchläufen desselben Tools und die Struktur der Thread-Zuordnung.
-4. Konkrete JSON-Schemas für Summary und Lead sowie das Textfeld der MCP-Antwort.
-5. Behandlung bestehender gespeicherter technischer Web-Search-Nachrichten beim Übergang auf die neue Kontextdarstellung.
+1. Einordnung direkter MCP-Aufrufe außerhalb eines Chat-Turns in Queue und Deferred-Verarbeitung.
+2. Konkretes JSON-Schema für den Lead und Name des Textfelds der MCP-Antwort.
 
 ## Nicht im Umfang
 
