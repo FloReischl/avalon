@@ -6,6 +6,7 @@ from avalon.backend.api.routes.chats import get_chat_repository
 from avalon.shared.api_schemas import AgentResponse
 from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.state import get_avalon_state
+from avalon.backend.tts.base import DEFAULT_VOICE
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -29,5 +30,6 @@ def list_agents(
             portrait_url=f"/api/v1/assets/portraits/agents/{agent.key}",
             persona=configured.persona,
             instructions=configured.instructions,
+            voice=configured.audio.voice if configured.audio else DEFAULT_VOICE
         ))
     return result

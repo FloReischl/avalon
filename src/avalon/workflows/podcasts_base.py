@@ -83,5 +83,6 @@ async def start_creation(workflow_config: dict, *, debug_mode: bool = False) -> 
 
                 clean_title = title.replace("/", "-").replace("\0", "")
                 output_file = Path.home() / "Music/Avalon/podcasts" / f"{now:%Y-%m-%d} - {clean_title}.mp3"
-                await workflow.mcp.content.create_audio(content=spoken, output_file=str(output_file), voice="carina")
+                voice = (await workflow.get_agent()).voice
+                await workflow.mcp.content.create_audio(content=spoken, output_file=str(output_file), voice=voice)
 

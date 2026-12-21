@@ -82,6 +82,7 @@ class AgentResponse(BaseModel):
     portrait_url: str
     persona: str
     instructions: str
+    voice: str
 
 
 class ScheduledTaskRequest(BaseModel):
