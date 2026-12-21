@@ -1,6 +1,6 @@
 # Tool-Call-Persistenz, Kontext und Inferenz-Queue
 
-Status: Entwurf aus dem Refinement; Freigabe und Implementierung offen
+Status: Spezifikation finalisiert; Implementierungsfreigabe und Abnahme offen
 
 ## Ziel und Geltungsbereich
 
@@ -8,7 +8,7 @@ Avalon speichert ausgewählte Web-Tool-Ergebnisse dauerhaft und stellt sie im Ch
 
 Das Vorhaben umfasst zunächst ausschließlich `web.httpx_fetch`, `web.ai_fetch`, `web.serp_search` und `web.ai_search`. Andere Tools werden nicht durch diese Regeln erfasst. Eine lokale Queue koordiniert Text-LLM-Hauptaufrufe und ihre nachgelagerten Inferenzen. Audio wird separat betrachtet.
 
-Diese Spezifikation beschreibt den im Refinement zuletzt vereinbarten Stand. Offene Entscheidungen stehen ausdrücklich am Ende; frühere, davon abweichende Gesprächsstände gelten nicht.
+Diese Spezifikation beschreibt den im Refinement zuletzt vereinbarten Stand; frühere, davon abweichende Gesprächsstände gelten nicht.
 
 ## Begriffe
 
@@ -143,7 +143,7 @@ Neue MCP-Capability:
 fetch_tool_call_result(id, offset_characters=0, max_characters=10000)
 ```
 
-Die Funktion liest den Inhalt der zugehörigen Markdown-Datei und liefert den angeforderten Text sowie mindestens `total_length`, `offset_characters`, `returned_characters`, `has_more` und `next_offset`. Die Offsets und Längen beziehen sich auf Zeichen. Der tatsächliche zurückgegebene Ausschnitt und `next_offset` müssen so zusammenpassen, dass das anschließende Lesen ohne Lücke oder Wiederholung möglich ist.
+Die Funktion liest den Inhalt der zugehörigen Markdown-Datei und liefert den angeforderten Text im Feld `content` sowie mindestens `total_length`, `offset_characters`, `returned_characters`, `has_more` und `next_offset`. Die Offsets und Längen beziehen sich auf Zeichen. Der tatsächliche zurückgegebene Ausschnitt und `next_offset` müssen so zusammenpassen, dass das anschließende Lesen ohne Lücke oder Wiederholung möglich ist.
 
 Der Standardwert für `max_characters` und die Begrenzung des Fetch-Detailinhalts im Kontext verwenden denselben konfigurierbaren Wert, initial 10.000 Zeichen. Die Summary-Grenze ist separat konfigurierbar und ebenfalls initial 10.000 Zeichen.
 
@@ -168,10 +168,6 @@ Der Standardwert für `max_characters` und die Begrenzung des Fetch-Detailinhalt
 - Tests prüfen Chunking-Konfiguration, deterministisches Anhängen, Abbruch an der Summary-Grenze, JSON-Ergebnisse, 100-Wörter-Lead-Regel, die zwei Wiederholungen, beide Fallbacks und Logs einschließlich Stacktrace.
 - Tests prüfen zeichenbasierte Pagination, tatsächliche Offsets, Backwalk bis maximal 20 %, harten Schnitt und die gemeinsame Konfiguration für Kontext und MCP-Abruf.
 - Relevante bestehende Tests für Chat, Tool-Loop, MCP, Autorisierung, Chat-Kompression, Modellwahl und direkten LLM-Endpunkt bleiben erfolgreich. Konkrete HITL-Ausführung und Abnahme bleiben Flo vorbehalten.
-
-## Offene Punkte vor Implementierungsfreigabe
-
-- Name des Textfelds der MCP-Antwort.
 
 ## Nicht im Umfang
 
