@@ -80,16 +80,20 @@ async def set_llm(request: SetLlmRequest) -> LlmStatusResponse:
 @router.post("/text", response_model=LlmTextResponse)
 async def generate_text(request: LlmTextRequest) -> LlmTextResponse:
     """Run non-streaming text inference without chat state or persistence."""
-    if request.model_key is not None:
-        await set_llm(SetLlmRequest(key=request.model_key))
-
     messages = [
         {"role": message.role, "content": message.content}
         for message in request.messages
     ]
 
     try:
-        content = await OllamaRuntime().generate_text_messages(
+        runtime = OllamaRuntime()
+        if request.model_key is not None:
+            model = get_avalon_state().get_llm(request.model_key)
+            if model is None:
+                raise HTTPException(status_code=400, detail=f"Unknown LLM: '{request.model_key}'.")
+            think_support = await runtime.get_think_support(model)
+            runtime = OllamaRuntime(model=model, think_support=think_support, use_model_think_default=False)
+        content = await runtime.generate_text_messages(
             messages, think_mode=request.think_mode, output_json_schema=request.output_json_schema
         )
     except RuntimeError as exc:

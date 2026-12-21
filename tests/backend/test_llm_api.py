@@ -110,7 +110,7 @@ class FakeLlmState:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("model_key, expected_key", [(None, "default"), ("qwen", "qwen")])
-async def test_text_inference_selects_requested_model_before_generation(
+async def test_text_inference_uses_requested_model_without_changing_global_selection(
     monkeypatch: pytest.MonkeyPatch, model_key: str | None, expected_key: str,
 ) -> None:
     state = FakeLlmState()
@@ -118,11 +118,14 @@ async def test_text_inference_selects_requested_model_before_generation(
     events = []
 
     async def get_think_support(self, model):
-        events.append(("switch", model.key))
+        events.append(("capabilities", model.key))
         return True
 
     async def generate(self, messages, *, think_mode=None, output_json_schema=None):
-        events.append(("inference", state.current_llm.key))
+        events.append(("inference", self._model.key if self._model else state.current_llm.key))
+        if self._model:
+            assert self._think_parameter(False) == {"think": False}
+            assert self._think_parameter(None) == {}
         return "answer"
 
     monkeypatch.setattr(llm.OllamaRuntime, "get_think_support", get_think_support)
@@ -132,7 +135,8 @@ async def test_text_inference_selects_requested_model_before_generation(
     ))
 
     assert result.content == "answer"
-    assert events == ([('switch', 'qwen')] if model_key else []) + [("inference", expected_key)]
+    assert events == ([("capabilities", "qwen")] if model_key else []) + [("inference", expected_key)]
+    assert state.current_llm.key == "default"
 
 
 @pytest.mark.asyncio
@@ -157,15 +161,23 @@ async def test_text_inference_rejects_unknown_model_before_generation(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_text_inference_rejects_model_switch_during_inference(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_text_inference_uses_selected_model_during_other_inference(monkeypatch: pytest.MonkeyPatch) -> None:
     state = FakeLlmState()
     state.llm_inference_active = True
     monkeypatch.setattr(llm, "get_avalon_state", lambda: state)
-    with pytest.raises(HTTPException) as exc_info:
-        await llm.generate_text(LlmTextRequest(
-            messages=[LlmTextMessage(role="user", content="Hello")], model_key="qwen",
-        ))
-    assert exc_info.value.status_code == 409
+    async def get_think_support(self, model):
+        return False
+
+    async def generate(self, messages, *, think_mode=None, output_json_schema=None):
+        assert self._model.key == "qwen"
+        return "answer"
+
+    monkeypatch.setattr(llm.OllamaRuntime, "get_think_support", get_think_support)
+    monkeypatch.setattr(llm.OllamaRuntime, "generate_text_messages", generate)
+    result = await llm.generate_text(LlmTextRequest(
+        messages=[LlmTextMessage(role="user", content="Hello")], model_key="qwen",
+    ))
+    assert result.content == "answer"
     assert state.current_llm.key == "default"
 
 
