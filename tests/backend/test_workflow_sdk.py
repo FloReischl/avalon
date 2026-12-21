@@ -159,7 +159,7 @@ def test_llm_loads_agent_once_and_preserves_overrides() -> None:
 
     async def run():
         try:
-            assert await client.llm("Explicit", persona=None, instructions="Custom", output_json_schema={"type": "object"}) == "Answer"
+            assert await client.llm("Explicit", persona=None, instructions="Custom", output_json_schema={"type": "object"}, model_key="qwen") == "Answer"
             get_all.assert_not_awaited()
             assert await client.llm("Question") == "Answer"
             assert await client.llm("Again", persona="Other") == "Answer"
@@ -170,7 +170,9 @@ def test_llm_loads_agent_once_and_preserves_overrides() -> None:
     asyncio.run(run())
     get_all.assert_awaited_once_with(timeout=3600)
     assert generate.await_args_list[0].args[0].output_json_schema == {"type": "object"}
+    assert generate.await_args_list[0].args[0].model_key == "qwen"
     assert generate.await_args_list[1].args[0].output_json_schema is None
+    assert generate.await_args_list[1].args[0].model_key is None
     messages = [call.args[0].messages for call in generate.await_args_list]
     assert [(m.role, m.content) for m in messages[0]] == [
         ("system", "Custom"), ("user", "Explicit")

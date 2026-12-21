@@ -128,6 +128,7 @@ class AvalonWorkflowClient:
         instructions: Optional[str] | Any = DEFAULT,
         context: Optional[str] | Any = DEFAULT,
         output_json_schema: dict[str, object] | None = None,
+        model_key: str | None = None,
     ) -> str:
         messages: list[dict[str, str]] = []
 
@@ -152,7 +153,7 @@ class AvalonWorkflowClient:
         messages.append({"role": "user", "content": prompt})
 
         response = await self._avalon.api.llm.generate_text(
-            LlmTextRequest(messages=[LlmTextMessage.model_validate(message) for message in messages], output_json_schema=output_json_schema),
+            LlmTextRequest(messages=[LlmTextMessage.model_validate(message) for message in messages], output_json_schema=output_json_schema, model_key=model_key),
             timeout=self._timeout,
         )
         if not response.content:

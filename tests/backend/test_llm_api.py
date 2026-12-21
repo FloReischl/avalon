@@ -109,6 +109,67 @@ class FakeLlmState:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("model_key, expected_key", [(None, "default"), ("qwen", "qwen")])
+async def test_text_inference_selects_requested_model_before_generation(
+    monkeypatch: pytest.MonkeyPatch, model_key: str | None, expected_key: str,
+) -> None:
+    state = FakeLlmState()
+    monkeypatch.setattr(llm, "get_avalon_state", lambda: state)
+    events = []
+
+    async def get_think_support(self, model):
+        events.append(("switch", model.key))
+        return True
+
+    async def generate(self, messages, *, think_mode=None, output_json_schema=None):
+        events.append(("inference", state.current_llm.key))
+        return "answer"
+
+    monkeypatch.setattr(llm.OllamaRuntime, "get_think_support", get_think_support)
+    monkeypatch.setattr(llm.OllamaRuntime, "generate_text_messages", generate)
+    result = await llm.generate_text(LlmTextRequest(
+        messages=[LlmTextMessage(role="user", content="Hello")], model_key=model_key,
+    ))
+
+    assert result.content == "answer"
+    assert events == ([('switch', 'qwen')] if model_key else []) + [("inference", expected_key)]
+
+
+@pytest.mark.asyncio
+async def test_text_inference_rejects_unknown_model_before_generation(monkeypatch: pytest.MonkeyPatch) -> None:
+    state = FakeLlmState()
+    monkeypatch.setattr(llm, "get_avalon_state", lambda: state)
+    generated = False
+
+    async def generate(self, messages, *, think_mode=None, output_json_schema=None):
+        nonlocal generated
+        generated = True
+        return "answer"
+
+    monkeypatch.setattr(llm.OllamaRuntime, "generate_text_messages", generate)
+    with pytest.raises(HTTPException) as exc_info:
+        await llm.generate_text(LlmTextRequest(
+            messages=[LlmTextMessage(role="user", content="Hello")], model_key="unknown",
+        ))
+    assert exc_info.value.status_code == 400
+    assert state.current_llm.key == "default"
+    assert not generated
+
+
+@pytest.mark.asyncio
+async def test_text_inference_rejects_model_switch_during_inference(monkeypatch: pytest.MonkeyPatch) -> None:
+    state = FakeLlmState()
+    state.llm_inference_active = True
+    monkeypatch.setattr(llm, "get_avalon_state", lambda: state)
+    with pytest.raises(HTTPException) as exc_info:
+        await llm.generate_text(LlmTextRequest(
+            messages=[LlmTextMessage(role="user", content="Hello")], model_key="qwen",
+        ))
+    assert exc_info.value.status_code == 409
+    assert state.current_llm.key == "default"
+
+
+@pytest.mark.asyncio
 async def test_reading_model_capabilities_does_not_change_active_model(monkeypatch: pytest.MonkeyPatch) -> None:
     state = FakeLlmState()
     monkeypatch.setattr(llm, "get_avalon_state", lambda: state)

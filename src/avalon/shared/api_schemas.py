@@ -218,6 +218,7 @@ class LlmTextRequest(BaseModel):
     """Stateless non-streaming text inference request."""
 
     messages: list[LlmTextMessage] = Field(min_length=1)
+    model_key: str | None = Field(default=None, min_length=1)
     think_mode: bool | None = Field(default=None, strict=True)
     output_json_schema: dict[str, object] | None = Field(
         default=None,

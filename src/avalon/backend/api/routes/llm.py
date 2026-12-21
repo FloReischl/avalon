@@ -80,6 +80,9 @@ async def set_llm(request: SetLlmRequest) -> LlmStatusResponse:
 @router.post("/text", response_model=LlmTextResponse)
 async def generate_text(request: LlmTextRequest) -> LlmTextResponse:
     """Run non-streaming text inference without chat state or persistence."""
+    if request.model_key is not None:
+        await set_llm(SetLlmRequest(key=request.model_key))
+
     messages = [
         {"role": message.role, "content": message.content}
         for message in request.messages
