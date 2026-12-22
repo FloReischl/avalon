@@ -173,8 +173,8 @@ class FasterQwen3TextToSpeech:
                 async for audio in stream:
                     emitted = True
                     yield audio
-        except Exception:
-            logger.exception("Qwen TTS synthesis failed")
+        except Exception as exc:
+            logger.warning("Qwen TTS synthesis failed; restarting container: %s: %s", type(exc).__name__, exc)
             try:
                 await self._docker("/usr/bin/docker", "restart", _CONTAINER_NAME)
                 await self._wait_until_ready()

@@ -104,7 +104,7 @@ async def test_removes_emojis_before_synthesis(monkeypatch: pytest.MonkeyPatch) 
 
 
 @pytest.mark.asyncio
-async def test_retry_restarts_only_failed_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_retry_restarts_only_failed_chunk(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     engine = FasterQwen3TextToSpeech(host="127.0.0.1", port=8000)
     calls = []
 
@@ -128,6 +128,10 @@ async def test_retry_restarts_only_failed_chunk(monkeypatch: pytest.MonkeyPatch)
     assert calls.count(("a" * 2000, "josie")) == 1
     assert calls.count(("b" * 100, "josie")) == 2
     assert calls.count(("/usr/bin/docker", "restart", "avalon-faster-qwen3-tts")) == 1
+    assert len(caplog.records) == 1
+    assert caplog.records[0].levelname == "WARNING"
+    assert "RuntimeError: failed" in caplog.records[0].getMessage()
+    assert caplog.records[0].exc_info is None
 
 
 @pytest.mark.asyncio
@@ -149,7 +153,9 @@ async def test_second_failure_is_logged_and_reraised(monkeypatch: pytest.MonkeyP
     with pytest.raises(RuntimeError) as raised:
         [chunk async for chunk in engine._synthesize_with_retry("Hallo", "josie")]
     assert raised.value is second
-    assert "Qwen TTS synthesis failed" in caplog.text
+    assert [record.levelname for record in caplog.records] == ["WARNING", "ERROR"]
+    assert caplog.records[0].exc_info is None
+    assert caplog.records[1].exc_info[1] is second
 
 
 @pytest.mark.asyncio
