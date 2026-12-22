@@ -51,3 +51,47 @@ For details regarding optional external integrations and Google OAuth 2.0 scope 
 Avalon is an active, non-commercial software engineering project serving as a reference architecture for local-first agentic systems. There is no public hosted service or commercial offering.
 
 For technical inquiries or questions regarding OAuth integrations, please contact the maintainer via the support address listed on the Google OAuth consent screen.
+
+---
+
+## Screenshots
+
+**Chat Window**
+
+![Chat Window](./docs/readme/screenshot2.png)
+
+**LLM Multiplexing (Free Model Choice)**
+
+![Model Choice](docs/readme/model-choose.png)
+
+`models.yaml`
+
+```yaml
+ollama_servers:
+- key: xyz1
+  base_url: http://1.2.3.4:8000
+  models:
+  - key: default
+    model: gemma4:12b
+    num_ctx: 32768
+    tool_support: true
+    long_term_memory: true
+    think_mode: false
+- key: xyz1
+  base_url: http://1.2.3.5:8000
+  models:
+  - key: bonsai-ternary-qwen3.8:27b
+    model: prism-ml/Ternary-Bonsai-2.5-27B-GGUF:Q2_0
+    num_ctx: 32768
+    tool_support: true
+    long_term_memory: true
+    think_mode: true
+```
+
+**Custom Companions**
+
+![Companion](./docs/readme/companion.png)
+
+**Scheduled Tasks**
+
+![Management Tasks](docs/readme/management-tasks.png)
