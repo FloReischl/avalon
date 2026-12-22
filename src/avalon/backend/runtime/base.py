@@ -20,6 +20,7 @@ class ModelRuntime(Protocol):
         messages: list[dict[str, str]],
         *,
         think_mode: bool | None = None,
+        output_json_schema: dict[str, object] | None = None,
     ) -> str:
         ...
 

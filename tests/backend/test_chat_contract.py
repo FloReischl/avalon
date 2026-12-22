@@ -22,6 +22,7 @@ from avalon.backend.services.chat import (
     ChatTurn,
 )
 from avalon.backend.services.chat_operations import ChatOperationRegistry
+from avalon.backend.services.inference_queue import InferenceTurn, current_inference_turn
 
 
 class FakeChatService:
@@ -148,14 +149,21 @@ async def test_chat_service_uses_requested_model_without_changing_global_state(m
     monkeypatch.setattr(chat_route, "build_command_registry", lambda state, repository: object())
     monkeypatch.setattr(chat_route.OllamaRuntime, "get_think_support", supports_thinking)
     factory = chat_route.get_chat_service(ChatRequest(message="hello", model_key="selected", think_mode=False))
-    service = await anext(factory)
-    assert service._runtime._model is selected
-    assert service._runtime._think_parameter(False) == {"think": False}
-    assert service._runtime._think_parameter(None) == {}
-    assert service._model_key_provider() == "selected"
-    assert service._tool_runner is not None
-    assert state.current_llm is default
-    await factory.aclose()
+    turn = InferenceTurn("turn")
+    token = current_inference_turn.set(turn)
+    try:
+        service = await anext(factory)
+        assert service._runtime._model is selected
+        assert service._runtime._think_parameter(False) == {"think": False}
+        assert service._runtime._think_parameter(None) == {}
+        assert service._model_key_provider() == "selected"
+        assert service._tool_runner is not None
+        assert state.current_llm is default
+        assert turn.runtime is service._runtime
+        assert turn.think_mode is False
+        await factory.aclose()
+    finally:
+        current_inference_turn.reset(token)
 
 
 def post_chat(

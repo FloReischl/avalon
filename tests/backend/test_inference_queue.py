@@ -148,9 +148,13 @@ async def test_cancelled_running_chat_releases_queue(monkeypatch):
     await incoming.put({"type": "http.request", "body": b"{}"})
     started = asyncio.Event()
     stopped = asyncio.Event()
+    deferred_finished = asyncio.Event()
 
     async def app(scope, receive, send):
         await receive()
+        async def deferred():
+            deferred_finished.set()
+        current_inference_turn.get().defer(deferred)
         started.set()
         try:
             await asyncio.Event().wait()
@@ -166,6 +170,7 @@ async def test_cancelled_running_chat_releases_queue(monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         await request
     assert stopped.is_set()
+    assert deferred_finished.is_set()
     turn, owner = await asyncio.wait_for(queue.acquire(), 1)
     queue.release(turn, owner)
 
@@ -289,5 +294,26 @@ async def test_direct_mcp_response_precedes_deferred_work(monkeypatch):
     }
     await AgentBearerMiddleware(app)(scope, None, send)
     assert events == ["response", "deferred"]
+    turn, owner = await asyncio.wait_for(queue.acquire(), 1)
+    queue.release(turn, owner)
+
+
+@pytest.mark.asyncio
+async def test_failed_mcp_call_completes_registered_work_and_releases_queue(monkeypatch):
+    queue = InferenceQueue()
+    monkeypatch.setattr(mcp_server_module, "inference_queue", queue)
+    completed = []
+    server = AuthorizedMcpServer("test")
+
+    async def capability(name, arguments, context):
+        async def deferred():
+            completed.append("done")
+        current_inference_turn.get().defer(deferred)
+        raise RuntimeError("tool failed")
+
+    monkeypatch.setattr(server, "_call_tool_authorized", capability)
+    with pytest.raises(RuntimeError, match="tool failed"):
+        await server.call_tool("web.httpx_fetch", {})
+    assert completed == ["done"]
     turn, owner = await asyncio.wait_for(queue.acquire(), 1)
     queue.release(turn, owner)

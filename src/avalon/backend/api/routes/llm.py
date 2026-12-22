@@ -17,6 +17,7 @@ from avalon.backend.commands.llm_set import (
     UnknownLlmError,
 )
 from avalon.backend.runtime.ollama import OllamaRuntime
+from avalon.backend.services.inference_queue import current_inference_turn
 from avalon.backend.state import get_avalon_state
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,17 @@ async def generate_text(request: LlmTextRequest) -> LlmTextResponse:
                 raise HTTPException(status_code=400, detail=f"Unknown LLM: '{request.model_key}'.")
             think_support = await runtime.get_think_support(model)
             runtime = OllamaRuntime(model=model, think_support=think_support, use_model_think_default=False)
+        turn = current_inference_turn.get()
+        if turn is not None and turn.runtime is None:
+            if request.model_key is None:
+                state = get_avalon_state()
+                turn.runtime = OllamaRuntime(
+                    model=state.current_llm, think_support=state.think_support,
+                    use_model_think_default=False,
+                )
+            else:
+                turn.runtime = runtime
+            turn.think_mode = request.think_mode
         content = await runtime.generate_text_messages(
             messages, think_mode=request.think_mode, output_json_schema=request.output_json_schema
         )

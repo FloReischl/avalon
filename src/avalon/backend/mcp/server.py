@@ -39,6 +39,7 @@ from avalon.backend.mail.manager import MailProviderManager
 from avalon.backend.state import get_avalon_state
 from avalon.backend.services.memories import MemoryService
 from avalon.backend.services.recall_memory import RecallMemoryService
+from avalon.backend.services.tool_summary import ToolSummaryService
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,12 @@ class AuthorizedMcpServer(MCPServer):
         turn, owner = await inference_queue.acquire(invocation_id)
         token = current_inference_turn.set(turn)
         try:
-            result = await self._call_tool_authorized(name, arguments, context)
+            try:
+                result = await self._call_tool_authorized(name, arguments, context)
+            except BaseException:
+                if owner:
+                    await turn.finish()
+                raise
             if owner:
                 completed_turns = request.scope.get("avalon.completed_mcp_turns") if request is not None else None
                 if completed_turns is None:
@@ -227,6 +233,7 @@ def create_mcp_server(
     web_content_service: WebContentService,
     tavily_news_service: TavilyNewsService | None = None,
     tool_results: ToolCallRepository | None = None,
+    tool_summary: ToolSummaryService | None = None,
 ) -> MCPServer:
     """Create the MCP server mounted by the FastAPI backend."""
     mcp = AuthorizedMcpServer("Avalon Backend")
@@ -240,6 +247,7 @@ def create_mcp_server(
         web_content_service,
         tavily_news_service or TavilyNewsService(),
         tool_results=tool_results,
+        tool_summary=tool_summary,
     )
     register_workflow_tools(mcp, workflow_service or WorkflowService())
     register_content_tools(mcp, audio_creation_service or AudioCreationService())

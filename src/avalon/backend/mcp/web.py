@@ -14,6 +14,7 @@ from avalon.backend.services.tavily_web import TavilyWebService
 from avalon.backend.persistence.tool_call_repository import ToolCallRepository, cache_key, normalize_cache_url
 from avalon.backend.mcp.security import current_agent_id
 from avalon.backend.services.inference_queue import current_inference_turn
+from avalon.backend.services.tool_summary import ToolSummaryService
 from avalon.shared.service_models import (
     AiWebContentResponse,
     AiWebSearchResponse,
@@ -34,6 +35,7 @@ def register_web_tools(
     tavily_news_service: TavilyNewsService | None = None,
     tavily_web_service: TavilyWebService | None = None,
     tool_results: ToolCallRepository | None = None,
+    tool_summary: ToolSummaryService | None = None,
 ) -> None:
     """Register web tools that delegate to application services."""
     tavily_news_service = tavily_news_service or TavilyNewsService()
@@ -53,6 +55,13 @@ def register_web_tools(
             tool_results.associate(
                 execution["chat_id"], result.id, invocation_id, current_agent_id.get()
             )
+
+    def defer_summary(result) -> None:
+        if tool_summary is not None:
+            turn = current_inference_turn.get()
+            if turn is None:
+                raise RuntimeError("Tool summary requires an inference queue turn")
+            tool_summary.defer(result, turn)
 
     @mcp.tool(name="web.serp_search")
     async def search(
@@ -100,6 +109,7 @@ def register_web_tools(
             return await content_service.get_content(url)
         key = cache_key("web.httpx_fetch", {"url": normalize_cache_url(url)})
         result = tool_results.find_cached("web.httpx_fetch", key)
+        created = result is None
         if result is None:
             full, original, extension = await content_service.get_full_content(url)
             result = tool_results.save_fetch(
@@ -107,6 +117,8 @@ def register_web_tools(
                 requested_url=url,
             )
         associate(ctx, result)
+        if created:
+            defer_summary(result)
         content = tool_results.fetch_markdown(result)
         return WebContentResponse(
             id=result.ext_id, url=result.url, content=content[:content_service._MAX_CONTENT_CHARS],
@@ -128,6 +140,7 @@ def register_web_tools(
         }
         key = cache_key("web.ai_search", criteria)
         result = tool_results.find_cached("web.ai_search", key)
+        created = result is None
         if result is None:
             hits = tavily_web_service.search(query, max_results, include_domains, exclude_domains)
             result = tool_results.save_search(
@@ -136,6 +149,9 @@ def register_web_tools(
             )
         associate(ctx, result)
         hits = tool_results.search_hits(result.id)
+        if created:
+            for hit in hits:
+                defer_summary(hit)
         return AiWebSearchResponse(
             id=result.ext_id, tool=result.tool, query=query,
             timestamp=result.created_at.isoformat() + "Z",
@@ -154,6 +170,7 @@ def register_web_tools(
             return tavily_web_service.get_content(urls, query)
         results = {}
         missing = {}
+        created_ids = set()
         for url in urls:
             key = cache_key("web.ai_fetch", {"url": normalize_cache_url(url), "query": query})
             result = tool_results.find_cached("web.ai_fetch", key)
@@ -164,12 +181,17 @@ def register_web_tools(
         if missing:
             for content in tavily_web_service.get_content(list(missing.values()), query):
                 key = cache_key("web.ai_fetch", {"url": normalize_cache_url(content.url), "query": query})
-                results[key] = tool_results.save_fetch("web.ai_fetch", key, content.url, content.content)
+                result = tool_results.save_fetch("web.ai_fetch", key, content.url, content.content)
+                results[key] = result
+                created_ids.add(result.id)
         output = []
         for url in urls:
             key = cache_key("web.ai_fetch", {"url": normalize_cache_url(url), "query": query})
             result = results[key]
             associate(ctx, result)
+            if result.id in created_ids:
+                defer_summary(result)
+                created_ids.remove(result.id)
             output.append(AiWebContentResponse(
                 id=result.ext_id, url=result.url, content=tool_results.fetch_markdown(result),
             ))

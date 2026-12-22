@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from uuid import uuid4
+from avalon.backend.runtime.base import ModelRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,8 @@ logger = logging.getLogger(__name__)
 class InferenceTurn:
     invocation_id: str
     deferred: deque[Callable[[], Awaitable[None]]] = field(default_factory=deque)
+    runtime: ModelRuntime | None = None
+    think_mode: bool | None = None
 
     def defer(self, operation: Callable[[], Awaitable[None]]) -> None:
         self.deferred.append(operation)

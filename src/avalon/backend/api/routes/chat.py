@@ -28,6 +28,7 @@ from avalon.backend.services.chat import (
 from avalon.backend.mcp.client import HttpMcpToolClient
 from avalon.backend.services.tool_runner import ToolRunner
 from avalon.backend.services.chat_operations import ChatOperation, chat_operations
+from avalon.backend.services.inference_queue import current_inference_turn
 from avalon.backend.state import get_avalon_state
 from avalon.backend.state import get_audio_call_state
 
@@ -48,6 +49,10 @@ async def get_chat_service(request: ChatRequest):
             raise HTTPException(status_code=400, detail=f"Unknown LLM: '{request.model_key}'.")
         think_support = await OllamaRuntime().get_think_support(model) if request.model_key is not None else state.think_support
         runtime = OllamaRuntime(model=model, think_support=think_support, use_model_think_default=False)
+        turn = current_inference_turn.get()
+        if turn is not None:
+            turn.runtime = runtime
+            turn.think_mode = request.think_mode
         tool_runner = (
             ToolRunner(runtime, HttpMcpToolClient, repository)
             if model.tool_support

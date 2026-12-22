@@ -18,6 +18,10 @@ class Settings:
     context_compression_chars_per_token: int = 3
     context_compression_protected_roundtrips: int = 2
     context_compression_max_attempts: int = 3
+    tool_summary_chunk_tokens: int = 3000
+    tool_summary_max_chars: int = 10000
+    tool_result_max_chars: int = 10000
+    tool_result_backwalk_fraction: float = 0.2
     tts_engine: str = "faster_qwen3_tts"
 
 

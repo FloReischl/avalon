@@ -22,6 +22,7 @@ from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.workflow_execution_repository import WorkflowExecutionRepository
 from avalon.backend.persistence.web_read_history_repository import WebReadHistoryRepository
 from avalon.backend.persistence.tool_call_repository import ToolCallRepository
+from avalon.backend.services.tool_summary import ToolSummaryService
 from avalon.backend.persistence.scheduled_task_repository import ScheduledTaskRepository
 from avalon.backend.services.web_search import WebSearchService
 from avalon.backend.services.web_content import WebContentService
@@ -252,13 +253,15 @@ class InferenceQueueMiddleware:
         token = current_inference_turn.set(turn)
         try:
             await self.app(scope, queued_receive, send)
-            if owner:
-                await turn.finish()
         finally:
-            current_inference_turn.reset(token)
-            inference_queue.release(turn, owner)
-            disconnect.cancel()
-            await asyncio.gather(disconnect, return_exceptions=True)
+            try:
+                if owner:
+                    await turn.finish()
+            finally:
+                current_inference_turn.reset(token)
+                inference_queue.release(turn, owner)
+                disconnect.cancel()
+                await asyncio.gather(disconnect, return_exceptions=True)
 
 async def require_api_agent(request: Request) -> None:
     """Resolve the bearer agent for API routes where identity matters."""
@@ -305,11 +308,13 @@ def create_app() -> FastAPI:
     workflow_engine = create_database_engine()
     workflow_session_factory = create_session_factory(workflow_engine)
     web_history = WebReadHistoryRepository(workflow_session_factory)
+    tool_results = ToolCallRepository(workflow_session_factory)
     models_config = initialize_models_config()
     mcp = create_mcp_server(
         web_content_service=WebContentService(web_history),
         web_search_service=WebSearchService(history=web_history),
-        tool_results=ToolCallRepository(workflow_session_factory),
+        tool_results=tool_results,
+        tool_summary=ToolSummaryService(tool_results),
         workflow_service=WorkflowService(
             repository=WorkflowExecutionRepository(workflow_session_factory),
             chat_repository=ChatRepository(workflow_session_factory),
@@ -355,6 +360,10 @@ def create_app() -> FastAPI:
         assert default_model is not None
         think_support = await OllamaRuntime().get_think_support(default_model)
         task_runtime = OllamaRuntime(model=default_model, think_support=think_support)
+        turn = current_inference_turn.get()
+        if turn is not None:
+            turn.runtime = task_runtime
+            turn.think_mode = default_model.think_mode if think_support else None
         tool_runner = (
             ToolRunner(
                 task_runtime,

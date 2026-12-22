@@ -150,6 +150,39 @@ class ToolCallRepository:
             raise RuntimeError(f"Tool result {result.ext_id} has no Markdown file")
         return Path(result.markdown_file).read_text(encoding="utf-8")
 
+    def get_result(self, result_id: int) -> ToolCallResult:
+        with self._session_factory() as session:
+            result = session.get(ToolCallResult, result_id)
+            if result is None:
+                raise LookupError(f"Tool result {result_id} does not exist")
+            return result
+
+    def save_summary_and_lead(self, result_id: int, summary: str, lead: str) -> None:
+        result = self.get_result(result_id)
+        if result.markdown_file is None:
+            raise RuntimeError(f"Tool result {result.ext_id} has no Markdown file")
+        path = Path(result.markdown_file)
+        summary_path = path.with_name(f"{path.stem} - summary.md")
+        lead_path = path.with_name(f"{path.stem} - lead.md")
+        written = []
+        try:
+            written.append(summary_path)
+            summary_path.write_text(summary, encoding="utf-8")
+            written.append(lead_path)
+            lead_path.write_text(lead, encoding="utf-8")
+            with self._session_factory() as session:
+                stored = session.get(ToolCallResult, result_id)
+                if stored is None:
+                    raise LookupError(f"Tool result {result_id} does not exist")
+                stored.summary_file = str(summary_path)
+                stored.lead_file = str(lead_path)
+                session.commit()
+        except Exception:
+            for written_path in written:
+                written_path.unlink(missing_ok=True)
+            raise
+        logger.info("Stored summary and lead for tool result %s", result.ext_id)
+
     def associate(self, chat_id: int, result_id: int, invocation_id: str, agent_id: int | None = None) -> None:
         with self._session_factory() as session:
             chat = session.get(Chat, chat_id)

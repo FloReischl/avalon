@@ -201,3 +201,49 @@ async def test_expired_search_gets_new_id_and_retains_previous_result(storage):
     assert calls == ["test", "test"]
     with factory() as session:
         assert session.scalar(select(ToolCallResult).where(ToolCallResult.ext_id == first_id)) is not None
+
+
+@pytest.mark.asyncio
+async def test_new_results_schedule_summary_once_but_cache_hits_do_not(storage):
+    _, repository = storage
+    scheduled = []
+    completed = []
+
+    class Summary:
+        def defer(self, result, turn):
+            scheduled.append(result.ext_id)
+
+            async def process():
+                completed.append(result.ext_id)
+
+            turn.defer(process)
+
+    class Content:
+        _MAX_CONTENT_CHARS = 10000
+
+        async def get_full_content(self, url):
+            return WebContentResponse(url=url, content="page", truncated=False), "<p>page</p>", "html"
+
+    class Tavily:
+        def search(self, query, max_results, include_domains, exclude_domains):
+            return [
+                AiWebSearchResult(title=title, url=f"https://example.test/{title}", snippet=title, published_date=None, score=1)
+                for title in ("one", "two")
+            ]
+
+        def get_content(self, urls, query):
+            return [AiWebContentResponse(url=url, content="page") for url in urls]
+
+    server = AuthorizedMcpServer("test")
+    register_web_tools(server, object(), Content(), tavily_web_service=Tavily(),
+                       tool_results=repository, tool_summary=Summary())
+    async with Client(server, mode="legacy") as client:
+        for _ in range(2):
+            assert not (await client.call_tool("web.httpx_fetch", {"url": "https://example.test/page"})).is_error
+            assert not (await client.call_tool("web.ai_search", {"query": "Avalon"})).is_error
+            assert not (await client.call_tool("web.ai_fetch", {
+                "urls": ["https://example.test/page", "https://example.test/page?utm_source=x"], "query": "q",
+            })).is_error
+    assert len(scheduled) == 4
+    assert len(set(scheduled)) == 4
+    assert completed == scheduled
