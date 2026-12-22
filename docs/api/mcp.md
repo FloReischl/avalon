@@ -64,6 +64,83 @@ Create MP3 audio from text content.
 }
 ```
 
+### `fetch_tool_call_result`
+
+Read a bounded section of a stored result by its ID.
+
+**Input schema**
+
+```json
+{
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "max_characters": {
+      "default": 10000,
+      "exclusiveMinimum": 0,
+      "title": "Max Characters",
+      "type": "integer"
+    },
+    "offset_characters": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Offset Characters",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "title": "fetch_tool_call_resultArguments",
+  "type": "object"
+}
+```
+
+**Output schema**
+
+```json
+{
+  "properties": {
+    "content": {
+      "title": "Content",
+      "type": "string"
+    },
+    "has_more": {
+      "title": "Has More",
+      "type": "boolean"
+    },
+    "next_offset": {
+      "title": "Next Offset",
+      "type": "integer"
+    },
+    "offset_characters": {
+      "title": "Offset Characters",
+      "type": "integer"
+    },
+    "returned_characters": {
+      "title": "Returned Characters",
+      "type": "integer"
+    },
+    "total_length": {
+      "title": "Total Length",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "content",
+    "total_length",
+    "offset_characters",
+    "returned_characters",
+    "has_more",
+    "next_offset"
+  ],
+  "title": "ToolCallResultPage",
+  "type": "object"
+}
+```
+
 ### `file.copy`
 
 **Input schema**
@@ -1575,6 +1652,23 @@ Extract web content as Markdown through Tavily.
           "default": null,
           "title": "Id"
         },
+        "notice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notice"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        },
         "url": {
           "title": "Url",
           "type": "string"
@@ -1845,6 +1939,18 @@ Fetch a web page or plain-text URL and return its extracted text, limited to 10,
       ],
       "default": null,
       "title": "Id"
+    },
+    "notice": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Notice"
     },
     "truncated": {
       "title": "Truncated",

@@ -26,6 +26,7 @@ class WebContentResponse(BaseModel):
     content: str
     truncated: bool
     id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    notice: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AiWebSearchResult(BaseModel):
@@ -45,6 +46,17 @@ class AiWebContentResponse(BaseModel):
     url: str
     content: str
     id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    truncated: bool = Field(default=False, exclude_if=lambda value: not value)
+    notice: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class ToolCallResultPage(BaseModel):
+    content: str
+    total_length: int
+    offset_characters: int
+    returned_characters: int
+    has_more: bool
+    next_offset: int
 
 
 class WebSearchResponse(BaseModel):

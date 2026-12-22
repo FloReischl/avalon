@@ -62,7 +62,7 @@ async def test_mcp_tools_expose_schemas_and_delegate():
     assert set(search.input_schema["properties"]) == {"query", "max_results", "include_domains", "exclude_domains"}
     assert set(fetch.input_schema["properties"]) == {"urls", "query"}
     assert set(search.output_schema["$defs"]["AiWebSearchResult"]["properties"]) == {"id", "title", "url", "snippet", "published_date", "score"}
-    assert set(fetch.output_schema["$defs"]["AiWebContentResponse"]["properties"]) == {"id", "url", "content"}
+    assert set(fetch.output_schema["$defs"]["AiWebContentResponse"]["properties"]) == {"id", "url", "content", "truncated", "notice"}
     result = await server.call_tool("web.ai_search", {"query": "Avalon"})
     assert result.structured_content["result"][0]["published_date"] is None
     result = await server.call_tool("web.ai_fetch", {"urls": ["https://one"], "query": "Avalon"})

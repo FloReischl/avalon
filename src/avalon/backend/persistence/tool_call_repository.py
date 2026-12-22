@@ -157,6 +157,19 @@ class ToolCallRepository:
                 raise LookupError(f"Tool result {result_id} does not exist")
             return result
 
+    def get_by_external_id(self, ext_id: str) -> ToolCallResult | None:
+        with self._session_factory() as session:
+            return session.scalar(select(ToolCallResult).where(ToolCallResult.ext_id == ext_id))
+
+    def chat_results(self, chat_id: int) -> list[tuple[ChatToolCallResult, ToolCallResult]]:
+        with self._session_factory() as session:
+            return list(session.execute(
+                select(ChatToolCallResult, ToolCallResult)
+                .join(ToolCallResult, ToolCallResult.id == ChatToolCallResult.result_id)
+                .where(ChatToolCallResult.chat_id == chat_id)
+                .order_by(ChatToolCallResult.id)
+            ).all())
+
     def save_summary_and_lead(self, result_id: int, summary: str, lead: str) -> None:
         result = self.get_result(result_id)
         if result.markdown_file is None:

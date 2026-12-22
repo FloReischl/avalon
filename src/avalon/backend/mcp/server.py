@@ -13,6 +13,7 @@ from avalon.backend.authorization.runtime import get_authorization_request_manag
 from avalon.backend.config import settings
 from avalon.backend.mcp.music import register_music_tools
 from avalon.backend.mcp.web import register_web_tools
+from avalon.backend.mcp.tool_results import register_tool_result_tools
 from avalon.backend.mcp.workflow import register_workflow_tools
 from avalon.backend.mcp.content import register_content_tools
 from avalon.backend.mcp.file import register_file_tools
@@ -185,7 +186,7 @@ class AuthorizedMcpServer(MCPServer):
                 if permission_catalog_id is not None
                 else None
             )
-        if name in {"web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"}:
+        if name in {"web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "fetch_tool_call_result"}:
             permission_catalog_id = repository.get_permission_catalog_id("web", "search")
             return (("web", "search", permission_catalog_id)
                     if permission_catalog_id is not None else None)
@@ -249,6 +250,8 @@ def create_mcp_server(
         tool_results=tool_results,
         tool_summary=tool_summary,
     )
+    if tool_results is not None:
+        register_tool_result_tools(mcp, tool_results)
     register_workflow_tools(mcp, workflow_service or WorkflowService())
     register_content_tools(mcp, audio_creation_service or AudioCreationService())
     mcp._file_copy_service = file_copy_service or FileCopyService()  # type: ignore[attr-defined]

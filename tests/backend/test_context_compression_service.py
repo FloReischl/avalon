@@ -14,6 +14,7 @@ from avalon.backend.config import LlmConfig, settings
 from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
 from avalon.backend.persistence.migrations import run_migrations
+from avalon.backend.persistence.tool_call_repository import ToolCallRepository
 from avalon.backend.services.context_compression import (
     COMPRESSED_CONTEXT_PREFIX,
     EMPTY_COMPRESSED_CONTEXT,
@@ -149,6 +150,31 @@ async def test_compression_represents_only_unprotected_old_roundtrips(
     }]
     assert f"starting compression for chat {chat_id}" in caplog.text
     assert f'model response for chat {chat_id}: {{"summaries":["frueher"],"stars":["Ziel"]}}' in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_compression_accounts_for_tool_context_without_summarizing_it(repository, compression_settings, tmp_path):
+    chat_id = add_roundtrips(repository, 3)
+    engine = create_database_engine(tmp_path / "avalon.sqlite")
+    try:
+        tools = ToolCallRepository(create_session_factory(engine), tmp_path / "tool_calls")
+        result = tools.save_fetch("web.httpx_fetch", "key", "https://example.test", "Tool detail content")
+        tools.associate(chat_id, result.id, "turn")
+        runtime = FakeRuntime(['{"summaries":["frueher"],"stars":[]}'])
+        await compression_service(runtime, repository).compress_if_needed(chat_id)
+
+        messages = repository.get_llm_context_messages(chat_id)
+        tool_context = repository.get_tool_result_context(chat_id, messages)
+        protected = messages[2:]
+        budget = _available_compression_chars(protected, DEFAULT_AGENT, TEST_MODEL.num_ctx, tool_context)
+        assert f"max_chars-Budgets bleiben: {budget} Zeichen" in runtime.prompts[0][0]["content"]
+        assert "Tool detail content" not in runtime.prompts[0][1]["content"]
+        chat = repository.get_chat(chat_id)
+        context = build_active_context(messages, parse_compressed_context(chat.compressed_context),
+                                       chat.compressed_through_seq, DEFAULT_AGENT, tool_context=tool_context)
+        assert any("Tool detail content" in item["content"] for item in context)
+    finally:
+        engine.dispose()
 
 
 @pytest.mark.asyncio

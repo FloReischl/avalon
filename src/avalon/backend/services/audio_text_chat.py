@@ -403,11 +403,13 @@ class AudioTextChatService:
         if chat.compression_error_code is not None:
             raise ValueError(chat.compression_error_code)
         self._repository.add_message(chat_id, "user", transcript)
+        messages = self._repository.get_llm_context_messages(chat_id)
         context = build_active_context(
-            self._repository.get_llm_context_messages(chat_id),
+            messages,
             parse_compressed_context(chat.compressed_context),
             chat.compressed_through_seq,
             self._context_identity(chat.agent_id),
+            tool_context=self._repository.get_tool_result_context(chat_id, messages),
         )
         return context, chat_id
 

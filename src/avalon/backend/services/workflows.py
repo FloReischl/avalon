@@ -102,10 +102,12 @@ class WorkflowService:
             raise WorkflowExecutionError(f"Chat {chat_id} does not exist.")
 
         identity = self._context_identity(chat_repository, chat.agent_id)
+        context_messages = chat_repository.get_llm_context_messages(chat_id) if use_context else []
         model_context = build_model_context(
-            chat_repository.get_llm_context_messages(chat_id) if use_context else [],
+            context_messages,
             parse_compressed_context(chat.compressed_context),
             chat.compressed_through_seq if use_context else 0,
+            chat_repository.get_tool_result_context(chat_id, context_messages) if use_context else "",
         )
 
         execution = repository.create(

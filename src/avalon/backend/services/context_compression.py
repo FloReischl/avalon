@@ -158,9 +158,12 @@ def build_model_context(
     messages: list[Message],
     compressed_context: CompressedContext,
     compressed_through_seq: int,
+    tool_context: str = "",
 ) -> list[dict[str, str]]:
     """Build the conversation-only model context from persisted state."""
     result: list[dict[str, str]] = []
+    if tool_context:
+        result.append({"role": "tool", "content": tool_context})
     if compressed_through_seq > 0:
         result.append(
             {
@@ -182,6 +185,7 @@ def build_active_context(
     compressed_through_seq: int,
     identity: ContextIdentity | None,
     now: datetime | None = None,
+    tool_context: str = "",
 ) -> list[dict[str, str]]:
     """Build the complete normal-model input from persisted state."""
     result: list[dict[str, str]] = [
@@ -199,6 +203,7 @@ def build_active_context(
             messages,
             compressed_context,
             compressed_through_seq,
+            tool_context,
         )
     )
     return result
@@ -228,11 +233,13 @@ class ContextCompressionService:
         messages = self._repository.get_llm_context_messages(chat_id)
         existing = parse_compressed_context(chat.compressed_context)
         identity = self._context_identity(chat.agent_id)
+        tool_context = self._repository.get_tool_result_context(chat_id, messages)
         active_context = build_active_context(
             messages,
             existing,
             chat.compressed_through_seq,
             identity,
+            tool_context=tool_context,
         )
 
         model = self._model_for_chat(chat.model_key)
@@ -275,6 +282,7 @@ class ContextCompressionService:
             ],
             identity=identity,
             model=model,
+            tool_context=tool_context,
         )
 
 
@@ -290,6 +298,7 @@ class ContextCompressionService:
         uncompressed: list[Message],
         identity: ContextIdentity | None,
         model: LlmConfig,
+        tool_context: str = "",
     ) -> None:
 
         include_protected = False
@@ -303,6 +312,7 @@ class ContextCompressionService:
                 final_protected,
                 identity,
                 model.num_ctx,
+                tool_context,
             )
 
 
@@ -327,6 +337,7 @@ class ContextCompressionService:
                     final_protected,
                     identity,
                     model.num_ctx,
+                    tool_context,
                 )
 
             except CompressionBudgetError as exc:
@@ -365,7 +376,8 @@ class ContextCompressionService:
         """
         empty = CompressedContext((), ())
         identity = self._context_identity(chat.agent_id)
-        active_context = build_active_context(messages, empty, 0, identity)
+        tool_context = self._repository.get_tool_result_context(chat.id, messages)
+        active_context = build_active_context(messages, empty, 0, identity, tool_context=tool_context)
         model = self._model_for_chat(chat.model_key)
         if (
             estimate_tokens(serialize_messages(active_context))
@@ -392,11 +404,11 @@ class ContextCompressionService:
             source_messages = list(messages if include_protected else eligible)
             source_messages.sort(key=lambda message: message.seq)
             final_protected = [] if include_protected else protected
-            max_chars = _available_compression_chars(final_protected, identity, model.num_ctx)
+            max_chars = _available_compression_chars(final_protected, identity, model.num_ctx, tool_context)
             try:
                 candidate = await self._generate_context(chat.id, empty, source_messages, max_chars, model)
                 candidate = _fit_to_target_budget(
-                    candidate, final_protected, identity, model.num_ctx
+                    candidate, final_protected, identity, model.num_ctx, tool_context
                 )
             except CompressionValidationError:
                 logger.exception("[compression] invalid compressor result")
@@ -497,12 +509,13 @@ def _fit_to_target_budget(
     protected: list[Message],
     identity: ContextIdentity | None,
     num_ctx: int,
+    tool_context: str = "",
 ) -> CompressedContext:
     """Remove least-valued summaries only when the acceptance limit is exceeded."""
     compacted = context
     while True:
         candidate_messages = build_active_context(
-            [], compacted, 1, identity
+            [], compacted, 1, identity, tool_context=tool_context
         )
         candidate_messages.extend(
             _model_message(message)
@@ -522,9 +535,10 @@ def _available_compression_chars(
     protected: list[Message],
     identity: ContextIdentity | None,
     num_ctx: int,
+    tool_context: str = "",
 ) -> int:
     """Return the current JSON-output allowance before invoking the model."""
-    fixed = build_active_context([], EMPTY_COMPRESSED_CONTEXT, 0, identity)
+    fixed = build_active_context([], EMPTY_COMPRESSED_CONTEXT, 0, identity, tool_context=tool_context)
     fixed.append({"role": "system", "content": COMPRESSED_CONTEXT_PREFIX})
     fixed.extend(
         _model_message(message)

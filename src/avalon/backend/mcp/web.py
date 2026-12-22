@@ -15,6 +15,8 @@ from avalon.backend.persistence.tool_call_repository import ToolCallRepository, 
 from avalon.backend.mcp.security import current_agent_id
 from avalon.backend.services.inference_queue import current_inference_turn
 from avalon.backend.services.tool_summary import ToolSummaryService
+from avalon.backend.services.text_limits import limit_characters
+from avalon.backend.config import settings
 from avalon.shared.service_models import (
     AiWebContentResponse,
     AiWebSearchResponse,
@@ -120,9 +122,10 @@ def register_web_tools(
         if created:
             defer_summary(result)
         content = tool_results.fetch_markdown(result)
+        bounded = limit_characters(content, settings.tool_result_max_chars, settings.tool_result_backwalk_fraction)
         return WebContentResponse(
-            id=result.ext_id, url=result.url, content=content[:content_service._MAX_CONTENT_CHARS],
-            truncated=len(content) > content_service._MAX_CONTENT_CHARS,
+            id=result.ext_id, url=result.url, content=bounded, truncated=len(bounded) < len(content),
+            notice=f"Details: fetch_tool_call_result(id='{result.ext_id}')",
         )
 
     @mcp.tool(name="web.ai_search")
@@ -192,8 +195,11 @@ def register_web_tools(
             if result.id in created_ids:
                 defer_summary(result)
                 created_ids.remove(result.id)
+            content = tool_results.fetch_markdown(result)
+            bounded = limit_characters(content, settings.tool_result_max_chars, settings.tool_result_backwalk_fraction)
             output.append(AiWebContentResponse(
-                id=result.ext_id, url=result.url, content=tool_results.fetch_markdown(result),
+                id=result.ext_id, url=result.url, content=bounded, truncated=len(bounded) < len(content),
+                notice=f"Details: fetch_tool_call_result(id='{result.ext_id}')",
             ))
         return output
 

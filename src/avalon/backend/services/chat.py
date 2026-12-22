@@ -155,6 +155,7 @@ class ChatService:
             parse_compressed_context(chat.compressed_context),
             chat.compressed_through_seq,
             self._context_identity(chat.agent_id),
+            tool_context=self._repository.get_tool_result_context(chat_id, context),
         )
 
         return ChatTurn(
@@ -244,11 +245,13 @@ class ChatService:
                 raise ChatNotFoundError(f"Chat {chat_id} does not exist.")
             if use_context and chat.compression_error_code is not None:
                 raise ChatCompressionFailedError(chat.compression_error_code)
+            context = self._repository.get_llm_context_messages(chat_id) if use_context else []
             messages = build_active_context(
-                self._repository.get_llm_context_messages(chat_id) if use_context else [],
+                context,
                 parse_compressed_context(chat.compressed_context) if use_context else [],
                 chat.compressed_through_seq if use_context else 0,
                 self._context_identity(chat.agent_id),
+                tool_context=self._repository.get_tool_result_context(chat_id, context) if use_context else "",
             )
             messages.append({"role": "user", "content": prompt})
             agent_id = chat.agent_id

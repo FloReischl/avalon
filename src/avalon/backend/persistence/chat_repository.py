@@ -9,7 +9,7 @@ from sqlalchemy import case, delete, exists, func, or_, select, text, update
 from sqlalchemy.orm import Session, selectinload, selectin_polymorphic, sessionmaker
 
 from avalon.backend.user_config import get_user_config
-from avalon.backend.persistence.models import Agent, Attachment, Chat, Message, TechnicalMessage, TextMessage
+from avalon.backend.persistence.models import Agent, Attachment, Chat, ChatToolCallResult, Message, TechnicalMessage, TextMessage
 from avalon.backend.services.chat_events import get_chat_event_manager
 
 
@@ -387,6 +387,10 @@ class ChatRepository:
                             select(technical_messages.c.message_id).where(
                                 technical_messages.c.message_id == Message.id,
                                 technical_messages.c.context.is_(True),
+                                ~(
+                                    (technical_messages.c.type == "tool_result")
+                                    & technical_messages.c.tool.in_(("web.serp_search", "web.ai_search"))
+                                ),
                             )
                         ),
                     ),
@@ -395,6 +399,12 @@ class ChatRepository:
                 .options(selectin_polymorphic(Message, [TextMessage, TechnicalMessage]))
             )
             return list(session.scalars(statement))
+
+    def get_tool_result_context(self, chat_id: int, messages: list[Message]) -> str:
+        from avalon.backend.persistence.tool_call_repository import ToolCallRepository
+        from avalon.backend.services.tool_result_context import build_tool_result_context
+
+        return build_tool_result_context(ToolCallRepository(self._session_factory), chat_id, messages)
 
     def get_message(self, chat_id: int, message_id: int) -> Message | None:
         """Return one message only when it belongs to the requested chat."""
@@ -477,6 +487,12 @@ class ChatRepository:
                 delete(Message).where(
                     Message.chat_id == chat_id,
                     Message.seq >= selected.seq,
+                )
+            )
+            session.execute(
+                delete(ChatToolCallResult).where(
+                    ChatToolCallResult.chat_id == chat_id,
+                    ChatToolCallResult.turn_seq >= selected.seq,
                 )
             )
             result = session.execute(
