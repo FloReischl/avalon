@@ -8,7 +8,7 @@
 
 Built on a strict *Privacy by Design* philosophy, Avalon decouples complex agentic automation from commercial cloud dependencies while maintaining enterprise-grade governance and extensibility.
 
-![screenshot1](./docs/readme/screenshot1.png)
+![screenshot1](./docs/readme/screenshot2.png)
 
 ---
 
