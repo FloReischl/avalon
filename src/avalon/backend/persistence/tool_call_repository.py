@@ -89,7 +89,10 @@ class ToolCallRepository:
                 )
                 session.add(result)
                 session.commit()
-            logger.info("Stored tool result %s for %s", ext_id, tool)
+            if tool == "web.httpx_fetch":
+                logger.info("Stored tool result %s for %s: files=%s", ext_id, tool, [str(path) for path in written])
+            else:
+                logger.info("Stored tool result %s for %s", ext_id, tool)
             return result
         except Exception:
             for path in written:
@@ -135,7 +138,10 @@ class ToolCallRepository:
             for path in written:
                 path.unlink(missing_ok=True)
             raise
-        logger.info("Stored search %s with %s results", result.ext_id, len(hits))
+        if tool == "web.serp_search":
+            logger.info("Stored search %s with %s results: files=%s", result.ext_id, len(hits), [str(path) for path in written])
+        else:
+            logger.info("Stored search %s with %s results", result.ext_id, len(hits))
         return result
 
     def search_hits(self, search_id: int) -> list[ToolCallResult]:
@@ -194,7 +200,10 @@ class ToolCallRepository:
             for written_path in written:
                 written_path.unlink(missing_ok=True)
             raise
-        logger.info("Stored summary and lead for tool result %s", result.ext_id)
+        if result.tool in {"web.serp_search", "web.httpx_fetch"}:
+            logger.info("Stored summary and lead for tool result %s: files=%s", result.ext_id, [str(path) for path in written])
+        else:
+            logger.info("Stored summary and lead for tool result %s", result.ext_id)
 
     def associate(self, chat_id: int, result_id: int, invocation_id: str, agent_id: int | None = None) -> None:
         with self._session_factory() as session:

@@ -265,3 +265,24 @@ async def test_search_cache_distinguishes_region_and_max_results(storage):
         for options in ({}, {}, {"max_results": 3}, {"region": "de-de"}):
             await client.call_tool("web.serp_search", {"keywords": "test", **options})
     assert calls == [(5, "us-en"), (3, "us-en"), (5, "de-de")]
+
+
+def test_web_storage_logs_created_paths_without_content(storage, caplog):
+    import logging
+
+    _, repository = storage
+    caplog.set_level(logging.INFO)
+    search = repository.save_search("web.serp_search", "search", "title", {}, [
+        {"title": "title", "url": "https://example.test", "snippet": "secret-search-content"},
+    ])
+    fetch = repository.save_fetch("web.httpx_fetch", "fetch", "https://example.test", "secret-article-content", "original", "html")
+    repository.save_summary_and_lead(fetch.id, "secret-summary", "secret-lead")
+    paths = [search.content_file, search.markdown_file, fetch.content_file, fetch.markdown_file]
+    paths += [hit.markdown_file for hit in repository.search_hits(search.id)]
+    paths += [str(Path(fetch.markdown_file).with_name(f"{Path(fetch.markdown_file).stem} - {suffix}.md")) for suffix in ("summary", "lead")]
+    for path in paths:
+        assert path in caplog.text
+    assert "secret-search-content" not in caplog.text
+    assert "secret-article-content" not in caplog.text
+    assert "secret-summary" not in caplog.text
+    assert "secret-lead" not in caplog.text

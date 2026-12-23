@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from ddgs import DDGS
+from ddgs.exceptions import DDGSException
 
 from avalon.backend.persistence.web_read_history_repository import WebReadHistoryRepository
 from avalon.shared.service_models import WebSearchResult
@@ -34,11 +35,19 @@ class WebSearchService:
         self, query: str, mode: str = "text", timelimit: str | None = None, unseen: bool = False, max_results: int = 5, region: str = "us-en"
     ) -> list[WebSearchResult]:
         """Return normalized search results or propagate the failure."""
-        raw_results = await asyncio.wait_for(
-            asyncio.to_thread(self._provider, query, mode, timelimit, max_results, region),
-            # timeout=self._TIMEOUT_SECONDS if not debugpy.is_client_connected() else None,
-            timeout=self._TIMEOUT_SECONDS,
-        )
+        try:
+            raw_results = await asyncio.wait_for(
+                asyncio.to_thread(self._provider, query, mode, timelimit, max_results, region),
+                timeout=self._TIMEOUT_SECONDS,
+            )
+        except DDGSException as exc:
+            if type(exc) is not DDGSException or str(exc) != "No results found.":
+                raise
+            logger.warning(
+                "DDGS returned no results: query=%r mode=%r timelimit=%r unseen=%r max_results=%r region=%r",
+                query, mode, timelimit, unseen, max_results, region,
+            )
+            return []
         if not isinstance(raw_results, list):
             raise ValueError("DuckDuckGo provider returned an invalid response")
 
@@ -65,7 +74,7 @@ class WebSearchService:
                 timelimit=timelimit,
             )
         else:
-            result = ddgs.news(
+            return ddgs.news(
                 query,
                 region=region,
                 safesearch="off",
@@ -73,8 +82,6 @@ class WebSearchService:
                 backend="auto",
                 timelimit=timelimit or "d",
             )
-            logger.info(f"news response: {str(result)}")
-            return result
 
 
     @staticmethod

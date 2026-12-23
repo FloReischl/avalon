@@ -186,3 +186,43 @@ def test_search_forwards_result_limit_and_region(monkeypatch):
     assert len(results) == 3
     assert calls[0]["max_results"] == 3
     assert calls[0]["region"] == "de-de"
+
+
+def test_no_results_exception_returns_empty_and_logs_parameters(caplog):
+    from ddgs.exceptions import DDGSException
+
+    def no_results(*args):
+        raise DDGSException("No results found.")
+
+    service = WebSearchService(no_results, history=Mock())
+    assert asyncio.run(service.search("Politik Bayern", "news", "d", True, 8, "de-de")) == []
+    assert "Politik Bayern" in caplog.text
+    for expected in ("news", "timelimit='d'", "unseen=True", "max_results=8", "de-de"):
+        assert expected in caplog.text
+    assert caplog.records[-1].levelname == "WARNING"
+
+
+def test_other_ddgs_errors_propagate():
+    from ddgs.exceptions import DDGSException
+
+    def failure(*args):
+        raise DDGSException("upstream failure")
+
+    with pytest.raises(DDGSException, match="upstream failure"):
+        asyncio.run(WebSearchService(failure, history=Mock()).search("query"))
+
+
+def test_news_result_content_is_not_logged(monkeypatch, caplog):
+    import logging
+
+    class FakeDDGS:
+        def __init__(self, **kwargs):
+            pass
+
+        def news(self, query, **kwargs):
+            return [{"title": "title", "url": "https://example.test", "body": "unique-secret-snippet"}]
+
+    caplog.set_level(logging.DEBUG)
+    monkeypatch.setattr("avalon.backend.services.web_search.DDGS", FakeDDGS)
+    assert len(asyncio.run(WebSearchService(history=Mock()).search("query", mode="news"))) == 1
+    assert "unique-secret-snippet" not in caplog.text
