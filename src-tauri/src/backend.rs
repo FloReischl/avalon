@@ -10,6 +10,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
+const HEALTH_ATTEMPTS: usize = 50;
+const HEALTH_RETRY_DELAY: Duration = Duration::from_millis(200);
 const HEALTH_IO_TIMEOUT: Duration = Duration::from_millis(250);
 
 #[derive(Deserialize)]
@@ -123,10 +125,14 @@ fn wait_for_readiness(app: AppHandle, process: BackendMonitor) {
         .url
         .strip_prefix("http://")
         .expect("backend URL uses HTTP");
-    if backend_is_healthy(address) {
-        emit_log(&app, &process, "Backend ready".to_string());
-        emit_status(&app, &process, "ready");
-        return;
+    for _ in 0..HEALTH_ATTEMPTS {
+        if backend_is_healthy(address) {
+            emit_log(&app, &process, "Backend ready".to_string());
+            emit_status(&app, &process, "ready");
+            return;
+        }
+
+        thread::sleep(HEALTH_RETRY_DELAY);
     }
 
     emit_log(
