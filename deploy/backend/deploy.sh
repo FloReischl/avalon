@@ -7,6 +7,7 @@ TARGET="/opt/avalon/backend"
 PIP_CACHE_DIR="${PIP_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/pip}"
 
 sudo -v
+echo Starting deployment... 
 systemctl --user stop avalon-backend.service
 sudo install -d -m 755 "$TARGET/src/avalon"
 sudo rsync -a --delete --exclude='__pycache__/' --exclude='*.pyc' \

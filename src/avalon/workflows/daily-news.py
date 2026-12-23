@@ -44,7 +44,7 @@ async def web_news_search(workflow: AvalonWorkflowClient, searches: list[dict]) 
     return results
 
 
-async def web_news_get_content(workflow: AvalonWorkflowClient, url: str) -> WebContentResponse | None:
+async def web_news_fetch(workflow: AvalonWorkflowClient, url: str) -> WebContentResponse | None:
     try:
         return await workflow.mcp.web.httpx_fetch(url)
     except Exception:
@@ -99,7 +99,7 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
                     raise
 
         (title, url) = (selected_article["title"], selected_article["url"])
-        detail = await web_news_get_content(workflow, url)
+        detail = await web_news_fetch(workflow, url)
         if detail is None:
             continue
         detail_content = f"# {title}\n\n{detail.content}"
@@ -166,6 +166,5 @@ def activate_debug_mode():
 
 if __name__ == "__main__":
     ## !!! ACTIVATE FOR DEBUGGING !!!
-    # activate_debug_mode()
-
-    asyncio.run(main())
+    activate_debug_mode()
+    # asyncio.run(main())
