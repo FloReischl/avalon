@@ -17,7 +17,6 @@ class FakeChatRepository:
             1: Chat(
                 id=1,
                 title="Erster Chat",
-                title_is_manual=False,
                 pinned=False,
                 agent_id=1,
                 created_at=datetime(2026, 9, 7, 20, 0, 0),
@@ -25,7 +24,6 @@ class FakeChatRepository:
             2: Chat(
                 id=2,
                 title="Zweiter Chat",
-                title_is_manual=False,
                 pinned=True,
                 agent_id=2,
                 created_at=datetime(2026, 9, 7, 21, 0, 0),
@@ -77,7 +75,6 @@ class FakeChatRepository:
             raise ValueError("Chat title must not exceed 200 characters.")
 
         chat.title = normalized
-        chat.title_is_manual = True
         return chat
 
     def set_pinned(self, chat_id: int, pinned: bool):

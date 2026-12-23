@@ -18,6 +18,8 @@ from avalon.backend.persistence.chat_repository import ChatRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
 from avalon.backend.runtime.ollama import OllamaRuntime
 from avalon.backend.services.audio_text_chat import AudioTextChatService as AudioChatService
+from avalon.backend.services.chat import ChatService
+from avalon.backend.services.inference_queue import inference_queue
 
 from avalon.backend.services.audio_call import (
     AudioCallAlreadyActiveError,
@@ -39,6 +41,15 @@ _audio_chat_service = AudioChatService(
     model_key_provider=lambda: get_avalon_state().current_llm.key,
     call_state_provider=get_audio_call_state,
 )
+_title_tasks: set[asyncio.Task] = set()
+
+
+async def _title_after_call(chat_id: int) -> None:
+    turn, owner = await inference_queue.acquire()
+    try:
+        await ChatService(OllamaRuntime(), _audio_repository)._try_auto_title(chat_id)
+    finally:
+        inference_queue.release(turn, owner)
 
 
 def get_audio_chat_service() -> AudioChatService:
@@ -110,8 +121,14 @@ async def end_audio_call(
     service: AudioChatService = Depends(get_audio_chat_service),
 ) -> AudioCallStatusResponse:
     """End the call and re-enable Whisper's idle lifecycle."""
-    status_value = get_audio_call_state().end()
+    call_state = get_audio_call_state()
+    previous = call_state.get_status()
+    status_value = call_state.end()
     await service.set_audio_call_active(False)
+    if previous.active and previous.chat_id is not None:
+        task = asyncio.create_task(_title_after_call(previous.chat_id))
+        _title_tasks.add(task)
+        task.add_done_callback(_title_tasks.discard)
     return AudioCallStatusResponse(**status_value.__dict__)
 
 

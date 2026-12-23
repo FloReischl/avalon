@@ -98,9 +98,12 @@ async def stream_chat_response(
             return
 
         yield format_sse_event("done", {})
-        await service.finalize_turn(turn)
         call_state = get_audio_call_state()
         status = call_state.get_status()
+        if status.active and status.chat_id == turn.chat_id:
+            await service.finalize_turn(turn, generate_title=False)
+        else:
+            await service.finalize_turn(turn)
         if status.active and status.chat_id == turn.chat_id:
             call_state.queue_speech(response_text)
     finally:

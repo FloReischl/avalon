@@ -364,7 +364,7 @@ async def test_existing_chat_is_continued_with_persisted_context(service) -> Non
 async def test_auto_title_is_generated_after_second_roundtrip(service) -> None:
     chat_service, repository, runtime = service
     chat = repository.create_chat_with_message(
-        "New Chat", "user", "Hallo", agent_id=1
+        "New 2026-09-07 12:00:00", "user", "Hallo", agent_id=1
     )
     repository.add_message(chat.id, "assistant", "Hallo Flo")
 
@@ -380,7 +380,6 @@ async def test_auto_title_is_generated_after_second_roundtrip(service) -> None:
     loaded = repository.get_chat(chat.id)
     assert loaded is not None
     assert loaded.title == "Persistenz mit SQLite"
-    assert loaded.auto_title_attempted is True
     assert len(runtime.calls) == 2
 
 
@@ -414,7 +413,7 @@ async def test_finalize_schedules_compression_without_waiting_for_it(service) ->
 async def test_manual_title_prevents_auto_title_generation(service) -> None:
     chat_service, repository, runtime = service
     chat = repository.create_chat_with_message(
-        "New Chat", "user", "Hallo", agent_id=1
+        "New 2026-09-07 12:00:00", "user", "Hallo", agent_id=1
     )
     repository.add_message(chat.id, "assistant", "Hallo Flo")
     repository.rename_chat(chat.id, "Mein Titel")
@@ -430,10 +429,10 @@ async def test_manual_title_prevents_auto_title_generation(service) -> None:
 
 
 @pytest.mark.asyncio
-async def test_failed_auto_title_is_not_retried(service) -> None:
+async def test_failed_auto_title_is_retried_after_next_turn(service) -> None:
     chat_service, repository, runtime = service
     chat = repository.create_chat_with_message(
-        "New Chat", "user", "Hallo", agent_id=1
+        "New 2026-09-07 12:00:00", "user", "Hallo", agent_id=1
     )
     repository.add_message(chat.id, "assistant", "Hallo Flo")
 
@@ -456,17 +455,21 @@ async def test_failed_auto_title_is_not_retried(service) -> None:
 
     loaded = repository.get_chat(chat.id)
     assert loaded is not None
-    assert loaded.title == "New Chat"
-    assert loaded.auto_title_attempted is True
+    assert loaded.title == "New 2026-09-07 12:00:00"
 
-    runtime.generate_text_stream = FakeRuntime().generate_text_stream
+    retry_runtime = FakeRuntime()
+    runtime.generate_text_stream = retry_runtime.generate_text_stream
     third_turn = chat_service.start_turn(chat.id, "Dritte Frage")
     _ = [chunk async for chunk in chat_service.stream_response(third_turn)]
     await chat_service.finalize_turn(third_turn)
 
     loaded = repository.get_chat(chat.id)
     assert loaded is not None
-    assert loaded.title == "New Chat"
+    assert loaded.title == "Hallo Flo"
+    prompt = retry_runtime.messages[0]["content"]
+    assert "user: Hallo" in prompt
+    assert "user: Zweite Frage" in prompt
+    assert "Dritte Frage" not in prompt
 
 
 def test_unknown_chat_is_rejected_before_streaming(service) -> None:

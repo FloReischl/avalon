@@ -179,18 +179,6 @@ class Chat(Base):
         DateTime, nullable=False, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
         server_default="1970-01-01 00:00:00.000000"
     )
-    title_is_manual: Mapped[bool] = mapped_column(
-        Boolean,
-        nullable=False,
-        default=False,
-        server_default="0",
-    )
-    auto_title_attempted: Mapped[bool] = mapped_column(
-        Boolean,
-        nullable=False,
-        default=False,
-        server_default="0",
-    )
     pinned: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,

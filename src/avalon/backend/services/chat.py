@@ -357,7 +357,7 @@ class ChatService:
             )
         return configured_agent
 
-    async def finalize_turn(self, turn: ChatTurn) -> None:
+    async def finalize_turn(self, turn: ChatTurn, *, generate_title: bool = True) -> None:
         """Run optional post-response work after the client receives done."""
 
         inference_turn = current_inference_turn.get()
@@ -375,13 +375,13 @@ class ChatService:
                     logger.exception("Chat title generation failed for chat %s", turn.chat_id)
 
             inference_turn.defer(compress)
-            if turn.command_response is None and turn.command_request is None:
+            if generate_title and turn.command_response is None and turn.command_request is None:
                 inference_turn.defer(title)
             return
 
         self._schedule_compression(turn.chat_id)
 
-        if turn.command_response is None and turn.command_request is None:
+        if generate_title and turn.command_response is None and turn.command_request is None:
             try:
                 await self._try_auto_title(turn.chat_id)
             except Exception:
@@ -398,21 +398,24 @@ class ChatService:
             task.add_done_callback(self._compression_tasks.discard)
 
     async def _try_auto_title(self, chat_id: int) -> None:
-        """Attempt automatic title generation after roundtrip two."""
+        """Attempt automatic title generation from the first two turns."""
+        from avalon.backend.persistence.chat_repository import DEFAULT_TITLE_PATTERN
+
+        chat = self._repository.get_chat(chat_id)
+        if chat is None or not DEFAULT_TITLE_PATTERN.fullmatch(chat.title):
+            return
         messages = self._repository.get_text_messages(chat_id)
 
-        if len(messages) != 4:
+        if len(messages) < 4:
             return
 
+        messages = messages[:4]
         if [message.role for message in messages] != [
             "user",
             "assistant",
             "user",
             "assistant",
         ]:
-            return
-
-        if not self._repository.claim_auto_title_attempt(chat_id):
             return
 
         title_context = "\n".join(
@@ -444,7 +447,7 @@ class ChatService:
             if not title or len(title) > 200:
                 return
 
-            self._repository.set_auto_title(chat_id, title)
+            self._repository.set_auto_title(chat_id, title, chat.title)
         except Exception:
             # Automatic naming is optional and must never fail the chat turn.
             return

@@ -350,6 +350,22 @@ class AudioTextChatService:
                 )
                 self._schedule_compression(persistent_chat_id)
             yield AudioStreamEvent(kind="assistant_done")
+            if persistent_chat_id is not None:
+                call = self._call_state_provider() if self._call_state_provider else None
+                if call is None or not call.get_status().active:
+                    from avalon.backend.services.chat import ChatService
+                    from avalon.backend.services.inference_queue import current_inference_turn
+
+                    async def title() -> None:
+                        await ChatService(runtime, self._repository)._try_auto_title(persistent_chat_id)
+
+                    inference_turn = current_inference_turn.get()
+                    if inference_turn is not None:
+                        inference_turn.defer(title)
+                    else:
+                        task = asyncio.create_task(title())
+                        self._compression_tasks.add(task)
+                        task.add_done_callback(self._compression_tasks.discard)
         except TimeoutError as exc:
             logger.exception("[audio-chat] stream turn timeout")
             raise AudioTurnError("Sprachverarbeitung abgelaufen") from exc

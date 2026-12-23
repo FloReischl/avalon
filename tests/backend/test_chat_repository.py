@@ -49,8 +49,6 @@ def test_create_and_get_chat(repository) -> None:
     assert loaded.agent is not None
     assert loaded.agent.key == "default"
     assert loaded.title == "New 2026-09-07 12:00:00"
-    assert loaded.title_is_manual is False
-    assert loaded.auto_title_attempted is False
     assert loaded.pinned is False
     assert loaded.compressed_context == '{"summaries":[],"stars":[]}'
     assert loaded.compressed_through_seq == 0
@@ -99,8 +97,9 @@ def test_technical_message_does_not_mark_chat_dirty(repository) -> None:
 
 def test_auto_title_change_marks_chat_dirty(repository) -> None:
     repo, _ = repository
-    chat = repo.create_chat("Chat")
-    assert repo.set_auto_title(chat.id, "Neuer Titel")
+    original = "New 2026-09-07 12:00:00"
+    chat = repo.create_chat(original)
+    assert repo.set_auto_title(chat.id, "Neuer Titel", original)
     assert repo.get_chat(chat.id).is_summary_dirty is True
 
 
@@ -395,7 +394,7 @@ def test_list_chats_orders_by_latest_message_activity(repository) -> None:
     assert [chat.id for chat in chats] == [newer_chat.id, older_chat.id]
 
 
-def test_rename_chat_normalizes_title_and_marks_it_manual(repository) -> None:
+def test_rename_chat_normalizes_title(repository) -> None:
     repo, _ = repository
     chat = repo.create_chat("Original")
 
@@ -403,7 +402,6 @@ def test_rename_chat_normalizes_title_and_marks_it_manual(repository) -> None:
 
     assert renamed is not None
     assert renamed.title == "Mein Chat"
-    assert renamed.title_is_manual is True
 
 
 @pytest.mark.parametrize("title", ["", " ", "\n\t"])
@@ -458,52 +456,61 @@ def test_set_pinned_unknown_chat_returns_none(repository) -> None:
     assert repo.set_pinned(999, True) is None
 
 
-def test_auto_title_attempt_can_only_be_claimed_once(repository) -> None:
-
+def test_auto_title_does_not_override_changed_title(repository) -> None:
     repo, _ = repository
-    chat = repo.create_chat("New Chat")
-
-    assert repo.claim_auto_title_attempt(chat.id) is True
-    assert repo.claim_auto_title_attempt(chat.id) is False
-
-    loaded = repo.get_chat(chat.id)
-    assert loaded is not None
-    assert loaded.auto_title_attempted is True
-
-
-def test_manual_title_prevents_auto_title_attempt(repository) -> None:
-    repo, _ = repository
-    chat = repo.create_chat("New Chat")
+    original = "New 2026-09-07 12:00:00"
+    chat = repo.create_chat(original)
     repo.rename_chat(chat.id, "Mein Titel")
 
-    assert repo.claim_auto_title_attempt(chat.id) is False
-
-
-def test_auto_title_does_not_override_manual_title(repository) -> None:
-    repo, _ = repository
-    chat = repo.create_chat("New Chat")
-
-    assert repo.claim_auto_title_attempt(chat.id) is True
-    repo.rename_chat(chat.id, "Mein Titel")
-
-    assert repo.set_auto_title(chat.id, "Automatischer Titel") is False
-
-    loaded = repo.get_chat(chat.id)
-    assert loaded is not None
-    assert loaded.title == "Mein Titel"
+    assert repo.set_auto_title(chat.id, "Automatischer Titel", original) is False
+    assert repo.get_chat(chat.id).title == "Mein Titel"
 
 
 def test_auto_title_is_stored(repository) -> None:
     repo, _ = repository
-    chat = repo.create_chat("New Chat")
+    original = "New 2026-09-07 12:00:00"
+    chat = repo.create_chat(original)
 
-    assert repo.claim_auto_title_attempt(chat.id) is True
-    assert repo.set_auto_title(chat.id, "  Persistenz mit SQLite  ") is True
+    assert repo.set_auto_title(chat.id, "  Persistenz mit SQLite  ", original) is True
+    assert repo.get_chat(chat.id).title == "Persistenz mit SQLite"
 
-    loaded = repo.get_chat(chat.id)
-    assert loaded is not None
-    assert loaded.title == "Persistenz mit SQLite"
-    assert loaded.title_is_manual is False
+
+@pytest.mark.parametrize("title", [
+    "New Chat", "New 2026-00-01 12:00:00", "New 2026-01-32 12:00:00",
+    "New 2026-01-01 24:00:00", "New 2026-01-01 12:60:00",
+    "New 2026-01-01 12:00:00 extra",
+])
+def test_auto_title_rejects_nonmatching_title(repository, title) -> None:
+    repo, _ = repository
+    chat = repo.create_chat(title)
+    assert not repo.set_auto_title(chat.id, "Generiert", title)
+    assert repo.get_chat(chat.id).title == title
+
+
+def test_title_flag_migration_preserves_existing_chat(tmp_path) -> None:
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect, text
+    from avalon.backend.persistence.migrations import migration_script_location
+
+    path = tmp_path / "old.sqlite"
+    config = Config()
+    config.set_main_option("script_location", str(migration_script_location()))
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{path}")
+    command.upgrade(config, "0028")
+    engine = create_database_engine(path)
+    with engine.begin() as connection:
+        connection.execute(text("INSERT INTO chats (id, title, agent_id, title_is_manual, auto_title_attempted) VALUES (10, 'Mein Titel', 1, 1, 1)"))
+    engine.dispose()
+
+    command.upgrade(config, "head")
+    engine = create_database_engine(path)
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT title FROM chats WHERE id = 10")).scalar_one() == "Mein Titel"
+        columns = {column["name"] for column in inspect(connection).get_columns("chats")}
+        assert "title_is_manual" not in columns
+        assert "auto_title_attempted" not in columns
+    engine.dispose()
 
 
 def test_delete_chat_physically_removes_chat_and_messages(repository) -> None:

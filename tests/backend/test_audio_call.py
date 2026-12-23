@@ -147,3 +147,21 @@ def test_call_routes_expose_and_clear_the_singleton_status(monkeypatch) -> None:
     assert ended == initial
     assert service.warmed is True
     assert service.active_values == [True, False]
+
+
+@pytest.mark.asyncio
+async def test_ending_bound_call_schedules_title_check(monkeypatch) -> None:
+    state = AudioCallState()
+    state.start(42)
+    monkeypatch.setattr(state_module, "_audio_call_state", state)
+    checked = asyncio.Event()
+    ids = []
+
+    async def check_title(chat_id: int) -> None:
+        ids.append(chat_id)
+        checked.set()
+
+    monkeypatch.setattr(audio_routes, "_title_after_call", check_title)
+    await audio_routes.end_audio_call(FakeAudioCallService())
+    await asyncio.wait_for(checked.wait(), timeout=1)
+    assert ids == [42]

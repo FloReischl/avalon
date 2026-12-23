@@ -12,6 +12,8 @@ from avalon.backend.user_config import get_user_config
 from avalon.backend.persistence.models import Agent, Attachment, Chat, ChatToolCallResult, Message, TechnicalMessage, TextMessage
 from avalon.backend.services.chat_events import get_chat_event_manager
 
+DEFAULT_TITLE_PATTERN = re.compile(r"\ANew \d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\Z")
+
 
 def _next_summary_revision():
     now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -778,7 +780,7 @@ class ChatRepository:
             return list(session.scalars(statement))
 
     def rename_chat(self, chat_id: int, title: str) -> Chat | None:
-        """Rename a chat and permanently mark its title as manual."""
+        """Rename a chat."""
         normalized_title = self._validate_title(title)
 
         with self._session_factory() as session:
@@ -794,7 +796,6 @@ class ChatRepository:
                 chat.is_summary_dirty = True
                 chat.updated_at = _next_summary_revision()
             chat.title = normalized_title
-            chat.title_is_manual = True
             session.commit()
             session.refresh(chat)
             get_chat_event_manager().publish()
@@ -817,39 +818,21 @@ class ChatRepository:
             get_chat_event_manager().publish()
             return chat
 
-    def claim_auto_title_attempt(self, chat_id: int) -> bool:
-        """Atomically claim the one allowed automatic-title attempt."""
-
-        with self._session_factory() as session:
-            chat = session.get(Chat, chat_id)
-            if (
-                chat is None
-                or chat.title_is_manual
-                or chat.auto_title_attempted
-            ):
-                return False
-
-            chat.auto_title_attempted = True
-            session.commit()
-            get_chat_event_manager().publish()
-            return True
-
-    def set_auto_title(self, chat_id: int, title: str) -> bool:
-        """Store a generated title unless a manual title now exists."""
+    def set_auto_title(self, chat_id: int, title: str, expected_title: str) -> bool:
+        """Store a generated title only if the default title is unchanged."""
         normalized_title = self._validate_title(title)
-
+        if not DEFAULT_TITLE_PATTERN.fullmatch(expected_title):
+            return False
         with self._session_factory() as session:
-            chat = session.get(Chat, chat_id)
-            if chat is None or chat.title_is_manual:
-                return False
-
-            if chat.title != normalized_title:
-                chat.is_summary_dirty = True
-                chat.updated_at = _next_summary_revision()
-            chat.title = normalized_title
+            result = session.execute(
+                update(Chat)
+                .where(Chat.id == chat_id, Chat.title == expected_title)
+                .values(title=normalized_title, is_summary_dirty=True, updated_at=_next_summary_revision())
+            )
             session.commit()
-            get_chat_event_manager().publish()
-            return True
+            if result.rowcount:
+                get_chat_event_manager().publish()
+            return bool(result.rowcount)
 
     def delete_chat(self, chat_id: int) -> bool:
         """Physically delete a chat and its messages."""
