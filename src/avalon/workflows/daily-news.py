@@ -7,7 +7,6 @@ from pathlib import Path
 from platformdirs import user_music_path
 from dataclasses import dataclass
 
-import httpx
 import yaml
 
 from avalon.workflows import AvalonWorkflowClient
@@ -63,14 +62,9 @@ async def web_news_fetch(workflow: AvalonWorkflowClient, url: str) -> WebContent
         logger.exception("Failed to fetch article: %s", url)
         return None
 
-# news_search = web_news_search
-# news_get_content = web_news_get_content
-
-
 async def main() -> None:
     async with AvalonWorkflowClient.from_stdin() as workflow:
         await _run(workflow)
-
 
 async def _run(workflow: AvalonWorkflowClient) -> None:
     workflow.model_context = None
@@ -161,19 +155,7 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
 
 
 def activate_debug_mode():
-    # global TOPICS, news_search, news_get_content
-
     from avalon.workflows.execution_manager import WorkflowExecutionManager
-
-    # async def mock_news_search(workflow: AvalonWorkflowClient, search_query: str) -> list[NewsSearchResult]:
-    #     return [NewsSearchResult(**item) for item in workflow_config["testing"]["mock_news_search"]]
-
-    # async def mock_news_get_content(workflow: AvalonWorkflowClient, url: str, query: str) -> NewsContentResponse:
-    #     return NewsContentResponse(**workflow_config["testing"]["mock_news_get_content"])
-
-    # news_search = mock_news_search
-    # news_get_content = mock_news_get_content
-    # TOPICS = [TOPICS[0]]
 
     wfe = WorkflowExecutionManager(AvalonClient(agent_key="news"))
     wfe.run_workflow(
