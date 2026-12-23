@@ -1,7 +1,6 @@
 
 import asyncio
 import logging
-import re
 import json
 from datetime import datetime
 from pathlib import Path
@@ -29,18 +28,31 @@ class Topic:
 TOPICS = [Topic(**topic) for topic in workflow_config["topics"]]
 
 
-async def web_news_search(workflow: AvalonWorkflowClient, searches: list[dict]) -> list[WebSearchResult]:
-    results = []
+async def web_news_search(workflow: AvalonWorkflowClient, searches: list[dict]) -> list[dict]:
+    results: list[dict] = []
     seen = set()
     for search in searches:
-        hits = await workflow.mcp.web.serp_search(
-            search["query"], mode="news", timelimit="d",
-            max_results=search["max_results"], region=search["region"] or "us-en",
-        )
-        for hit in hits:
-            if hit.url not in seen:
+        if search["type"] == "serp":
+            hits = await workflow.mcp.web.serp_search(
+                search["query"], mode="news", timelimit="d",
+                max_results=search["max_results"], region=search["region"] or "us-en",
+            )
+            for hit in (x for x in hits if x.url not in seen):
                 seen.add(hit.url)
-                results.append(hit)
+
+                detail = await web_news_fetch(workflow, hit.url)
+                if not detail: continue
+                item = { "type": "serp", "url": hit.url, "content": detail.content, "summary": detail.content, "title": hit.title }
+                if len(item["summary"]) > 1000:
+                    item["summary"] = await workflow.llm(f"Fasse folgenden Artikel auf max 200 Wörter zusammen:\n\n---\n\n{item["summary"]}", context=None)
+
+                results.append(item)
+        elif search["type"] == "ai":
+            hits = await workflow.mcp.news.ai_search(query=search["query"], days=int(search["days"]), max_results=int(search["max_results"]))
+            for hit in (x for x in hits if x.url not in seen):
+                seen.add(hit.url)
+                item = { "type": "ai", "url": hit.url, "summary": hit.snippet, "title": hit.title}
+                results.append(item)
     return results
 
 
@@ -73,36 +85,44 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
         print(f"Topic: {label}")
         
         candidates = await web_news_search(workflow, topic.searches)
+
         if not candidates:
             continue
 
-        prompt = """# Schlagzeile zum Thema {label}
+        prompt = f"""# Schlagzeile zum Thema {label}
 \n## Aufgabenbeschreibung
 \nWähle aus der unten aufgeführten Artikeln den interessantesten für einen allgemeinen Nachrichtenüberblick aus. Antworte mit der URL sowie dem deutschen Titel des ausgewählten Artikels.
-\nAntworte ausschließlich mit einem gültigen JSON-Objekt, im Format `{"title": "titel_des_artikels_auf_deutsch", "url": "die_exakte_url_des_artikels"}`.
 \n## Artikel
 \n<articles>\n"""
 
         for candidate in candidates:
-            part = f"<article>\n<title>{candidate.title}</title>\n<url>{candidate.url}</url>\n<content><![CDATA[{candidate.snippet}]]</content>\n</article>\n"
+            part = f"<article>\n<title>{candidate["title"]}</title>\n<url>{candidate["url"]}</url>\n<content><![CDATA[{candidate["summary"]}]]</content>\n</article>\n"
             prompt += part
         prompt += "</articles>"
 
         for counter in range(5):
             try:
-                raw_response = await workflow.llm(prompt, context=None)
-                json_response = re.search(r"\{.*\}", raw_response, re.DOTALL).group(0)
-                selected_article = json.loads(json_response)
+                raw_response = await workflow.llm(
+                    prompt, context=None,
+                    output_json_schema={
+                        "type": "object",
+                        "properties": {"title": {"type": "string"}, "url": {"type": "string"}},
+                        "required": ["title", "url"],
+                    },
+                )
+                selected_article = json.loads(raw_response)
                 break
             except Exception as exc:
                 if counter >= 2:
                     raise
 
-        (title, url) = (selected_article["title"], selected_article["url"])
-        detail = await web_news_fetch(workflow, url)
+        (title, url) = (selected_article["title"], selected_article["url"]) # type: ignore
+        detail = next(x for x in candidates if x["url"] == url) # await web_news_fetch(workflow, url)
         if detail is None:
             continue
-        detail_content = f"# {title}\n\n{detail.content}"
+        if detail["type"] == "ai":
+            detail["content"] = (await workflow.mcp.news.ai_fetch([detail["url"]], ""))[0].content
+        detail_content = f"# {title}\n\n{detail["content"]}"
 
         prompt = f"Fasse folgenden Artikel auf deutsch in ca. {word_count} Wörtern zusammen. " \
                   "Schreibe vorleseoptimiert, sachlich und ohne Regieanweisungen." \
