@@ -13,14 +13,13 @@ from avalon.shared.service_models import WebSearchResult
 
 logger = logging.getLogger(__name__)
 
-SearchProvider = Callable[[str, str, str | None], list[dict[str, Any]]]
+SearchProvider = Callable[[str, str, str | None, int, str], list[dict[str, Any]]]
 
 
 class WebSearchService:
     """Search DuckDuckGo without blocking the application event loop."""
 
     _TIMEOUT_SECONDS = 10
-    _MAX_RESULTS = 5
 
     def __init__(
         self, provider: SearchProvider | None = None, *, history: WebReadHistoryRepository
@@ -32,25 +31,25 @@ class WebSearchService:
         return self._history.cache_revision()
 
     async def search(
-        self, query: str, mode: str = "text", timelimit: str | None = None, unseen: bool = False
+        self, query: str, mode: str = "text", timelimit: str | None = None, unseen: bool = False, max_results: int = 5, region: str = "us-en"
     ) -> list[WebSearchResult]:
-        """Return up to five normalized search results or propagate the failure."""
+        """Return normalized search results or propagate the failure."""
         raw_results = await asyncio.wait_for(
-            asyncio.to_thread(self._provider, query, mode, timelimit),
+            asyncio.to_thread(self._provider, query, mode, timelimit, max_results, region),
             # timeout=self._TIMEOUT_SECONDS if not debugpy.is_client_connected() else None,
             timeout=self._TIMEOUT_SECONDS,
         )
         if not isinstance(raw_results, list):
             raise ValueError("DuckDuckGo provider returned an invalid response")
 
-        results = [self._map_result(result, mode) for result in raw_results[: self._MAX_RESULTS]]
+        results = [self._map_result(result, mode) for result in raw_results[:max_results]]
         if unseen:
             results = [result for result in results if not self._history.is_read(result.url)]
         return results
 
     @classmethod
     def _search_duckduckgo(
-        cls, query: str, mode: str, timelimit: str | None
+        cls, query: str, mode: str, timelimit: str | None, max_results: int, region: str
     ) -> list[dict[str, Any]]:
         ddgs = DDGS(timeout=cls._TIMEOUT_SECONDS)
         # search = ddgs.text if mode == "text" else ddgs.news
@@ -59,18 +58,18 @@ class WebSearchService:
         if mode == "text":
             return ddgs.text(
                 query,
-                region="de-de",
+                region=region,
                 safesearch="off",
-                max_results=cls._MAX_RESULTS,
+                max_results=max_results,
                 backend="auto",
                 timelimit=timelimit,
             )
         else:
             result = ddgs.news(
                 query,
-                # region="de-de",
+                region=region,
                 safesearch="off",
-                max_results=cls._MAX_RESULTS,
+                max_results=max_results,
                 backend="auto",
                 timelimit=timelimit or "d",
             )

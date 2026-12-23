@@ -24,7 +24,7 @@ def test_default_provider_uses_duckduckgo_with_required_settings(monkeypatch):
     assert calls == {
         "timeout": 10,
         "query": "Avalon",
-        "region": "de-de",
+        "region": "us-en",
         "safesearch": "off",
         "max_results": 5,
         "backend": "auto",
@@ -168,3 +168,21 @@ def test_unseen_uses_history_and_propagates_failure():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-k", "test_mode_and_timelimit_are_forwarded", "-v", "-s", "--capture=no" ])
+
+
+def test_search_forwards_result_limit_and_region(monkeypatch):
+    calls = []
+
+    class FakeDDGS:
+        def __init__(self, **kwargs):
+            pass
+
+        def news(self, query, **kwargs):
+            calls.append(kwargs)
+            return [{"title": str(i), "url": f"https://example.test/{i}", "body": "S"} for i in range(5)]
+
+    monkeypatch.setattr("avalon.backend.services.web_search.DDGS", FakeDDGS)
+    results = asyncio.run(WebSearchService(history=Mock()).search("query", mode="news", max_results=3, region="de-de"))
+    assert len(results) == 3
+    assert calls[0]["max_results"] == 3
+    assert calls[0]["region"] == "de-de"

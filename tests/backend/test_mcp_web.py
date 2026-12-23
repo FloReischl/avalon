@@ -24,7 +24,7 @@ class FakeWebSearchService:
         self.requests: list[tuple[str, str, str | None, bool]] = []
         self.error = error
 
-    async def search(self, query: str, mode="text", timelimit=None, unseen=False) -> list[dict[str, str]]:
+    async def search(self, query: str, mode="text", timelimit=None, unseen=False, max_results=5, region="us-en") -> list[dict[str, str]]:
         self.queries.append(query)
         self.requests.append((query, mode, timelimit, unseen))
         if self.error:
@@ -104,7 +104,7 @@ def test_web_tool_input_schemas_use_new_parameters() -> None:
     register_web_tools(server, FakeWebSearchService(), FakeWebContentService())
     schemas = {tool.name: tool.input_schema for tool in asyncio.run(server.list_tools())}
 
-    assert set(schemas["web.serp_search"]["properties"]) == {"keywords", "mode", "timelimit", "unseen"}
+    assert set(schemas["web.serp_search"]["properties"]) == {"keywords", "mode", "timelimit", "unseen", "max_results", "region"}
     assert set(schemas["web.httpx_fetch"]["properties"]) == {"url"}
     assert set(schemas["news.ai_search"]["properties"]) == {"query", "days", "max_results", "include_domains", "exclude_domains"}
     assert set(schemas["news.ai_fetch"]["properties"]) == {"urls", "query"}
@@ -449,7 +449,7 @@ def test_search_mcp_result_and_parameters():
     from avalon.backend.services.web_search import WebSearchService
 
     calls = []
-    def provider(query, mode, timelimit):
+    def provider(query, mode, timelimit, max_results, region):
         calls.append((query, mode, timelimit))
         return [{"title": "News", "url": "https://example.test", "body": "Body", "source": "Source"}]
 

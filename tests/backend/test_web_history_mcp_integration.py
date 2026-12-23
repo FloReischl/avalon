@@ -24,7 +24,7 @@ def test_web_history_round_trip_over_mcp(tmp_path, httpx_mock):
     urls = ["https://example.org/article?id=42", "https://example.org/article?id=43"]
     calls = []
 
-    def provider(query, mode, timelimit):
+    def provider(query, mode, timelimit, max_results, region):
         calls.append((query, mode, timelimit))
         return [{"title": url, "url": url, "body": "News"} for url in urls]
 

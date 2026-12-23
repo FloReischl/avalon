@@ -88,7 +88,7 @@ def test_web_capabilities_share_reconciled_permission_and_grant(tmp_path, monkey
     permission = repository.get_permission_set(agent_id, "web", "search")
 
     class Search:
-        async def search(self, keywords, mode, timelimit, unseen):
+        async def search(self, keywords, mode, timelimit, unseen, max_results, region):
             return [{"title": keywords, "url": "https://example.test", "snippet": "Found"}]
 
     class Content:

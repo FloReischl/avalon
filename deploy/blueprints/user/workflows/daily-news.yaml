@@ -1,19 +1,27 @@
 topics:
 - label: AI
-  search_query: AI Development
-  get_content_query: AI Development
+  searches:
+  - query: AI Development
+    max_results: 5
+    region: null
   word_count: 100
 - label: Robotic
-  search_query: Robotics Advances
-  get_content_query: Robotics Advances
+  searches:
+  - query: Robotics Advances
+    max_results: 5
+    region: null
   word_count: 100
 - label: Wirtschaft Global
-  search_query: Global Economy
-  get_content_query: Global Economy
+  searches:
+  - query: Global Economy
+    max_results: 5
+    region: null
   word_count: 80
 - label: Politik in Bayern und München
-  search_query: Politik in Bayern und München
-  get_content_query: Politik in Bayern und München
+  searches:
+  - query: Politik in Bayern und München
+    max_results: 5
+    region: null
   word_count: 80
 testing:
   mock_news_search:

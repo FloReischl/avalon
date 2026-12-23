@@ -94,7 +94,7 @@ async def test_four_tools_cache_independently_and_associate_chat(storage):
     calls = []
 
     class Search:
-        async def search(self, keywords, mode, timelimit, unseen):
+        async def search(self, keywords, mode, timelimit, unseen, max_results, region):
             calls.append(("serp", keywords))
             return [WebSearchResult(title="A", url="https://example.test/a", snippet="S")]
 
@@ -162,7 +162,7 @@ async def test_unseen_search_is_refreshed_when_read_history_changes(storage):
     history = WebReadHistoryRepository(factory)
     calls = []
 
-    def provider(query, mode, timelimit):
+    def provider(query, mode, timelimit, max_results, region):
         calls.append(query)
         return [{"title": "A", "href": "https://example.test/a", "body": "Snippet"}]
 
@@ -183,7 +183,7 @@ async def test_expired_search_gets_new_id_and_retains_previous_result(storage):
     calls = []
 
     class Search:
-        async def search(self, keywords, mode, timelimit, unseen):
+        async def search(self, keywords, mode, timelimit, unseen, max_results, region):
             calls.append(keywords)
             return [WebSearchResult(title="A", url="https://example.test/a", snippet="S")]
 
@@ -247,3 +247,21 @@ async def test_new_results_schedule_summary_once_but_cache_hits_do_not(storage):
     assert len(scheduled) == 4
     assert len(set(scheduled)) == 4
     assert completed == scheduled
+
+
+@pytest.mark.asyncio
+async def test_search_cache_distinguishes_region_and_max_results(storage):
+    _, repository = storage
+    calls = []
+
+    class Search:
+        async def search(self, keywords, mode, timelimit, unseen, max_results, region):
+            calls.append((max_results, region))
+            return [WebSearchResult(title="A", url="https://example.test/a", snippet="S")]
+
+    server = AuthorizedMcpServer("test")
+    register_web_tools(server, Search(), object(), tool_results=repository)
+    async with Client(server, mode="legacy") as client:
+        for options in ({}, {}, {"max_results": 3}, {"region": "de-de"}):
+            await client.call_tool("web.serp_search", {"keywords": "test", **options})
+    assert calls == [(5, "us-en"), (3, "us-en"), (5, "de-de")]

@@ -13,7 +13,7 @@ import yaml
 
 from avalon.workflows import AvalonWorkflowClient
 from avalon.client import AvalonClient
-from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
+from avalon.shared.service_models import WebContentResponse, WebSearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -23,19 +23,33 @@ with Path("~/.avalon/workflows/daily-news.yaml").expanduser().open() as config_f
 @dataclass(frozen=True)
 class Topic:
     label: str
-    search_query: str
-    get_content_query: str
+    searches: list[dict]
     word_count: int
 
 TOPICS = [Topic(**topic) for topic in workflow_config["topics"]]
 
 
-async def web_news_search(workflow: AvalonWorkflowClient, query: str) -> list[NewsSearchResult]:
-    return await workflow.client.mcp.news.ai_search(query, days=1, max_results=5)
+async def web_news_search(workflow: AvalonWorkflowClient, searches: list[dict]) -> list[WebSearchResult]:
+    results = []
+    seen = set()
+    for search in searches:
+        hits = await workflow.mcp.web.serp_search(
+            search["query"], mode="news", timelimit="d",
+            max_results=search["max_results"], region=search["region"] or "us-en",
+        )
+        for hit in hits:
+            if hit.url not in seen:
+                seen.add(hit.url)
+                results.append(hit)
+    return results
 
 
-async def web_news_get_content(workflow: AvalonWorkflowClient, url: str, query: str) -> NewsContentResponse:
-    return (await workflow.mcp.news.ai_fetch([url], query))[0]
+async def web_news_get_content(workflow: AvalonWorkflowClient, url: str) -> WebContentResponse | None:
+    try:
+        return await workflow.mcp.web.httpx_fetch(url)
+    except Exception:
+        logger.exception("Failed to fetch article: %s", url)
+        return None
 
 # news_search = web_news_search
 # news_get_content = web_news_get_content
@@ -54,13 +68,13 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
 
     for topic in TOPICS:
         label = topic.label
-        search_query = topic.search_query
-        get_content_query = topic.get_content_query
         word_count = topic.word_count
 
         print(f"Topic: {label}")
         
-        candidates = await web_news_search(workflow, search_query)
+        candidates = await web_news_search(workflow, topic.searches)
+        if not candidates:
+            continue
 
         prompt = """# Schlagzeile zum Thema {label}
 \n## Aufgabenbeschreibung
@@ -85,7 +99,9 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
                     raise
 
         (title, url) = (selected_article["title"], selected_article["url"])
-        detail = await web_news_get_content(workflow, url, get_content_query)
+        detail = await web_news_get_content(workflow, url)
+        if detail is None:
+            continue
         detail_content = f"# {title}\n\n{detail.content}"
 
         prompt = f"Fasse folgenden Artikel auf deutsch in ca. {word_count} Wörtern zusammen. " \

@@ -72,6 +72,8 @@ def register_web_tools(
         mode: Literal["text", "news"] = "text",
         timelimit: Literal["d", "w", "m"] | None = None,
         unseen: bool = False,
+        max_results: int = 5,
+        region: str = "us-en",
     ) -> WebSearchResponse:
         """Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snippets."""
         logger.info(
@@ -79,14 +81,14 @@ def register_web_tools(
             json.dumps({"mode": mode, "timelimit": timelimit, "keywords": keywords}, ensure_ascii=False, separators=(",", ":")),
         )
         if tool_results is None:
-            return WebSearchResponse(result=await search_service.search(keywords, mode, timelimit, unseen))
-        criteria = {"keywords": keywords, "mode": mode, "timelimit": timelimit, "unseen": unseen}
+            return WebSearchResponse(result=await search_service.search(keywords, mode, timelimit, unseen, max_results, region))
+        criteria = {"keywords": keywords, "mode": mode, "timelimit": timelimit, "unseen": unseen, "max_results": max_results, "region": region}
         if unseen:
             criteria["read_history_revision"] = search_service.unseen_cache_revision()
         key = cache_key("web.serp_search", criteria)
         result = tool_results.find_cached("web.serp_search", key)
         if result is None:
-            hits = await search_service.search(keywords, mode, timelimit, unseen)
+            hits = await search_service.search(keywords, mode, timelimit, unseen, max_results, region)
             result = tool_results.save_search(
                 "web.serp_search", key, f"Search results for {keywords}", criteria,
                 [hit.model_dump(mode="json") for hit in hits],

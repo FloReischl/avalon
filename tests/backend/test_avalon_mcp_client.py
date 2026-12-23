@@ -125,7 +125,7 @@ def test_mcp_responses_are_deserialized_and_dates_serialized():
         ("call_tool", "web.httpx_fetch", {"url": "https://example.test"}, None),
         ("call_tool", "news.ai_fetch", {"urls": ["https://example.test"], "query": "topic"}, None),
         ("call_tool", "news.ai_search", {"query": "topic", "days": 1, "max_results": 10, "include_domains": ["news.example"], "exclude_domains": ["blocked.example"]}, None),
-        ("call_tool", "web.serp_search", {"keywords": "topic", "mode": "text", "timelimit": None, "unseen": False}, None),
+        ("call_tool", "web.serp_search", {"keywords": "topic", "mode": "text", "timelimit": None, "unseen": False, "max_results": 5, "region": "us-en"}, None),
         ("call_tool", "web.ai_search", {"query": "topic", "max_results": 3, "include_domains": ["web.example"], "exclude_domains": ["blocked.example"]}, 7),
         ("call_tool", "web.ai_fetch", {"urls": ["https://example.test"], "query": "topic"}, 8),
     ]

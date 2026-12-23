@@ -2014,6 +2014,16 @@ Search DuckDuckGo for web pages or news articles. Returns titles, URLs, and snip
       "default": false,
       "title": "Unseen",
       "type": "boolean"
+    },
+    "max_results": {
+      "default": 5,
+      "title": "Max Results",
+      "type": "integer"
+    },
+    "region": {
+      "default": "us-en",
+      "title": "Region",
+      "type": "string"
     }
   },
   "required": [
