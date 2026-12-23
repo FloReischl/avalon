@@ -31,16 +31,14 @@ TOPICS = [Topic(**topic) for topic in workflow_config["topics"]]
 
 
 async def web_news_search(workflow: AvalonWorkflowClient, query: str) -> list[NewsSearchResult]:
-    # return await workflow.web_news_search(query, max_results=5, days=1)
     return await workflow.client.mcp.news.ai_search(query, days=1, max_results=5)
 
 
 async def web_news_get_content(workflow: AvalonWorkflowClient, url: str, query: str) -> NewsContentResponse:
-    # return await workflow.web_news_get_content(url, query)
     return (await workflow.mcp.news.ai_fetch([url], query))[0]
 
-news_search = web_news_search
-news_get_content = web_news_get_content
+# news_search = web_news_search
+# news_get_content = web_news_get_content
 
 
 async def main() -> None:
@@ -62,7 +60,7 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
 
         print(f"Topic: {label}")
         
-        candidates = await news_search(workflow, search_query)
+        candidates = await web_news_search(workflow, search_query)
 
         prompt = """# Schlagzeile zum Thema {label}
 \n## Aufgabenbeschreibung
@@ -87,7 +85,7 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
                     raise
 
         (title, url) = (selected_article["title"], selected_article["url"])
-        detail = await news_get_content(workflow, url, get_content_query)
+        detail = await web_news_get_content(workflow, url, get_content_query)
         detail_content = f"# {title}\n\n{detail.content}"
 
         prompt = f"Fasse folgenden Artikel auf deutsch in ca. {word_count} Wörtern zusammen. " \
@@ -119,23 +117,27 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
     print("creating output")
 
     output_file = (user_music_path() / "Avalon/daily-news" / f'{datetime.now():%Y-%m-%d} Daily-News.mp3')
-    await workflow.mcp.content.create_audio(content=spoken_news, output_file=str(output_file), voice="gabriele")
+    await workflow.mcp.content.create_audio(
+        content=spoken_news, 
+        output_file=str(output_file), 
+        voice= (await workflow.get_agent()).voice # type: ignore
+        )
 
 
 def activate_debug_mode():
-    global TOPICS, news_search, news_get_content
+    # global TOPICS, news_search, news_get_content
 
     from avalon.workflows.execution_manager import WorkflowExecutionManager
 
-    async def mock_news_search(workflow: AvalonWorkflowClient, search_query: str) -> list[NewsSearchResult]:
-        return [NewsSearchResult(**item) for item in workflow_config["testing"]["mock_news_search"]]
+    # async def mock_news_search(workflow: AvalonWorkflowClient, search_query: str) -> list[NewsSearchResult]:
+    #     return [NewsSearchResult(**item) for item in workflow_config["testing"]["mock_news_search"]]
 
-    async def mock_news_get_content(workflow: AvalonWorkflowClient, url: str, query: str) -> NewsContentResponse:
-        return NewsContentResponse(**workflow_config["testing"]["mock_news_get_content"])
+    # async def mock_news_get_content(workflow: AvalonWorkflowClient, url: str, query: str) -> NewsContentResponse:
+    #     return NewsContentResponse(**workflow_config["testing"]["mock_news_get_content"])
 
-    news_search = mock_news_search
-    news_get_content = mock_news_get_content
-    TOPICS = [TOPICS[0]]
+    # news_search = mock_news_search
+    # news_get_content = mock_news_get_content
+    # TOPICS = [TOPICS[0]]
 
     wfe = WorkflowExecutionManager(AvalonClient(agent_key="news"))
     wfe.run_workflow(
