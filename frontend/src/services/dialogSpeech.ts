@@ -72,7 +72,7 @@ export class DialogSpeech {
         try {
           await notifyTtsPlaybackEnded(id);
         } catch (error) {
-          console.error("[avatar-call] failed to notify TTS playback end", error);
+          console.error("[companion-call] failed to notify TTS playback end", error);
         }
       }
     }

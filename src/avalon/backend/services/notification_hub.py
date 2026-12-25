@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from avalon.backend.authorization.requests import AuthorizationRequestManager
 from avalon.backend.services.audio_call import AudioCallState
-from avalon.backend.services.avatar_events import AvatarEventManager, get_avatar_event_manager
+from avalon.backend.services.companion_events import CompanionEventManager, get_companion_event_manager
 from avalon.backend.services.chat_events import ChatEventManager, get_chat_event_manager
 from avalon.backend.services.workflow_events import WorkflowEventManager, WorkflowExecutionEvent
 from avalon.backend.workflow_confirmations import WorkflowConfirmationManager
@@ -32,7 +32,7 @@ class NotificationHub:
         workflow_events: WorkflowEventManager,
         chat_events: ChatEventManager | None = None,
         audio_call_state: AudioCallState | None = None,
-        avatar_events: AvatarEventManager | None = None,
+        companion_events: CompanionEventManager | None = None,
         *,
         keepalive_seconds: float = 15.0,
     ) -> None:
@@ -41,7 +41,7 @@ class NotificationHub:
         self._workflow_events = workflow_events
         self._chat_events = chat_events or get_chat_event_manager()
         self._audio_call_state = audio_call_state or AudioCallState()
-        self._avatar_events = avatar_events or get_avatar_event_manager()
+        self._companion_events = companion_events or get_companion_event_manager()
         self._keepalive_seconds = keepalive_seconds
 
     async def events(self) -> AsyncIterator[str]:
@@ -110,7 +110,7 @@ class NotificationHub:
             self._authorization_requests.unsubscribe(authorization_queue)
             raise
         try:
-            avatar_queue = self._avatar_events.subscribe()
+            companion_queue = self._companion_events.subscribe()
         except Exception:
             self._audio_call_state.unsubscribe(audio_call_queue)
             self._chat_events.unsubscribe(chat_queue)
@@ -136,7 +136,7 @@ class NotificationHub:
                 audio_call_queue,
                 self._audio_call_state.unsubscribe,
             ),
-            _Subscription("avatar_changed", avatar_queue, self._avatar_events.unsubscribe),
+            _Subscription("avatar_changed", companion_queue, self._companion_events.unsubscribe),
         )
 
 

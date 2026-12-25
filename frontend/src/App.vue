@@ -19,23 +19,23 @@ import { loadUiConfig, loadCompanionConfig, type UiConfig } from "./uiConfig";
 import { BACKEND_BASE_URL } from "./services/backend";
 
 import {
-  resizeAvatarWindow,
+  resizeCompanionWindow,
   setWindowInputRegions,
   type InputRegionRect,
 } from "./services/inputShape";
 import { exitAvalon } from "./services/appLifecycle";
 import { showChatWindow } from "./services/chatWindow";
 import { showConfirmationWindow } from "./services/confirmationWindow";
-import { startAvatarWindowDrag } from "./services/windowDrag";
-import { setAvatarWindowTitle } from "./services/windowTitle";
+import { startCompanionWindowDrag } from "./services/windowDrag";
+import { setCompanionWindowTitle } from "./services/windowTitle";
 import { loadAgents } from "./services/agents";
 import {
-  listenToAvatarRuntimeState,
+  listenToCompanionRuntimeState,
   listenToCompanionAgent,
   listenToChatCallSelection,
   type ChatCallSelection,
-  type AvatarRuntimeState,
-} from "./services/avatarState";
+  type CompanionRuntimeState,
+} from "./services/companionState";
 import { useTransientChat } from "./composables/useTransientChat";
 import {
   completeAudioCallTurn,
@@ -59,13 +59,13 @@ const AVATAR_DRAG_THRESHOLD_PX = 5;
 const AVATAR_MIN_PERCENT = 50;
 const AVATAR_MAX_PERCENT = 150;
 const AVATAR_SCALE_STEP_PERCENT = 10;
-const AVATAR_WINDOW_MIN_WIDTH_PX = 320;
-const AVATAR_WINDOW_PADDING_PX = 48;
+const COMPANION_WINDOW_MIN_WIDTH_PX = 320;
+const COMPANION_WINDOW_PADDING_PX = 48;
 
 const backendStatus = ref("initializing");
 const backendLogs = ref<string[]>([]);
 const avatarScalePercent = ref(100);
-const avatarRuntimeState = ref<AvatarRuntimeState>({ state: "standard", backendPending: false });
+const companionRuntimeState = ref<CompanionRuntimeState>({ state: "standard", backendPending: false });
 const animationFrame = ref(0);
 const pendingPermissionCount = ref(0);
 let unlistenAuthorizationRequests: UnlistenFn | undefined;
@@ -79,8 +79,8 @@ const exitButton = useTemplateRef<HTMLButtonElement>("exitButton");
 
 let avatarPointerStart: { x: number; y: number } | undefined;
 let avatarLoaded = false;
-let avatarSyncRunning = false;
-let avatarSyncPending = false;
+let companionSyncRunning = false;
+let companionSyncPending = false;
 let uiConfigLoading = false;
 let unlisten: UnlistenFn | undefined;
 let unlistenAvatarState: UnlistenFn | undefined;
@@ -112,7 +112,7 @@ async function updateCompanionTitle(key: string, request: number) {
     const agents = await loadAgents();
     const agent = agents.find((item) => item.key.toLowerCase() === key.toLowerCase());
     if (agent && request === companionRequest && !isUnmounted) {
-      await setAvatarWindowTitle(`Avalon: ${agent.name}`);
+      await setCompanionWindowTitle(`Avalon: ${agent.name}`);
     }
   } catch (error) {
     console.error("[companion] failed to update window title", error);
@@ -137,7 +137,7 @@ const isDialogSpeaking = ref(false);
 const isDialogThinking = ref(false);
 
 const activeAnimation = computed(() => uiConfig.value?.avatar.animations.find(
-  (animation) => animation.key === avatarRuntimeState.value.state,
+  (animation) => animation.key === companionRuntimeState.value.state,
 ));
 
 const avatarUrl = computed(() => activeAnimation.value?.spriteSetUrl
@@ -188,9 +188,9 @@ function resetAnimation() {
     : undefined;
 }
 
-watch(() => avatarRuntimeState.value.state, resetAnimation, { immediate: true });
+watch(() => companionRuntimeState.value.state, resetAnimation, { immediate: true });
 watch(animationFrame, () => {
-  if (avatarLoaded) requestAvatarSync();
+  if (avatarLoaded) requestCompanionSync();
 });
 
 function addLog(message: string) {
@@ -198,7 +198,7 @@ function addLog(message: string) {
   backendLogs.value.push(message);
 }
 
-async function syncAvatarWindowSize(): Promise<boolean> {
+async function syncCompanionWindowSize(): Promise<boolean> {
   if (!avatarLoaded || backendStatus.value !== "ready") {
     return false;
   }
@@ -214,11 +214,11 @@ async function syncAvatarWindowSize(): Promise<boolean> {
   }
 
   const width = Math.max(
-    AVATAR_WINDOW_MIN_WIDTH_PX,
-    Math.ceil(bounds.width + AVATAR_WINDOW_PADDING_PX * 2),
+    COMPANION_WINDOW_MIN_WIDTH_PX,
+    Math.ceil(bounds.width + COMPANION_WINDOW_PADDING_PX * 2),
   );
   const height = Math.ceil(
-    bounds.height + AVATAR_WINDOW_PADDING_PX * 2,
+    bounds.height + COMPANION_WINDOW_PADDING_PX * 2,
   );
 
   if (window.innerWidth === width && window.innerHeight === height) {
@@ -226,48 +226,48 @@ async function syncAvatarWindowSize(): Promise<boolean> {
   }
 
   try {
-    await resizeAvatarWindow(width, height);
+    await resizeCompanionWindow(width, height);
     return true;
   } catch (error) {
-    console.error("[avatar-window] failed to resize avatar window", error);
+    console.error("[companion-window] failed to resize companion window", error);
     return false;
   }
 }
 
-function requestAvatarSync() {
-  avatarSyncPending = true;
+function requestCompanionSync() {
+  companionSyncPending = true;
 
-  if (avatarSyncRunning) {
+  if (companionSyncRunning) {
     return;
   }
 
-  avatarSyncRunning = true;
-  void runAvatarSync();
+  companionSyncRunning = true;
+  void runCompanionSync();
 }
 
-async function runAvatarSync() {
+async function runCompanionSync() {
   try {
     do {
-      avatarSyncPending = false;
+      companionSyncPending = false;
 
       await nextTick();
-      const resizeRequested = await syncAvatarWindowSize();
+      const resizeRequested = await syncCompanionWindowSize();
 
       if (!resizeRequested) {
         await nextTick();
         await applyAvatarInputShape();
       }
-    } while (avatarSyncPending);
+    } while (companionSyncPending);
   } finally {
-    avatarSyncRunning = false;
+    companionSyncRunning = false;
 
-    if (avatarSyncPending) {
-      requestAvatarSync();
+    if (companionSyncPending) {
+      requestCompanionSync();
     }
   }
 }
 
-function handleAvatarWindowResize() {
+function handleCompanionWindowResize() {
   if (!avatarLoaded) {
     return;
   }
@@ -286,7 +286,7 @@ async function changeAvatarScale(delta: number) {
   }
 
   avatarScalePercent.value = nextScale;
-  requestAvatarSync();
+  requestCompanionSync();
 
   try {
     const response = await fetch(`${BACKEND_BASE_URL}/api/v1/ui/settings`, {
@@ -329,7 +329,7 @@ function handleAvatarScaleKeydown(event: KeyboardEvent) {
 
 function initializeAvatar() {
   avatarLoaded = true;
-  requestAvatarSync();
+  requestCompanionSync();
 }
 
 async function initializeUiConfig() {
@@ -393,7 +393,7 @@ async function playDialogGreeting() {
   if (companionLoadFailed || !isDialogActive.value) return;
   const greetingUrl = uiConfig.value?.avatar.greetingAudioUrl;
   if (!greetingUrl) {
-    console.error("[avatar-call] greeting audio URL unavailable");
+    console.error("[companion-call] greeting audio URL unavailable");
     return;
   }
 
@@ -431,7 +431,7 @@ async function playDialogGreeting() {
       });
     });
   } catch (error) {
-    console.error("[avatar-call] greeting audio playback failed", error);
+    console.error("[companion-call] greeting audio playback failed", error);
   } finally {
     if (dialogGreetingAudio === audio) {
       audio.pause();
@@ -457,7 +457,7 @@ function stopExternalDialogTts() {
   isDialogSpeaking.value = false;
   if (dialogTtsPlaybackId) {
     void notifyTtsPlaybackEnded(dialogTtsPlaybackId).catch((error) =>
-      console.error("[avatar-call] failed to notify TTS playback end", error),
+      console.error("[companion-call] failed to notify TTS playback end", error),
     );
     dialogTtsPlaybackId = undefined;
   }
@@ -489,7 +489,7 @@ async function speakDialogResponse(index: number) {
       void audio.play().catch(reject);
     });
   } catch (error) {
-    console.error("[avatar-call] TTS playback failed", error);
+    console.error("[companion-call] TTS playback failed", error);
   } finally {
     stopExternalDialogTts();
     isDialogThinking.value = false;
@@ -515,7 +515,7 @@ async function runAvatarDialogLoop() {
     try {
       await speech.finish();
     } catch (error) {
-      console.error("[avatar-call] TTS playback failed", error);
+      console.error("[companion-call] TTS playback failed", error);
       if (dialogSpeech === speech && isDialogActive.value) {
         dialogError.value = "Sprachausgabe fehlgeschlagen.";
       }
@@ -538,7 +538,7 @@ async function runAvatarDialogLoop() {
     try {
       await completeAudioCallTurn();
     } catch (error) {
-      console.error("[avatar-call] failed to complete call turn", error);
+      console.error("[companion-call] failed to complete call turn", error);
     }
   }
 }
@@ -587,7 +587,7 @@ async function startAvatarDialog(alreadyStarted = false, chatId?: number) {
     if (!isDialogActive.value) return;
     void runAvatarDialogLoop();
   } catch (error) {
-    console.error("[avatar-call] failed to start", error);
+    console.error("[companion-call] failed to start", error);
   } finally {
     isDialogConnecting.value = false;
   }
@@ -640,7 +640,7 @@ async function syncExternalAvatarCall(signal: AbortSignal) {
     if (signal.aborted) {
       return;
     }
-    console.error("[avatar-call] failed to sync status", error);
+    console.error("[companion-call] failed to sync status", error);
   }
 }
 
@@ -696,7 +696,7 @@ async function endAvatarDialog() {
   try {
     await endAudioCall();
   } catch (error) {
-    console.error("[avatar-call] failed to end", error);
+    console.error("[companion-call] failed to end", error);
   }
 }
 
@@ -713,7 +713,7 @@ function handleDialogButton() {
 watch([isDialogActive, isDialogSpeaking, isDialogThinking], () => {
   if (!isDialogActive.value) suppressCallAnimation = false;
   if (suppressCallAnimation) return;
-  avatarRuntimeState.value = {
+  companionRuntimeState.value = {
     state: isDialogSpeaking.value ? "speaking" : isDialogActive.value ? (
       isDialogThinking.value ? "thinking" : "listening"
     ) : "standard",
@@ -884,7 +884,7 @@ async function handleAvatarPointerMove(event: PointerEvent) {
   avatarPointerStart = undefined;
 
   try {
-    await startAvatarWindowDrag();
+    await startCompanionWindowDrag();
   } catch (error) {
     console.error("[window-drag] failed to start window drag", error);
   }
@@ -930,7 +930,7 @@ async function handleExit() {
 onMounted(async () => {
   unlistenChatCallSelection = await listenToChatCallSelection((selection) => { chatCallSelection = selection; });
   window.addEventListener("keydown", handleAvatarScaleKeydown);
-  window.addEventListener("resize", handleAvatarWindowResize);
+  window.addEventListener("resize", handleCompanionWindowResize);
   window.addEventListener("focus", handleAvatarFocus);
 
   try {
@@ -971,14 +971,14 @@ onMounted(async () => {
     }
     unlistenAudioCallStatus = unlisten;
   } catch (error) {
-    console.error("[avatar-call] failed to subscribe to call changes", error);
+    console.error("[companion-call] failed to subscribe to call changes", error);
   }
 
   try {
     unlistenCompanionAgent = await listenToCompanionAgent((key) => {
       const request = ++companionRequest;
       if (isDialogActive.value) suppressCallAnimation = true;
-      avatarRuntimeState.value = { state: "standard", backendPending: false };
+      companionRuntimeState.value = { state: "standard", backendPending: false };
       animationFrame.value = 0;
       companionLoading = loadCompanionConfig(key).then((config) => {
         if (request === companionRequest) {
@@ -1038,8 +1038,8 @@ onMounted(async () => {
   }
 
   try {
-    const unlistenState = await listenToAvatarRuntimeState((state) => {
-      if (!suppressCallAnimation) avatarRuntimeState.value = state;
+    const unlistenState = await listenToCompanionRuntimeState((state) => {
+      if (!suppressCallAnimation) companionRuntimeState.value = state;
     });
     if (isUnmounted) {
       unlistenState();
@@ -1074,7 +1074,7 @@ watch(
     await requestExternalAvatarCallSync();
 
     if (avatarLoaded) {
-      requestAvatarSync();
+      requestCompanionSync();
     }
   },
   { immediate: true },
@@ -1084,7 +1084,7 @@ watch(
 onBeforeUnmount(() => {
   unlistenChatCallSelection?.();
   window.removeEventListener("keydown", handleAvatarScaleKeydown);
-  window.removeEventListener("resize", handleAvatarWindowResize);
+  window.removeEventListener("resize", handleCompanionWindowResize);
   window.removeEventListener("focus", handleAvatarFocus);
   isUnmounted = true;
   abortAudioStatusSync();
@@ -1131,7 +1131,7 @@ onBeforeUnmount(() => {
       data-testid="avatar-stage"
     >
       <div
-        v-if="avatarRuntimeState.backendPending"
+        v-if="companionRuntimeState.backendPending"
         class="avatar-balloon"
         data-testid="avatar-pending-balloon"
       >
@@ -1157,7 +1157,7 @@ onBeforeUnmount(() => {
           :src="avatarUrl"
           :alt="uiConfig.name"
           :style="avatarImageStyle"
-          :data-avatar-state="avatarRuntimeState.state"
+          :data-avatar-state="companionRuntimeState.state"
           :data-avatar-frame="animationFrame"
           crossorigin="anonymous"
           data-testid="avatar"

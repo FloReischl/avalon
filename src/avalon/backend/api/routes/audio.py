@@ -134,7 +134,7 @@ async def end_audio_call(
 
 @router.post("/call/turn/complete", response_model=AudioCallStatusResponse)
 def complete_audio_call_turn() -> AudioCallStatusResponse:
-    """Mark the active avatar call turn complete after local TTS playback."""
+    """Mark the active companion call turn complete after local TTS playback."""
     if not get_audio_call_state().get_status().active:
         return AudioCallStatusResponse(**get_audio_call_state().get_status().__dict__)
     return AudioCallStatusResponse(
@@ -144,7 +144,7 @@ def complete_audio_call_turn() -> AudioCallStatusResponse:
 
 @router.post("/call/speech/consume")
 def consume_audio_call_speech() -> dict[str, str | None]:
-    """Return and clear one assistant response reserved for avatar TTS."""
+    """Return and clear one assistant response reserved for companion TTS."""
     return {"text": get_audio_call_state().consume_speech()}
 
 

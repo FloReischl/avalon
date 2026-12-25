@@ -46,12 +46,12 @@ import { showConfirmationWindowForChat } from "./services/confirmationWindow";
 import { formatMessageTime } from "./services/messageTime";
 import { requestRuntimeWarmUp } from "./services/runtimeWarmup";
 import {
-  publishAvatarRuntimeState,
+  publishCompanionRuntimeState,
   publishCompanionAgent,
   publishChatCallSelection,
   listenToChatWindowHidden,
-  type AvatarVisualState,
-} from "./services/avatarState";
+  type CompanionVisualState,
+} from "./services/companionState";
 import { setChatWindowTitle } from "./services/windowTitle";
 import { listenToBrokerEvent } from "./services/eventBroker";
 import {
@@ -481,11 +481,11 @@ function scheduleCallStatusRefresh() {
   });
 }
 
-const avatarPending = computed(
+const companionPending = computed(
   () => backendPending.value || isTtsSynthesizing.value,
 );
 
-const avatarVisualState = computed<AvatarVisualState>(() => {
+const companionVisualState = computed<CompanionVisualState>(() => {
   if (isRecording.value) return "listening";
   if (isTtsPlaying.value) return "speaking";
   // The audio does not speak until HTMLAudioElement.play() has resolved.
@@ -496,9 +496,9 @@ const avatarVisualState = computed<AvatarVisualState>(() => {
 });
 
 watch(
-  [avatarVisualState, avatarPending],
+  [companionVisualState, companionPending],
   ([state, pending]) => {
-    void publishAvatarRuntimeState({ state, backendPending: pending })
+    void publishCompanionRuntimeState({ state, backendPending: pending })
       .catch((error) => {
         console.error("[avatar-state] failed to publish runtime state", error);
       });

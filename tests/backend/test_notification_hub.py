@@ -9,7 +9,7 @@ from avalon.backend.api.router import api_router
 from avalon.backend.api.routes import events as events_route
 from avalon.backend.authorization.requests import AuthorizationRequestManager
 from avalon.backend.services.chat_events import ChatEventManager
-from avalon.backend.services.avatar_events import AvatarEventManager
+from avalon.backend.services.companion_events import CompanionEventManager
 from avalon.backend.services.audio_call import AudioCallState
 from avalon.backend.services.notification_hub import NotificationHub
 from avalon.backend.services.workflow_events import WorkflowEventManager, WorkflowExecutionEvent
@@ -30,9 +30,9 @@ def test_notification_hub_initializes_and_routes_all_producers() -> None:
         workflows = WorkflowEventManager()
         chats = ChatEventManager()
         audio_call = AudioCallState()
-        avatars = AvatarEventManager()
+        companions = CompanionEventManager()
         stream = NotificationHub(
-            authorization, confirmations, workflows, chats, audio_call, avatars,
+            authorization, confirmations, workflows, chats, audio_call, companions,
         ).events()
         try:
             assert await anext(stream) == 'event: authorization_requests_changed\ndata: {}\n\n'
@@ -60,7 +60,7 @@ def test_notification_hub_initializes_and_routes_all_producers() -> None:
             )
             chat_event = await _next_after_ready(stream, chats.publish)
             audio_call_event = await _next_after_ready(stream, audio_call.start)
-            avatar_event = await _next_after_ready(stream, avatars.publish)
+            companion_event = await _next_after_ready(stream, companions.publish)
 
             assert authorization_event == 'event: authorization_requests_changed\ndata: {}\n\n'
             assert confirmation_event == 'event: workflow_confirmations_changed\ndata: {}\n\n'
@@ -70,7 +70,7 @@ def test_notification_hub_initializes_and_routes_all_producers() -> None:
             )
             assert chat_event == 'event: chats_changed\ndata: {}\n\n'
             assert audio_call_event == 'event: audio_call_status_changed\ndata: {}\n\n'
-            assert avatar_event == 'event: avatar_changed\ndata: {}\n\n'
+            assert companion_event == 'event: avatar_changed\ndata: {}\n\n'
         finally:
             await stream.aclose()
 

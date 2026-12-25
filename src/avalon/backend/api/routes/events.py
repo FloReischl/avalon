@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 
 from avalon.backend.authorization.runtime import get_authorization_request_manager
 from avalon.backend.services.notification_hub import NotificationHub
-from avalon.backend.services.avatar_events import get_avatar_event_manager
+from avalon.backend.services.companion_events import get_companion_event_manager
 from avalon.backend.services.chat_events import get_chat_event_manager
 from avalon.backend.services.workflow_events import get_workflow_event_manager
 from avalon.backend.state import get_audio_call_state
@@ -24,6 +24,6 @@ async def events() -> StreamingResponse:
         get_workflow_event_manager(),
         get_chat_event_manager(),
         get_audio_call_state(),
-        get_avatar_event_manager(),
+        get_companion_event_manager(),
     )
     return StreamingResponse(hub.events(), media_type="text/event-stream")

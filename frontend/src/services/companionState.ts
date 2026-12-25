@@ -1,13 +1,13 @@
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export type AvatarVisualState =
+export type CompanionVisualState =
   | "standard"
   | "listening"
   | "thinking"
   | "speaking";
 
-export interface AvatarRuntimeState {
-  state: AvatarVisualState;
+export interface CompanionRuntimeState {
+  state: CompanionVisualState;
   backendPending: boolean;
 }
 
@@ -28,19 +28,19 @@ export function listenToChatCallSelection(handler: (selection: ChatCallSelection
   return listen<ChatCallSelection | null>("chat-call-selection", (event) => handler(event.payload));
 }
 
-const AVATAR_RUNTIME_STATE_EVENT = "avatar-runtime-state";
+const COMPANION_RUNTIME_STATE_EVENT = "avatar-runtime-state";
 
-export function publishAvatarRuntimeState(
-  state: AvatarRuntimeState,
+export function publishCompanionRuntimeState(
+  state: CompanionRuntimeState,
 ): Promise<void> {
-  return emit(AVATAR_RUNTIME_STATE_EVENT, state);
+  return emit(COMPANION_RUNTIME_STATE_EVENT, state);
 }
 
-export async function listenToAvatarRuntimeState(
-  handler: (state: AvatarRuntimeState) => void,
+export async function listenToCompanionRuntimeState(
+  handler: (state: CompanionRuntimeState) => void,
 ): Promise<UnlistenFn> {
-  return listen<AvatarRuntimeState>(
-    AVATAR_RUNTIME_STATE_EVENT,
+  return listen<CompanionRuntimeState>(
+    COMPANION_RUNTIME_STATE_EVENT,
     (event) => handler(event.payload),
   );
 }

@@ -7,12 +7,12 @@ const {
   listenToBackendLifecycleMock,
   showChatWindowMock,
   startDraggingMock,
-  resizeAvatarWindowMock,
+  resizeCompanionWindowMock,
   setWindowInputRegionsMock,
   loadUiConfigMock,
   loadCompanionConfigMock,
-  setAvatarWindowTitleMock,
-  listenToAvatarRuntimeStateMock,
+  setCompanionWindowTitleMock,
+  listenToCompanionRuntimeStateMock,
   listenToCompanionAgentMock,
   listenToChatCallSelectionMock,
   setLlmMock,
@@ -37,12 +37,12 @@ const {
   listenToBackendLifecycleMock: vi.fn(),
   showChatWindowMock: vi.fn(),
   startDraggingMock: vi.fn(),
-  resizeAvatarWindowMock: vi.fn(),
+  resizeCompanionWindowMock: vi.fn(),
   setWindowInputRegionsMock: vi.fn(),
   loadUiConfigMock: vi.fn(),
   loadCompanionConfigMock: vi.fn(),
-  setAvatarWindowTitleMock: vi.fn(),
-  listenToAvatarRuntimeStateMock: vi.fn(),
+  setCompanionWindowTitleMock: vi.fn(),
+  listenToCompanionRuntimeStateMock: vi.fn(),
   listenToCompanionAgentMock: vi.fn(async () => () => {}),
   listenToChatCallSelectionMock: vi.fn(async (_handler: (selection: any) => void) => () => {}),
   setLlmMock: vi.fn(async () => ({ think_mode: null })),
@@ -78,7 +78,7 @@ vi.mock("../../frontend/src/services/eventBroker", () => ({
 }));
 
 vi.mock("../../frontend/src/services/windowTitle", () => ({
-  setAvatarWindowTitle: setAvatarWindowTitleMock,
+  setCompanionWindowTitle: setCompanionWindowTitleMock,
 }));
 
 vi.mock("../../frontend/src/services/agents", () => ({
@@ -88,8 +88,8 @@ vi.mock("../../frontend/src/services/agents", () => ({
   ]),
 }));
 
-vi.mock("../../frontend/src/services/avatarState", () => ({
-  listenToAvatarRuntimeState: listenToAvatarRuntimeStateMock,
+vi.mock("../../frontend/src/services/companionState", () => ({
+  listenToCompanionRuntimeState: listenToCompanionRuntimeStateMock,
   listenToCompanionAgent: listenToCompanionAgentMock,
   listenToChatCallSelection: listenToChatCallSelectionMock,
 }));
@@ -131,11 +131,11 @@ vi.mock("../../frontend/src/services/appLifecycle", () => ({
 }));
 
 vi.mock("../../frontend/src/services/windowDrag", () => ({
-  startAvatarWindowDrag: startDraggingMock,
+  startCompanionWindowDrag: startDraggingMock,
 }));
 
 vi.mock("../../frontend/src/services/inputShape", () => ({
-  resizeAvatarWindow: resizeAvatarWindowMock,
+  resizeCompanionWindow: resizeCompanionWindowMock,
   setWindowInputRegions: setWindowInputRegionsMock,
 }));
 
@@ -165,11 +165,11 @@ describe("App", () => {
     exitAvalonMock.mockResolvedValue(undefined);
     showChatWindowMock.mockReset();
     startDraggingMock.mockReset();
-    resizeAvatarWindowMock.mockReset();
+    resizeCompanionWindowMock.mockReset();
     setWindowInputRegionsMock.mockReset();
     loadUiConfigMock.mockReset();
-    setAvatarWindowTitleMock.mockReset();
-    listenToAvatarRuntimeStateMock.mockReset();
+    setCompanionWindowTitleMock.mockReset();
+    listenToCompanionRuntimeStateMock.mockReset();
     getAudioCallStatusMock.mockReset();
     startAudioCallMock.mockReset();
     listenToChatCallSelectionMock.mockReset().mockResolvedValue(() => {});
@@ -185,8 +185,8 @@ describe("App", () => {
     listenToBrokerEventMock.mockReset();
     listenToBrokerEventMock.mockResolvedValue(() => {});
     exitAvalonMock.mockResolvedValue(undefined);
-    setAvatarWindowTitleMock.mockResolvedValue(undefined);
-    listenToAvatarRuntimeStateMock.mockResolvedValue(() => {});
+    setCompanionWindowTitleMock.mockResolvedValue(undefined);
+    listenToCompanionRuntimeStateMock.mockResolvedValue(() => {});
     getAudioCallStatusMock.mockResolvedValue({
       active: false,
       chat_id: null,
@@ -211,7 +211,7 @@ describe("App", () => {
 
     showChatWindowMock.mockResolvedValue(undefined);
     startDraggingMock.mockResolvedValue(undefined);
-    resizeAvatarWindowMock.mockResolvedValue(undefined);
+    resizeCompanionWindowMock.mockResolvedValue(undefined);
     setWindowInputRegionsMock.mockResolvedValue(undefined);
     loadUiConfigMock.mockResolvedValue({
       name: "Frieda",
@@ -375,7 +375,7 @@ describe("App", () => {
     expect(wrapper.get('[data-testid="avatar"]').attributes("alt")).toBe(
       "Frieda",
     );
-    expect(setAvatarWindowTitleMock).toHaveBeenCalledWith("Avalon: Frieda");
+    expect(setCompanionWindowTitleMock).toHaveBeenCalledWith("Avalon: Frieda");
 
   });
 
@@ -394,7 +394,7 @@ describe("App", () => {
     changeAgent?.("other");
     await flushPromises();
     expect(loadCompanionConfigMock).toHaveBeenCalledWith("other");
-    expect(setAvatarWindowTitleMock).toHaveBeenLastCalledWith("Avalon: Other");
+    expect(setCompanionWindowTitleMock).toHaveBeenLastCalledWith("Avalon: Other");
     expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("other.png");
     expect(wrapper.get('[data-testid="avatar"]').element.style.height).toBe("36rem");
     expect(wrapper.get('[data-testid="avatar"]').element.style.width).toBe("auto");
@@ -432,7 +432,7 @@ describe("App", () => {
     let changeAgent: ((key: string) => void) | undefined;
     let updateState: ((state: { state: string; backendPending: boolean }) => void) | undefined;
     listenToCompanionAgentMock.mockImplementation(async (handler) => { changeAgent = handler; return () => {}; });
-    listenToAvatarRuntimeStateMock.mockImplementation(async (handler) => { updateState = handler; return () => {}; });
+    listenToCompanionRuntimeStateMock.mockImplementation(async (handler) => { updateState = handler; return () => {}; });
     getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
     requestRuntimeWarmUpMock.mockReturnValue(new Promise(() => {}));
     loadCompanionConfigMock.mockResolvedValue({ name: "Other", avatar: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
@@ -523,7 +523,7 @@ describe("App", () => {
     let onRuntimeState:
       | ((state: { state: string; backendPending: boolean }) => void)
       | undefined;
-    listenToAvatarRuntimeStateMock.mockImplementation(
+    listenToCompanionRuntimeStateMock.mockImplementation(
       async (handler) => {
         onRuntimeState = handler;
         return () => {};
@@ -732,7 +732,7 @@ describe("App", () => {
     await flushPromises();
 
     expect(consoleErrorSpy).toHaveBeenCalledWith(
-      "[avatar-call] failed to sync status",
+      "[companion-call] failed to sync status",
       error,
     );
   });
@@ -906,7 +906,7 @@ describe("App", () => {
       await avatar.trigger("load");
       await flushPromises();
 
-      expect(resizeAvatarWindowMock).not.toHaveBeenCalled();
+      expect(resizeCompanionWindowMock).not.toHaveBeenCalled();
       expect(setWindowInputRegionsMock).toHaveBeenCalledTimes(1);
 
       const latestRectangles =
@@ -982,7 +982,7 @@ describe("App", () => {
       await avatar.trigger("load");
       await flushPromises();
 
-      expect(resizeAvatarWindowMock).toHaveBeenCalledTimes(1);
+      expect(resizeCompanionWindowMock).toHaveBeenCalledTimes(1);
       expect(setWindowInputRegionsMock).not.toHaveBeenCalled();
 
       window.dispatchEvent(new Event("resize"));
@@ -1042,7 +1042,7 @@ describe("App", () => {
     expect(
       wrapper.get('[data-testid="avatar-region"]').attributes("style"),
     ).toContain("26.4rem");
-    expect(resizeAvatarWindowMock).toHaveBeenLastCalledWith(576, 696);
+    expect(resizeCompanionWindowMock).toHaveBeenLastCalledWith(576, 696);
 
     window.dispatchEvent(
       new KeyboardEvent("keydown", {
@@ -1056,7 +1056,7 @@ describe("App", () => {
     expect(
       wrapper.get('[data-testid="avatar-region"]').attributes("style"),
     ).toContain("24rem");
-    expect(resizeAvatarWindowMock).toHaveBeenLastCalledWith(576, 696);
+    expect(resizeCompanionWindowMock).toHaveBeenLastCalledWith(576, 696);
   });
 
   it("limits Avatar keyboard resizing to fifty through one hundred fifty percent", async () => {

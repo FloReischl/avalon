@@ -13,7 +13,7 @@ export async function setWindowInputRegions(
   await invoke("set_window_input_regions", { rectangles });
 }
 
-export async function resizeAvatarWindow(
+export async function resizeCompanionWindow(
   width: number,
   height: number,
 ): Promise<void> {

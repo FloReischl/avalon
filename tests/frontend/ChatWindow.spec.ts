@@ -41,7 +41,7 @@ const {
   startAudioCallMock,
   getAudioCallStatusMock,
   listenToBrokerEventMock,
-  publishAvatarRuntimeStateMock,
+  publishCompanionRuntimeStateMock,
   publishCompanionAgentMock,
   listenToChatWindowHiddenMock,
   exportChatToMarkdownMock,
@@ -72,7 +72,7 @@ const {
   startAudioCallMock: vi.fn(),
   getAudioCallStatusMock: vi.fn(),
   listenToBrokerEventMock: vi.fn(),
-  publishAvatarRuntimeStateMock: vi.fn(),
+  publishCompanionRuntimeStateMock: vi.fn(),
   publishCompanionAgentMock: vi.fn(async () => {}),
   listenToChatWindowHiddenMock: vi.fn(async () => () => {}),
   exportChatToMarkdownMock: vi.fn(),
@@ -122,8 +122,8 @@ vi.mock("../../frontend/src/services/eventBroker", () => ({
   listenToBrokerEvent: listenToBrokerEventMock,
 }));
 
-vi.mock("../../frontend/src/services/avatarState", () => ({
-  publishAvatarRuntimeState: publishAvatarRuntimeStateMock,
+vi.mock("../../frontend/src/services/companionState", () => ({
+  publishCompanionRuntimeState: publishCompanionRuntimeStateMock,
   publishCompanionAgent: publishCompanionAgentMock,
   publishChatCallSelection: vi.fn(async () => {}),
   listenToChatWindowHidden: listenToChatWindowHiddenMock,
@@ -296,8 +296,8 @@ describe("ChatWindow", () => {
     listenToBrokerEventMock.mockReset();
     listenToBrokerEventMock.mockResolvedValue(() => {});
 
-    publishAvatarRuntimeStateMock.mockReset();
-    publishAvatarRuntimeStateMock.mockResolvedValue(undefined);
+    publishCompanionRuntimeStateMock.mockReset();
+    publishCompanionRuntimeStateMock.mockResolvedValue(undefined);
 
     exportChatToMarkdownMock.mockReset();
     exportChatToMarkdownMock.mockResolvedValue(undefined);

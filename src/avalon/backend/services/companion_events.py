@@ -1,12 +1,12 @@
-"""In-process invalidation for changes to the active avatar."""
+"""In-process invalidation for changes to the active companion."""
 
 from __future__ import annotations
 
 import asyncio
 
 
-class AvatarEventManager:
-    """Notify subscribers when the process-local avatar changes."""
+class CompanionEventManager:
+    """Notify subscribers when the process-local companion changes."""
 
     def __init__(self) -> None:
         self._subscribers: set[asyncio.Queue[None]] = set()
@@ -24,8 +24,8 @@ class AvatarEventManager:
             queue.put_nowait(None)
 
 
-_manager = AvatarEventManager()
+_manager = CompanionEventManager()
 
 
-def get_avatar_event_manager() -> AvatarEventManager:
+def get_companion_event_manager() -> CompanionEventManager:
     return _manager

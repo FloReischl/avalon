@@ -1,4 +1,4 @@
-"""Process-local state for Avalon's single avatar audio call."""
+"""Process-local state for Avalon's single companion audio call."""
 
 import asyncio
 import threading
@@ -26,9 +26,9 @@ class AudioCallStatus:
 
 
 class AudioCallState:
-    """Own the state of Avalon's one process-local avatar call.
+    """Own the state of Avalon's one process-local companion call.
 
-    The avatar remains responsible for driving the call.  This object is only
+    The companion remains responsible for driving the call.  This object is only
     the backend source of truth that other frontend windows can query.
     """
 
