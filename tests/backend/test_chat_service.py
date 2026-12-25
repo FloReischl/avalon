@@ -769,6 +769,96 @@ async def test_successful_turn_persists_model_settings(service, think_mode) -> N
 
 
 @pytest.mark.asyncio
+async def test_auto_decides_for_each_turn_without_persisting_decision(service, monkeypatch) -> None:
+    from dataclasses import replace
+    from unittest.mock import AsyncMock
+    from avalon.backend.services import chat as chat_module
+
+    chat_service, repository, runtime = service
+    chat_service._model_key_provider = lambda: "qwen"
+    decide = AsyncMock(side_effect=[True, False])
+    monkeypatch.setattr(chat_module, "get_models_config", lambda: None)
+    monkeypatch.setattr(chat_module, "ThinkModeDecision", lambda _: SimpleNamespace(decide=decide))
+    modes = []
+
+    async def generate(messages, **kwargs):
+        modes.append(kwargs["think"])
+        yield "Ein Plan"
+
+    runtime.generate_text_stream = generate
+    turn = replace(chat_service.start_turn(None, "Erstelle einen Plan", think_mode="auto"), think_mode="auto")
+    assert repository.get_chat(turn.chat_id).think_mode is None
+    _ = [chunk async for chunk in chat_service.stream_response(turn)]
+    turn = replace(chat_service.start_turn(turn.chat_id, "Umsetzen", think_mode="auto"), think_mode="auto")
+    _ = [chunk async for chunk in chat_service.stream_response(turn)]
+
+    assert modes == [True, False]
+    assert decide.await_args_list[0].args == ("Erstelle einen Plan", None)
+    assert decide.await_args_list[1].args == ("Umsetzen", ("Erstelle einen Plan", "Ein Plan"))
+    assert repository.get_chat(turn.chat_id).think_mode is None
+
+
+@pytest.mark.asyncio
+async def test_auto_preserves_prior_explicit_setting(service, monkeypatch) -> None:
+    from dataclasses import replace
+    from unittest.mock import AsyncMock
+    from avalon.backend.services import chat as chat_module
+
+    chat_service, repository, _ = service
+    chat_service._model_key_provider = lambda: "qwen"
+    chat = repository.create_chat("Chat", model_key="default", think_mode=False)
+    monkeypatch.setattr(chat_module, "get_models_config", lambda: None)
+    monkeypatch.setattr(chat_module, "ThinkModeDecision", lambda _: SimpleNamespace(decide=AsyncMock(return_value=True)))
+    turn = replace(chat_service.start_turn(chat.id, "Hallo", think_mode="auto"), think_mode="auto")
+    _ = [chunk async for chunk in chat_service.stream_response(turn)]
+    saved = repository.get_chat(chat.id)
+    assert (saved.model_key, saved.think_mode) == ("qwen", False)
+
+
+@pytest.mark.asyncio
+async def test_auto_analysis_failure_stops_answer_generation(service, monkeypatch) -> None:
+    from dataclasses import replace
+    from unittest.mock import AsyncMock
+    from avalon.backend.services import chat as chat_module
+
+    chat_service, repository, runtime = service
+    monkeypatch.setattr(chat_module, "get_models_config", lambda: None)
+    monkeypatch.setattr(chat_module, "ThinkModeDecision", lambda _: SimpleNamespace(
+        decide=AsyncMock(side_effect=RuntimeError("analysis failed")),
+    ))
+    turn = replace(chat_service.start_turn(None, "Hallo", think_mode="auto"), think_mode="auto")
+    with pytest.raises(RuntimeError, match="analysis failed"):
+        _ = [chunk async for chunk in chat_service.stream_response(turn)]
+    assert runtime.calls == []
+    assert repository.get_chat(turn.chat_id).think_mode is None
+
+
+@pytest.mark.asyncio
+async def test_scheduled_prompt_with_auto_resolves_before_generation(service, monkeypatch) -> None:
+    from unittest.mock import AsyncMock
+    from avalon.backend.services import chat as chat_module
+
+    chat_service, repository, runtime = service
+    chat_service._model_key_provider = lambda: "qwen"
+    chat = repository.create_chat("Task", model_key="default", think_mode=False)
+    decide = AsyncMock(return_value=True)
+    monkeypatch.setattr(chat_module, "get_models_config", lambda: None)
+    monkeypatch.setattr(chat_module, "ThinkModeDecision", lambda _: SimpleNamespace(decide=decide))
+    modes = []
+
+    async def generate(messages, **kwargs):
+        modes.append(kwargs["think"])
+        yield "Erledigt"
+
+    runtime.generate_text_stream = generate
+    await chat_service.execute_task(chat.id, "Aufgabe", use_context=False,
+                                    source_task_id=None, source_task_name="Task", think_mode="auto")
+    decide.assert_awaited_once_with("Aufgabe", None)
+    assert modes == [True]
+    assert repository.get_chat(chat.id).think_mode is False
+
+
+@pytest.mark.asyncio
 async def test_failed_turn_preserves_previous_model_settings(service) -> None:
     chat_service, repository, runtime = service
     chat = repository.create_chat("Chat")

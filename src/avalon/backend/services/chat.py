@@ -22,6 +22,8 @@ from avalon.backend.services.context_compression import (
 from avalon.backend.services.chat_operations import chat_operations
 from avalon.backend.services.tool_runner import ToolRunner
 from avalon.backend.services.inference_queue import current_inference_turn
+from avalon.backend.models_config import get_models_config
+from avalon.backend.services.think_mode_decision import ThinkModeDecision, previous_text_turn
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +61,7 @@ class ChatTurn:
     command_response: str | None = None
     command_request: CommandRequest | None = None
     authorization_source_label: str = "Chat: Unbenannt"
-    think_mode: bool | None = None
+    think_mode: bool | str | None = None
 
 
 class ChatService:
@@ -99,7 +101,7 @@ class ChatService:
         message: str,
         agent_key: str | None = None,
         *,
-        think_mode: bool | None = None,
+        think_mode: bool | str | None = None,
     ) -> ChatTurn:
         """Persist the user input and prepare bounded model context."""
         if chat_id is None:
@@ -123,7 +125,7 @@ class ChatService:
                 message,
                 agent.id,
                 model_key=self._model_key_provider() if self._model_key_provider else None,
-                think_mode=think_mode,
+                think_mode=None if think_mode == "auto" else think_mode,
             )
             chat_id = chat.id
         else:
@@ -199,6 +201,17 @@ class ChatService:
         model_key = self._model_key_provider() if self._model_key_provider else None
         response_chunks: list[str] = []
 
+        selected_think_mode = turn.think_mode
+        resolved_think_mode = selected_think_mode
+        if selected_think_mode == "auto":
+            history = self._repository.get_text_messages(turn.chat_id)
+            resolved_think_mode = await ThinkModeDecision(get_models_config()).decide(
+                history[-1].content, previous_text_turn(history)
+            )
+            inference_turn = current_inference_turn.get()
+            if inference_turn is not None:
+                inference_turn.think_mode = resolved_think_mode
+
         if self._tool_runner is not None:
             agent_id = self._repository.get_agent_id(
                 turn.chat_id
@@ -206,12 +219,12 @@ class ChatService:
             assert agent_id is not None
             chunks = self._tool_runner.stream_response(
                 agent_id, turn.messages, turn.authorization_source_label, turn.chat_id,
-                **({"think_mode": turn.think_mode} if turn.think_mode is not None else {}),
+                **({"think_mode": resolved_think_mode} if resolved_think_mode is not None else {}),
             )
 
         else:
             chunks = self._runtime.generate_text_stream(
-                turn.messages, **({"think": turn.think_mode} if turn.think_mode is not None else {})
+                turn.messages, **({"think": resolved_think_mode} if resolved_think_mode is not None else {})
             )
 
         async for chunk in chunks:
@@ -227,13 +240,14 @@ class ChatService:
                 response,
                 agent_id=agent_id,
                 model_key=model_key,
-                think_mode=turn.think_mode,
+                think_mode=None if selected_think_mode == "auto" else selected_think_mode,
+                **({"preserve_think_mode": True} if selected_think_mode == "auto" else {}),
             )
 
     async def execute_task(
         self, chat_id: int, prompt: str, *, use_context: bool,
         source_task_id: int, source_task_name: str,
-        think_mode: bool | None = None,
+        think_mode: bool | str | None = None,
     ) -> None:
         """Run an internal task prompt without creating a user message."""
         operation = chat_operations.try_acquire_operation(chat_id)
@@ -254,15 +268,25 @@ class ChatService:
                 tool_context=self._repository.get_tool_result_context(chat_id, context) if use_context else "",
             )
             messages.append({"role": "user", "content": prompt})
+            resolved_think_mode = think_mode
+            if think_mode == "auto":
+                history = self._repository.get_text_messages(chat_id) if use_context else []
+                resolved_think_mode = await ThinkModeDecision(get_models_config()).decide(
+                    prompt, previous_text_turn([*history, {"role": "user", "content": prompt}])
+                )
+                inference_turn = current_inference_turn.get()
+                if inference_turn is not None:
+                    inference_turn.think_mode = resolved_think_mode
             agent_id = chat.agent_id
             assert agent_id is not None
             model_key = self._model_key_provider() if self._model_key_provider else None
             chunks = (
                 self._tool_runner.stream_response(
-                    agent_id, messages, self._authorization_source_label(chat.title), chat_id
+                    agent_id, messages, self._authorization_source_label(chat.title), chat_id,
+                    **({"think_mode": resolved_think_mode} if think_mode == "auto" else {}),
                 )
                 if self._tool_runner is not None
-                else self._runtime.generate_text_stream(messages)
+                else self._runtime.generate_text_stream(messages, **({"think": resolved_think_mode} if think_mode == "auto" else {}))
             )
             response = "".join([chunk async for chunk in chunks])
             if response:
@@ -270,7 +294,8 @@ class ChatService:
                     chat_id, "assistant", response, agent_id=agent_id,
                     source_task_id=source_task_id, source_task_name=source_task_name,
                     model_key=model_key,
-                    think_mode=think_mode,
+                    think_mode=None if think_mode == "auto" else think_mode,
+                    **({"preserve_think_mode": True} if think_mode == "auto" else {}),
                 )
             if use_context:
                 await self._compression_service.compress_if_needed(chat_id)

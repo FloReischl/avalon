@@ -37,15 +37,30 @@ RESPONSE_FORMAT = {
 }
 
 
+def previous_text_turn(messages) -> tuple[str, str] | None:
+    """Find the immediately preceding complete user/assistant turn."""
+    if len(messages) < 3:
+        return None
+    previous_user, previous_assistant, current = messages[-3:]
+
+    def field(message, name):
+        return message[name] if isinstance(message, dict) else getattr(message, name)
+
+    if [field(item, "role") for item in (previous_user, previous_assistant, current)] != ["user", "assistant", "user"]:
+        return None
+    return field(previous_user, "content"), field(previous_assistant, "content")
+
+
 class ThinkModeDecision:
     def __init__(self, models_config):
-        self._model = models_config.model_by_key(settings.think_mode_decision_model_key)
+        self._models_config = models_config
 
     async def decide(self, prompt: str, previous_turn: tuple[str, str] | None = None) -> bool:
         if len(prompt) > settings.think_mode_long_prompt_chars:
             logger.info("Think mode decision: true (prompt length guardrail)")
             return True
 
+        model = self._models_config.model_by_key(settings.think_mode_decision_model_key)
         context = ""
         if (
             len(prompt) < settings.think_mode_short_prompt_chars
@@ -64,14 +79,14 @@ class ThinkModeDecision:
                     started = time.perf_counter()
                     try:
                         response = await client.post(
-                            f"{self._model.base_url.rstrip('/')}/api/chat",
+                            f"{model.base_url.rstrip('/')}/api/chat",
                             json={
-                                "model": self._model.model,
+                                "model": model.model,
                                 "messages": messages,
                                 "stream": False,
                                 "think": False,
                                 "format": RESPONSE_FORMAT,
-                                "options": {"num_ctx": self._model.num_ctx},
+                                "options": {"num_ctx": model.num_ctx},
                             },
                         )
                     finally:

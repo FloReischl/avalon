@@ -165,6 +165,8 @@ class ScheduledTaskScheduler:
         if task.chat_id is not None and self._chat_repository.get_chat(task.chat_id) is not None:
             return task.chat_id
         model_key, think_mode = self._default_model_provider() if self._default_model_provider else (None, None)
+        if think_mode == "auto":
+            think_mode = None
         chat = self._chat_repository.create_chat(
             task.name, agent_id=task.agent_id, model_key=model_key, think_mode=think_mode,
         )

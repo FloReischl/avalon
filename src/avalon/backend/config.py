@@ -6,6 +6,7 @@ import sys
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,7 +18,7 @@ class LlmConfig:
     model: str
     num_ctx: int
     tool_support: bool = False
-    think_mode: bool | None = None
+    think_mode: bool | Literal["auto"] | None = None
 
 
 from avalon.shared.config import Settings, settings

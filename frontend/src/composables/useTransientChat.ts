@@ -40,7 +40,7 @@ export type AudioStreamer = (
   signal: AbortSignal,
   chatId?: number,
   agentKey?: string,
-  thinkMode?: boolean | null,
+  thinkMode?: boolean | "auto" | null,
   modelKey?: string,
 ) => Promise<void>;
 
@@ -459,7 +459,7 @@ export function useTransientChat(
     return true;
   }
 
-  async function send(agentKey?: string, thinkMode?: boolean | null, modelKey?: string) {
+  async function send(agentKey?: string, thinkMode?: boolean | "auto" | null, modelKey?: string) {
 
     const state = currentState.value;
 
@@ -582,7 +582,7 @@ export function useTransientChat(
     }
   }
 
-  async function sendAudio(agentKey?: string, thinkMode?: boolean | null, modelKey?: string) {
+  async function sendAudio(agentKey?: string, thinkMode?: boolean | "auto" | null, modelKey?: string) {
     const state = currentState.value;
 
     if (state.activeTurn || isChatCompressionFailed.value) {
@@ -694,7 +694,7 @@ export function useTransientChat(
     }
   }
 
-  async function sendDialogAudio(onTextSegment?: (text: string) => void, modelKey?: string, thinkMode?: boolean | null): Promise<DialogTurnResult | undefined> {
+  async function sendDialogAudio(onTextSegment?: (text: string) => void, modelKey?: string, thinkMode?: boolean | "auto" | null): Promise<DialogTurnResult | undefined> {
     const state = currentState.value;
 
     if (state.activeTurn || isChatCompressionFailed.value) {

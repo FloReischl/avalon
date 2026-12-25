@@ -2973,7 +2973,7 @@ describe("ChatWindow", () => {
     await flushPromises();
   });
 
-  it.each([true, false, null])("initializes and forwards think mode %s", async (mode) => {
+  it.each([true, false, "auto", null] as const)("initializes and forwards think mode %s", async (mode) => {
     getLlmStatusMock.mockResolvedValue({ active_model: "standard", models: [{ key: "standard" }], think_support: true, think_mode: mode });
     setLlmMock.mockResolvedValueOnce({ active_model: "default", models: [{ key: "default" }], think_support: true, think_mode: mode });
     streamChatMessageMock.mockImplementation(async (_request, handlers) => handlers.onDone?.());
@@ -3001,6 +3001,19 @@ describe("ChatWindow", () => {
     expect(getLlmStatusMock).toHaveBeenCalledWith("qwen");
     expect(setLlmMock).not.toHaveBeenCalled();
     expect(wrapper.get<HTMLSelectElement>('[data-testid="think-select"]').element.value).toBe(String(mode));
+    wrapper.unmount();
+  });
+
+  it("uses the model's auto default when the chat has no stored think mode", async () => {
+    getLlmStatusMock.mockImplementation(async (key?: string) => ({ active_model: key ?? "default", models: [{ key: "default" }], think_support: true, think_mode: "auto" }));
+    const chat = { id: 42, agent_id: 1, title: "Chat", pinned: false, model_key: "default", think_mode: null, created_at: "2026-01-01" };
+    getChatsMock.mockResolvedValue([chat]);
+    getChatMock.mockResolvedValue({ ...chat, messages: [] });
+    const wrapper = mount(ChatWindow);
+    await flushPromises();
+    await wrapper.get('[data-testid="chat-42"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.get<HTMLSelectElement>('[data-testid="think-select"]').element.value).toBe("auto");
     wrapper.unmount();
   });
 

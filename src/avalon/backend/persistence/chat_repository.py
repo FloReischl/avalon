@@ -144,6 +144,7 @@ class ChatRepository:
         source_task_name: str | None = None,
         model_key: str | None = None,
         think_mode: bool | None = None,
+        preserve_think_mode: bool = False,
     ) -> Message:
         """Append one complete message to a persistent chat."""
         self._validate_message(role, content)
@@ -151,7 +152,9 @@ class ChatRepository:
         with self._session_factory() as session:
             values = dict(next_message_seq=Chat.next_message_seq + 1, is_summary_dirty=True, updated_at=_next_summary_revision())
             if model_key is not None:
-                values.update(model_key=model_key, think_mode=think_mode)
+                values["model_key"] = model_key
+                if not preserve_think_mode:
+                    values["think_mode"] = think_mode
             row = session.execute(
                 update(Chat)
                 .where(Chat.id == chat_id)

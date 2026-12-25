@@ -52,7 +52,7 @@ async def get_chat_service(request: ChatRequest):
         turn = current_inference_turn.get()
         if turn is not None:
             turn.runtime = runtime
-            turn.think_mode = request.think_mode
+            turn.think_mode = None if request.think_mode == "auto" else request.think_mode
         tool_runner = (
             ToolRunner(runtime, HttpMcpToolClient, repository)
             if model.tool_support

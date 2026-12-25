@@ -108,6 +108,8 @@ class OllamaRuntime(ModelRuntime):
     def _think_parameter(self, think_mode: bool | None) -> dict[str, bool]:
         if self._model is not None and think_mode is None and self._use_model_think_default:
             think_mode = self._model.think_mode
+        if think_mode == "auto":
+            think_mode = None
         supports_think = self._model_think_support if self._model is not None else self._state().think_support
         if think_mode is not None and supports_think:
             return {"think": think_mode}

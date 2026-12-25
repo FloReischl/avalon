@@ -114,7 +114,7 @@ const activeLlmKey = ref("");
 const isLlmSwitching = ref(false);
 const llmSelectionValid = ref(false);
 const thinkSupport = ref(false);
-const thinkMode = ref<boolean | null>(null);
+const thinkMode = ref<boolean | "auto" | null>(null);
 const transientAgentKey = ref("default");
 const chatWindowHidden = ref(false);
 let unlistenChatWindowHidden: (() => void) | undefined;
@@ -412,7 +412,7 @@ async function selectChatWithModel(chatId: number) {
     activeLlmKey.value = status.active_model;
     thinkSupport.value = status.think_support;
     thinkMode.value = status.think_support
-      ? (found ? chat.think_mode ?? null : status.think_mode)
+      ? (found ? chat.think_mode ?? (status.think_mode === "auto" ? "auto" : null) : status.think_mode)
       : null;
     llmSelectionValid.value = true;
   } catch (error) {
@@ -2254,6 +2254,7 @@ function handleInputKeydown(event: KeyboardEvent) {
             <select id="think-select" v-model="thinkMode" data-testid="think-select" :disabled="!thinkSupport">
               <option :value="true">true</option>
               <option :value="false">false</option>
+              <option value="auto">auto</option>
               <option :value="null">null</option>
             </select>
           </div>

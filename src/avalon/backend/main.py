@@ -365,7 +365,7 @@ def create_app() -> FastAPI:
         turn = current_inference_turn.get()
         if turn is not None:
             turn.runtime = task_runtime
-            turn.think_mode = default_model.think_mode if think_support else None
+            turn.think_mode = default_model.think_mode if think_support and default_model.think_mode != "auto" else None
         tool_runner = (
             ToolRunner(
                 task_runtime,

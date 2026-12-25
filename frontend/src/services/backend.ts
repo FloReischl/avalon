@@ -28,7 +28,7 @@ export interface LlmStatus {
   active_model: string;
   models: LlmModel[];
   think_support: boolean;
-  think_mode: boolean | null;
+  think_mode: boolean | "auto" | null;
 }
 
 export interface BackendHealth {
@@ -40,7 +40,7 @@ export interface ChatStreamRequest {
   chatId?: number;
   message: string;
   agentKey?: string;
-  thinkMode?: boolean | null;
+  thinkMode?: boolean | "auto" | null;
   modelKey?: string;
 }
 
@@ -529,7 +529,7 @@ export async function streamAudioResponse(
   signal: AbortSignal,
   chatId?: number,
   agentKey?: string,
-  thinkMode?: boolean | null,
+  thinkMode?: boolean | "auto" | null,
   modelKey?: string,
 ): Promise<void> {
   const response = await authenticatedFetch(
@@ -559,7 +559,7 @@ export async function streamDialogResponse(
   signal: AbortSignal,
   chatId?: number,
   _agentKey?: string,
-  thinkMode?: boolean | null,
+  thinkMode?: boolean | "auto" | null,
   modelKey?: string,
 ): Promise<void> {
   const response = await authenticatedFetch(
@@ -579,7 +579,7 @@ export async function streamDialogResponse(
   await consumeChatStream(response, handlers);
 }
 
-export async function startAudioCall(chatId?: number, thinkMode: boolean | null = null, agentKey = "default", modelKey?: string): Promise<AudioCallStatus> {
+export async function startAudioCall(chatId?: number, thinkMode: boolean | "auto" | null = null, agentKey = "default", modelKey?: string): Promise<AudioCallStatus> {
   const response = await authenticatedFetch(`${BACKEND_BASE_URL}/api/v1/audio/call/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

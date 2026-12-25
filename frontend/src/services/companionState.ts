@@ -16,7 +16,7 @@ export interface ChatCallSelection {
   agentKey: string;
   agentId?: number;
   modelKey: string;
-  thinkMode: boolean | null;
+  thinkMode: boolean | "auto" | null;
   ready: boolean;
 }
 

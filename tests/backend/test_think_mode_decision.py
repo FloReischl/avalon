@@ -10,6 +10,8 @@ import pytest
 
 from avalon.backend.services import think_mode_decision
 from avalon.backend.services.think_mode_decision import ThinkModeDecision
+from avalon.backend.models_config import ModelConfig
+from avalon.shared.api_schemas import AudioCallStartRequest, AudioResponseRequest, ChatRequest
 
 
 @pytest.fixture
@@ -17,7 +19,6 @@ def decision():
     model = SimpleNamespace(base_url="http://host/", model="analysis", num_ctx=4096)
     models = SimpleNamespace(model_by_key=Mock(return_value=model))
     service = ThinkModeDecision(models)
-    models.model_by_key.assert_called_once_with("avalon_prompt_analysis")
     return service
 
 
@@ -36,6 +37,7 @@ async def test_analysis_request_and_decision(decision, monkeypatch, caplog, valu
         assert await decision.decide("Frage") is value
     url, payload = calls[0]
     assert url == "http://host/api/chat"
+    decision._models_config.model_by_key.assert_called_once_with("avalon_prompt_analysis")
     assert payload["model"] == "analysis"
     assert payload["options"]["num_ctx"] == 4096
     assert payload["think"] is False
@@ -62,6 +64,7 @@ async def test_length_boundaries(decision, monkeypatch, prompt_len, previous_len
     result = await decision.decide("p" * prompt_len, ("v" * previous_len, ""))
     assert result is not analyze
     assert bool(calls) is analyze
+    assert decision._models_config.model_by_key.call_count == int(analyze)
     if analyze:
         content = calls[0]["messages"][1]["content"]
         assert ("Vorherige Nutzeranfrage:" in content) is include_context
@@ -116,3 +119,14 @@ async def test_failure_after_three_attempts_propagates(decision, monkeypatch, ca
     assert calls == 3
     assert caplog.text.count("inference took") == 3
     assert caplog.text.count("Think mode analysis failed") == 3
+
+
+def test_auto_is_accepted_by_model_and_turn_inputs():
+    model = ModelConfig(key="test", model="test", num_ctx=1000, tool_support=True,
+                        long_term_memory=False, think_mode="auto")
+    assert model.to_llm_config("http://host").think_mode == "auto"
+    assert ChatRequest(message="Hallo", think_mode="auto").think_mode == "auto"
+    assert AudioResponseRequest(think_mode="auto").think_mode == "auto"
+    assert AudioCallStartRequest(think_mode="auto").think_mode == "auto"
+    with pytest.raises(ValueError):
+        ChatRequest(message="Hallo", think_mode="true")

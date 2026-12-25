@@ -23,6 +23,8 @@ from avalon.backend.stt.whisper import (
 )
 from avalon.backend.agents_config import AgentConfig
 from avalon.backend.services.audio_call import AudioCallState
+from avalon.backend.models_config import get_models_config
+from avalon.backend.services.think_mode_decision import ThinkModeDecision, previous_text_turn
 
 logger = logging.getLogger(__name__)
 
@@ -201,7 +203,7 @@ class AudioTextChatService:
         self,
         messages: list[dict[str, str]],
         chat_id: int | None = None,
-        *, think_mode: bool | None = None, agent_key: str | None = None,
+        *, think_mode: bool | str | None = None, agent_key: str | None = None,
         runtime_factory: Callable[[], Awaitable[ModelRuntime]] | None = None, model_key: str | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         transcription, self._recording_transcription = (
@@ -253,7 +255,7 @@ class AudioTextChatService:
         self,
         messages: list[dict[str, str]],
         chat_id: int | None = None,
-        *, think_mode: bool | None = None, runtime_factory: Callable[[], Awaitable[ModelRuntime]] | None = None,
+        *, think_mode: bool | str | None = None, runtime_factory: Callable[[], Awaitable[ModelRuntime]] | None = None,
         model_key: str | None = None,
     ) -> AsyncIterator[AudioStreamEvent]:
         transcription = _StreamingTranscription(
@@ -297,7 +299,7 @@ class AudioTextChatService:
         chat_id: int | None,
         *,
         transcript: str,
-        think_mode: bool | None = None,
+        think_mode: bool | str | None = None,
         agent_key: str | None = None,
         runtime_factory: Callable[[], Awaitable[ModelRuntime]] | None = None,
         model_key: str | None = None,
@@ -310,13 +312,26 @@ class AudioTextChatService:
                 transcript,
                 messages,
                 chat_id,
-                think_mode,
+                None if think_mode == "auto" else think_mode,
                 agent_key,
                 model_key,
             )
             yield AudioStreamEvent(kind="transcript", text=transcript)
             if persistent_chat_id is not None:
                 yield AudioStreamEvent(kind="chat", text=str(persistent_chat_id))
+
+            resolved_think_mode = think_mode
+            if think_mode == "auto":
+                history = (self._repository.get_text_messages(persistent_chat_id)
+                           if self._repository is not None and persistent_chat_id is not None
+                           else [*messages, {"role": "user", "content": transcript}])
+                resolved_think_mode = await ThinkModeDecision(get_models_config()).decide(
+                    transcript, previous_text_turn(history)
+                )
+                from avalon.backend.services.inference_queue import current_inference_turn
+                inference_turn = current_inference_turn.get()
+                if inference_turn is not None:
+                    inference_turn.think_mode = resolved_think_mode
 
             model_key = model_key if model_key is not None else (self._model_key_provider() if self._model_key_provider else None)
             logger.info(
@@ -328,7 +343,7 @@ class AudioTextChatService:
             logger.debug("[audio-timing] LLM generation started chat_id=%s", persistent_chat_id)
             runtime = await runtime_factory() if runtime_factory is not None else self._runtime
             async for chunk in runtime.generate_text_stream(
-                context, **({"think": think_mode} if think_mode is not None else {})
+                context, **({"think": resolved_think_mode} if resolved_think_mode is not None else {})
             ):
                 if not first_chunk_logged and chunk:
                     logger.info("[audio-timing] first LLM chunk received chat_id=%s", persistent_chat_id)
@@ -346,7 +361,8 @@ class AudioTextChatService:
                     persistent_chat_id,
                     "assistant",
                     "".join(assistant_chunks),
-                    **({"model_key": model_key, "think_mode": think_mode} if model_key is not None else {}),
+                    **({"model_key": model_key, "think_mode": None if think_mode == "auto" else think_mode,
+                        **({"preserve_think_mode": True} if think_mode == "auto" else {})} if model_key is not None else {}),
                 )
                 self._schedule_compression(persistent_chat_id)
             yield AudioStreamEvent(kind="assistant_done")
@@ -387,7 +403,7 @@ class AudioTextChatService:
         transcript: str,
         messages: list[dict[str, str]],
         chat_id: int | None,
-        think_mode: bool | None = None,
+        think_mode: bool | str | None = None,
         agent_key: str | None = None,
         model_key: str | None = None,
     ) -> tuple[list[dict[str, str]], int | None]:

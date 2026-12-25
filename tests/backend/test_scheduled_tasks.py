@@ -228,7 +228,8 @@ async def test_executor_failure_is_visible_and_does_not_block_next_task(reposito
 
 
 @pytest.mark.asyncio
-async def test_new_task_chat_uses_default_model_settings(repositories):
+@pytest.mark.parametrize("mode,stored", [(False, False), ("auto", None)])
+async def test_new_task_chat_uses_default_model_settings(repositories, mode, stored):
     repository, chats, factory = repositories
     task = create_task(repository, factory, enabled=False)
 
@@ -236,7 +237,7 @@ async def test_new_task_chat_uses_default_model_settings(repositories):
         pass
 
     scheduler = ScheduledTaskScheduler(
-        repository, chats, execute, default_model_provider=lambda: ("default", False),
+        repository, chats, execute, default_model_provider=lambda: ("default", mode),
     )
     scheduler.start()
     assert await scheduler.enqueue_task(task.id)
@@ -244,7 +245,7 @@ async def test_new_task_chat_uses_default_model_settings(repositories):
     await scheduler.stop()
 
     chat = chats.get_chat(repository.get_task(task.id).chat_id)
-    assert (chat.agent_id, chat.model_key, chat.think_mode) == (task.agent_id, "default", False)
+    assert (chat.agent_id, chat.model_key, chat.think_mode) == (task.agent_id, "default", stored)
 
 
 @pytest.mark.asyncio

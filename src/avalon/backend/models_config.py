@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints, model_validator
 
 from avalon.backend.config import LlmConfig
 
@@ -29,7 +29,7 @@ class ModelConfig(StrictModelsConfigModel):
     num_ctx: int = Field(strict=True, gt=0)
     tool_support: bool = Field(strict=True)
     long_term_memory: bool = Field(strict=True)
-    think_mode: bool | None = Field(default=None, strict=True)
+    think_mode: StrictBool | Literal["auto"] | None = None
 
     def to_llm_config(self, base_url: str) -> LlmConfig:
         return LlmConfig(

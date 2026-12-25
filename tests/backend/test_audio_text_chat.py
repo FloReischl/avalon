@@ -310,6 +310,43 @@ async def test_successful_audio_turn_persists_model_settings(tmp_path: Path) -> 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("active_call", [True, False])
+async def test_auto_audio_uses_transcript_and_does_not_persist_decision(tmp_path, monkeypatch, active_call):
+    from unittest.mock import AsyncMock, Mock
+    from avalon.backend.services import audio_text_chat as audio_module
+    from avalon.backend.services.audio_call import AudioCallState
+
+    repository = FakeRepository()
+    repository.get_text_messages = Mock(return_value=[
+        SimpleNamespace(role="user", content="Plan erstellen"),
+        SimpleNamespace(role="assistant", content="Der Plan"),
+        SimpleNamespace(role="user", content="Umsetzen"),
+    ])
+    repository.add_message = Mock()
+    decide = AsyncMock(return_value=True)
+    monkeypatch.setattr(audio_module, "get_models_config", lambda: None)
+    monkeypatch.setattr(audio_module, "ThinkModeDecision", lambda _: SimpleNamespace(decide=decide))
+    call = AudioCallState()
+    if active_call:
+        call.start(None, "auto")
+    runtime = FakeRuntime()
+    service = AudioTextChatService(
+        FakeRecorder(), runtime, repository, agents_provider=lambda: (DEFAULT_AGENT,),
+        compression_service=FakeCompressionService(), model_key_provider=lambda: "qwen",
+        call_state_provider=lambda: call,
+    )
+    _ = [event async for event in service._stream_turn(
+        captured(tmp_path), [], None, transcript="Umsetzen", think_mode="auto",
+    )]
+    decide.assert_awaited_once_with("Umsetzen", ("Plan erstellen", "Der Plan"))
+    assert runtime.think_modes == [True]
+    assert repository.creation_settings["think_mode"] is None
+    repository.add_message.assert_called_once_with(
+        7, "assistant", "Antwort", model_key="qwen", think_mode=None, preserve_think_mode=True,
+    )
+
+
+@pytest.mark.asyncio
 async def test_new_audio_chat_persists_call_selection(tmp_path: Path) -> None:
     from avalon.backend.services.audio_call import AudioCallState
 

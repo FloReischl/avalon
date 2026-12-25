@@ -182,7 +182,7 @@ describe("streamChatMessage", () => {
     vi.restoreAllMocks();
   });
 
-  it.each([true, false, null])("serializes think mode %s for chat and call", async (mode) => {
+  it.each([true, false, "auto", null] as const)("serializes think mode %s for chat and call", async (mode) => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(createStreamingResponse(["event: done\ndata: {}\n\n"]))
       .mockResolvedValueOnce(new Response(JSON.stringify({ active: true }), { status: 200 }));

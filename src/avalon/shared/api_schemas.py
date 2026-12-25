@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 
 
@@ -132,7 +132,7 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
     agent_key: str | None = None
     model_key: str | None = None
-    think_mode: bool | None = Field(default=None, strict=True)
+    think_mode: StrictBool | Literal["auto"] | None = None
 
 
 class WorkflowAgentMessageRequest(BaseModel):
@@ -198,7 +198,7 @@ class LlmStatusResponse(BaseModel):
     active_model: str
     models: list[LlmModelResponse]
     think_support: bool
-    think_mode: bool | None
+    think_mode: StrictBool | Literal["auto"] | None
 
 
 class SetLlmRequest(BaseModel):
@@ -342,7 +342,7 @@ class AudioResponseRequest(BaseModel):
 
     chat_id: int | None = Field(default=None, gt=0)
     messages: list[ConversationMessage] = Field(default_factory=list)
-    think_mode: bool | None = Field(default=None, strict=True)
+    think_mode: StrictBool | Literal["auto"] | None = None
     agent_key: str | None = None
     model_key: str | None = None
 
@@ -352,7 +352,7 @@ class AudioCallStartRequest(BaseModel):
 
     chat_id: int | None = Field(default=None, gt=0)
     agent_key: str = "default"
-    think_mode: bool | None = Field(default=None, strict=True)
+    think_mode: StrictBool | Literal["auto"] | None = None
     model_key: str | None = None
 
 

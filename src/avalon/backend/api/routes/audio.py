@@ -177,7 +177,7 @@ async def stream_audio_response(
     service: AudioChatService,
     messages: list[dict[str, str]],
     chat_id: int | None = None,
-    think_mode: bool | None = None,
+    think_mode: bool | str | None = None,
     agent_key: str | None = None,
     runtime_factory: Callable[[], Awaitable[OllamaRuntime]] | None = None,
     model_key: str | None = None,
@@ -246,7 +246,7 @@ async def stream_dialog_response(
     service: AudioChatService,
     messages: list[dict[str, str]],
     chat_id: int | None = None,
-    think_mode: bool | None = None,
+    think_mode: bool | str | None = None,
     runtime_factory: Callable[[], Awaitable[OllamaRuntime]] | None = None,
     model_key: str | None = None,
 ) -> AsyncIterator[str]:
