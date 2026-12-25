@@ -17,10 +17,10 @@ from avalon.backend.services.embeddings import EmbeddingService
 async def test_embedding_uses_model_key_host_and_keep_alive(monkeypatch):
     config = ModelsConfig.model_validate({"ollama_servers": [
         {"key": "first", "base_url": "http://first", "models": [
-            {"key": "default", "model": "chat", "num_ctx": 1024, "tool_support": False, "long_term_memory": False}
+            {"key": "default", "model": "chat", "num_ctx": 1024, "tool_support": False, "long_term_memory": False, "visible": True}
         ]},
         {"key": "second", "base_url": "http://second", "models": [
-            {"key": "avalon_embeddings", "model": "embed-v2", "num_ctx": 512, "tool_support": False, "long_term_memory": False}
+            {"key": "avalon_embeddings", "model": "embed-v2", "num_ctx": 512, "tool_support": False, "long_term_memory": False, "visible": True}
         ]},
     ]})
     calls = []

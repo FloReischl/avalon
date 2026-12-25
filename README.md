@@ -76,6 +76,7 @@ ollama_servers:
     num_ctx: 32768
     tool_support: true
     long_term_memory: true
+    visible: true
     think_mode: false
 - key: xyz1
   base_url: http://1.2.3.5:8000
@@ -85,6 +86,7 @@ ollama_servers:
     num_ctx: 32768
     tool_support: true
     long_term_memory: true
+    visible: true
     think_mode: true
 ```
 

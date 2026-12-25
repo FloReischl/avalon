@@ -19,8 +19,8 @@ def models_config() -> ModelsConfig:
     return ModelsConfig.model_validate(
         {"ollama_servers": [
             {"key": "notebook", "base_url": "http://notebook:11434", "models": [
-                {"key": "default", "model": "test:default", "num_ctx": 32768, "tool_support": True, "long_term_memory": True},
-                {"key": "uncensored", "model": "test:optional", "num_ctx": 16384, "tool_support": False, "long_term_memory": False},
+                {"key": "default", "model": "test:default", "num_ctx": 32768, "tool_support": True, "long_term_memory": True, "visible": True},
+                {"key": "uncensored", "model": "test:optional", "num_ctx": 16384, "tool_support": False, "long_term_memory": False, "visible": True},
             ]}
         ]}
     )

@@ -35,6 +35,7 @@ def model_status() -> LlmStatusResponse:
         models=[
             LlmModelResponse(key=model.key, model=model.model)
             for model in state.llms
+            if model.visible
         ],
     )
 

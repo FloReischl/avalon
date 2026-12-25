@@ -218,6 +218,20 @@ async def test_get_llm_returns_configured_models_and_active_key(
 
 
 @pytest.mark.asyncio
+async def test_hidden_model_is_omitted_from_list_but_remains_addressable(monkeypatch):
+    from dataclasses import replace
+
+    state = FakeLlmState()
+    state.llms = (state.llms[0], replace(state.llms[1], visible=False))
+    monkeypatch.setattr(llm, "get_avalon_state", lambda: state)
+
+    response = await llm.get_llm()
+
+    assert [model.key for model in response.models] == ["default"]
+    assert state.get_llm("qwen").visible is False
+
+
+@pytest.mark.asyncio
 async def test_status_reports_effective_think_default(monkeypatch):
     from dataclasses import replace
 

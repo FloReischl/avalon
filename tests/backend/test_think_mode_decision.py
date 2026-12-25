@@ -124,7 +124,7 @@ async def test_failure_after_three_attempts_propagates(decision, monkeypatch, ca
 
 def test_auto_is_accepted_by_model_and_turn_inputs():
     model = ModelConfig(key="test", model="test", num_ctx=1000, tool_support=True,
-                        long_term_memory=False, think_mode="auto")
+                        long_term_memory=False, visible=True, think_mode="auto")
     assert model.to_llm_config("http://host").think_mode == "auto"
     assert ChatRequest(message="Hallo", think_mode="auto").think_mode == "auto"
     assert AudioResponseRequest(think_mode="auto").think_mode == "auto"

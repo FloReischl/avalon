@@ -29,6 +29,7 @@ class ModelConfig(StrictModelsConfigModel):
     num_ctx: int = Field(strict=True, gt=0)
     tool_support: bool = Field(strict=True)
     long_term_memory: bool = Field(strict=True)
+    visible: bool = Field(strict=True)
     think_mode: StrictBool | Literal["auto"] | None = None
 
     def to_llm_config(self, base_url: str) -> LlmConfig:
@@ -38,6 +39,7 @@ class ModelConfig(StrictModelsConfigModel):
             model=self.model,
             num_ctx=self.num_ctx,
             tool_support=self.tool_support,
+            visible=self.visible,
             think_mode=self.think_mode,
         )
 

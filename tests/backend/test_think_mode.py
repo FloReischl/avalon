@@ -14,12 +14,12 @@ from avalon.backend.services.audio_text_chat import AudioStreamEvent
 @pytest.mark.parametrize("value", [True, False, None])
 def test_model_configuration(value):
     config = ModelConfig(key="default", model="x", num_ctx=10, tool_support=True,
-                         long_term_memory=False, think_mode=value)
+                         long_term_memory=False, visible=True, think_mode=value)
     assert config.to_llm_config("http://ollama").think_mode is value
 
 
 def test_missing_and_invalid_model_configuration():
-    data = dict(key="default", model="x", num_ctx=10, tool_support=True, long_term_memory=False)
+    data = dict(key="default", model="x", num_ctx=10, tool_support=True, long_term_memory=False, visible=True)
     assert ModelConfig(**data).think_mode is None
     with pytest.raises(ValidationError):
         ModelConfig(**data, think_mode="true")

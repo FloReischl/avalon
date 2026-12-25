@@ -25,6 +25,7 @@ def valid_models() -> str:
         "    num_ctx: 32768\n"
         "    tool_support: true\n"
         "    long_term_memory: true\n"
+        "    visible: true\n"
         "- key: server\n"
         "  base_url: http://server:11434\n"
         "  models:\n"
@@ -33,6 +34,7 @@ def valid_models() -> str:
         "    num_ctx: 16384\n"
         "    tool_support: true\n"
         "    long_term_memory: false\n"
+        "    visible: false\n"
     )
 
 
@@ -45,6 +47,9 @@ def test_loads_valid_models_and_tool_support(tmp_path: Path) -> None:
     assert config.llm_models[0].tool_support is True
     assert config.ollama_servers[0].models[0].long_term_memory is True
     assert config.llm_models[1].key == "qwen"
+    assert config.llm_models[0].visible is True
+    assert config.llm_models[1].visible is False
+    assert config.model_by_key("qwen").visible is False
     assert config.llm_models[1].base_url == "http://server:11434"
     assert config.ollama_servers[1].models[0].long_term_memory is False
 
@@ -54,7 +59,7 @@ def test_missing_file_is_fatal(tmp_path: Path) -> None:
         load_models_config(tmp_path / "missing.yaml")
 
 
-@pytest.mark.parametrize("content", ["ollama_servers: [", "ollama_servers: []", "ollama_servers:\n- key: notebook\n  models: []", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: default\n    model: x\n    num_ctx: 1\n    tool_support: true", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: default\n    model: x\n    num_ctx: 1\n    tool_support: true\n    long_term_memory: true\n  - key: default\n    model: y\n    num_ctx: 1\n    tool_support: false\n    long_term_memory: false", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: other\n    model: x\n    num_ctx: 1\n    tool_support: true\n    long_term_memory: true", "models:\n- key: default\n  model: x\n  num_ctx: 1\n  tool_support: true\n  long_term_memory: true"])
+@pytest.mark.parametrize("content", ["ollama_servers: [", "ollama_servers: []", "ollama_servers:\n- key: notebook\n  models: []", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: default\n    model: x\n    num_ctx: 1\n    tool_support: true", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: default\n    model: x\n    num_ctx: 1\n    tool_support: true\n    long_term_memory: true\n    visible: true\n  - key: default\n    model: y\n    num_ctx: 1\n    tool_support: false\n    long_term_memory: false\n    visible: true", "ollama_servers:\n- key: notebook\n  base_url: http://localhost\n  models:\n  - key: other\n    model: x\n    num_ctx: 1\n    tool_support: true\n    long_term_memory: true\n    visible: true", "models:\n- key: default\n  model: x\n  num_ctx: 1\n  tool_support: true\n  long_term_memory: true"])
 def test_rejects_invalid_models_config(tmp_path: Path, content: str) -> None:
     with pytest.raises((ValidationError, yaml.YAMLError)):
         load_models_config(write_models(tmp_path / "models.yaml", content))
@@ -62,7 +67,19 @@ def test_rejects_invalid_models_config(tmp_path: Path, content: str) -> None:
 
 def test_model_flags_must_be_boolean() -> None:
     with pytest.raises(ValidationError):
-        ModelsConfig.model_validate({"ollama_servers": [{"key": "notebook", "base_url": "http://localhost", "models": [{"key": "default", "model": "x", "num_ctx": 1, "tool_support": "true", "long_term_memory": True}]}]})
+        ModelsConfig.model_validate({"ollama_servers": [{"key": "notebook", "base_url": "http://localhost", "models": [{"key": "default", "model": "x", "num_ctx": 1, "tool_support": "true", "long_term_memory": True, "visible": True}]}]})
+
+
+@pytest.mark.parametrize("value", [None, "true", 1])
+def test_visible_is_required_and_strict_boolean(value) -> None:
+    data = yaml.safe_load(valid_models())
+    model = data["ollama_servers"][0]["models"][0]
+    if value is None:
+        del model["visible"]
+    else:
+        model["visible"] = value
+    with pytest.raises(ValidationError, match="visible"):
+        ModelsConfig.model_validate(data)
 
 
 def test_rejects_duplicate_model_keys_across_servers() -> None:
@@ -70,8 +87,8 @@ def test_rejects_duplicate_model_keys_across_servers() -> None:
         ModelsConfig.model_validate(
             {
                 "ollama_servers": [
-                    {"key": "notebook", "base_url": "http://notebook", "models": [{"key": "default", "model": "a", "num_ctx": 1, "tool_support": True, "long_term_memory": False}]},
-                    {"key": "server", "base_url": "http://server", "models": [{"key": "default", "model": "b", "num_ctx": 1, "tool_support": True, "long_term_memory": False}]},
+                    {"key": "notebook", "base_url": "http://notebook", "models": [{"key": "default", "model": "a", "num_ctx": 1, "tool_support": True, "long_term_memory": False, "visible": True}]},
+                    {"key": "server", "base_url": "http://server", "models": [{"key": "default", "model": "b", "num_ctx": 1, "tool_support": True, "long_term_memory": False, "visible": True}]},
                 ]
             }
         )

@@ -19,6 +19,7 @@ class LlmConfig:
     num_ctx: int
     tool_support: bool = False
     think_mode: bool | Literal["auto"] | None = None
+    visible: bool = True
 
 
 from avalon.shared.config import Settings, settings
