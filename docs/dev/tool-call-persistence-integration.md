@@ -7,7 +7,7 @@ Die Integrationstests in `tests/backend/test_tool_call_full_flow.py` verbinden d
 - Ein Fetch wird vollständig gespeichert, im auslösenden Turn begrenzt zurückgegeben und nach der Antwort zusammengefasst. Die Summary läuft mit dem Think-Modus des auslösenden Turns vor dem kontrollierten Kompressionsschritt.
 - Der Detailinhalt erscheint in den beiden folgenden Turns; ab dem dritten Folge-Turn steht der Lead im Kontext. Über `fetch_tool_call_result` lässt sich der vollständige Inhalt seitenweise lückenlos lesen.
 - Ein Cache-Hit in einer neuen Invocation verwendet dieselbe Ergebnis-ID, führt den Web-Zugriff nicht erneut aus und setzt das Alter im Thread-Kontext zurück.
-- Bei `web.ai_search` werden die Snippets einzeln zusammengefasst; im nächsten Turn erscheinen ihre jeweiligen Leads.
+- Bei `tavily.search` werden die Snippets einzeln zusammengefasst; im nächsten Turn erscheinen ihre jeweiligen Leads.
 
 Ergänzende Backend-Tests decken unter anderem die vier Tool-Varianten, URL-Normalisierung, Cache-Ablauf, Queue-Reihenfolge und Abbruch, Wiederholungen und Fallbacks, Autorisierung, Kompressionsbudget und Turn-Löschung ab.
 

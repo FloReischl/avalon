@@ -49,15 +49,15 @@ def test_tavily_client_forwards_arguments_and_deserializes_results():
 
 
 @pytest.mark.parametrize("domains", [None, []])
-def test_search_clients_omit_empty_domain_filters(domains):
+def test_tavily_client_passes_empty_domain_filters(domains):
     async def exercise():
-        transport = FakeTransport({"web.ai_search": {"result": []}})
+        transport = FakeTransport({"tavily.search": {"result": []}})
         client = AvalonMcpClient(transport)
-        await client.web.ai_search("topic", include_domains=domains, exclude_domains=domains)
+        await client.tavily.search("topic", include_domains=domains, exclude_domains=domains)
         return transport.calls
 
     assert run(exercise()) == [
-        ("call_tool", "web.ai_search", {"query": "topic", "max_results": 10}, None),
+        ("call_tool", "tavily.search", {"query": "topic", "topic": "general", "time_range": None, "max_results": 10, "country": None, "include_domains": domains, "exclude_domains": domains}, None),
     ]
 
 
@@ -101,8 +101,8 @@ def test_mcp_responses_are_deserialized_and_dates_serialized():
             "memories.save_memory": {"id": 1, "content": "memory", "category": None, "tags": [], "created_at": "2026-01-02T03:04:05Z", "updated_at": "2026-01-02T03:04:05Z"},
             "memories.search_memories": {"memories": []},
             "memories.update_memory": {"id": 1, "content": "memory", "category": None, "tags": [], "created_at": "2026-01-02T03:04:05Z", "updated_at": "2026-01-02T03:04:05Z"},
-            "web.ai_search": {"result": [{"title": "ai", "url": "https://example.test", "snippet": "text", "published_date": None, "score": 0.9}]},
-            "web.ai_fetch": {"result": [{"url": "https://example.test", "content": "# Text"}]},
+            "tavily.search": {"result": [{"title": "ai", "url": "https://example.test", "snippet": "text", "published_date": None, "score": 0.9}]},
+            "tavily.extract": {"result": [{"url": "https://example.test", "content": "# Text"}]},
             "web.httpx_fetch": {"url": "https://example.test", "content": "text", "truncated": False},
             "web.serp_search": {"result": [{"title": "web", "url": "https://example.test", "snippet": "text"}]},
         })
@@ -128,8 +128,8 @@ def test_mcp_responses_are_deserialized_and_dates_serialized():
         assert (await client.memories.update_memory(1, "memory")).tags == []
         assert (await client.web.httpx_fetch("https://example.test")).truncated is False
         assert (await client.web.serp_search("topic"))[0].title == "web"
-        assert (await client.web.ai_search("topic", 3, include_domains=["web.example"], exclude_domains=["blocked.example"], timeout=7))[0].published_date is None
-        assert (await client.web.ai_fetch(["https://example.test"], "topic", timeout=8))[0].content == "# Text"
+        assert (await client.tavily.search("topic", max_results=3, include_domains=["web.example"], exclude_domains=["blocked.example"], timeout=7))[0].published_date is None
+        assert (await client.tavily.extract(["https://example.test"], "topic", timeout=8))[0].content == "# Text"
         return transport.calls
 
     calls = run(exercise())
@@ -137,8 +137,8 @@ def test_mcp_responses_are_deserialized_and_dates_serialized():
     assert calls[-4:] == [
         ("call_tool", "web.httpx_fetch", {"url": "https://example.test"}, None),
         ("call_tool", "web.serp_search", {"keywords": "topic", "mode": "text", "timelimit": None, "unseen": False, "max_results": 5, "region": "us-en"}, None),
-        ("call_tool", "web.ai_search", {"query": "topic", "max_results": 3, "include_domains": ["web.example"], "exclude_domains": ["blocked.example"]}, 7),
-        ("call_tool", "web.ai_fetch", {"urls": ["https://example.test"], "query": "topic"}, 8),
+        ("call_tool", "tavily.search", {"query": "topic", "topic": "general", "time_range": None, "max_results": 3, "country": None, "include_domains": ["web.example"], "exclude_domains": ["blocked.example"]}, 7),
+        ("call_tool", "tavily.extract", {"urls": ["https://example.test"], "query": "topic"}, 8),
     ]
 
 

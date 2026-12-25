@@ -59,7 +59,7 @@ def test_limits_backwalk_or_cut_at_the_limit():
 @pytest.mark.asyncio
 async def test_deferred_summary_uses_chunks_originating_runtime_and_writes_files(repository, monkeypatch):
     monkeypatch.setattr(summary_module, "settings", replace(summary_module.settings, tool_summary_chunk_tokens=5))
-    result = repository.save_fetch("web.ai_fetch", "one", "https://example.test", "alpha beta gamma delta epsilon")
+    result = repository.save_fetch("tavily.extract", "one", "https://example.test", "alpha beta gamma delta epsilon")
     runtime = Runtime([json.dumps(["fact one"]), json.dumps(["fact two"])])
     turn = InferenceTurn("turn", runtime=runtime, think_mode=True)
     service = ToolSummaryService(repository)
@@ -81,7 +81,7 @@ def test_standalone_mcp_captures_current_model_when_registering(repository, monk
     model = SimpleNamespace(think_mode=True)
     state = SimpleNamespace(current_llm=model, think_support=True)
     monkeypatch.setattr(summary_module, "get_avalon_state", lambda: state)
-    result = repository.save_fetch("web.ai_fetch", "one", "https://example.test", "source")
+    result = repository.save_fetch("tavily.extract", "one", "https://example.test", "source")
     turn = InferenceTurn("turn")
     ToolSummaryService(repository).defer(result, turn)
     state.current_llm = SimpleNamespace(think_mode=False)
@@ -92,7 +92,7 @@ def test_standalone_mcp_captures_current_model_when_registering(repository, monk
 @pytest.mark.asyncio
 async def test_summary_retries_then_uses_full_content_fallback(repository, caplog):
     content = " ".join(["word"] * 989 + ["end."] + ["word"] * 20)
-    result = repository.save_fetch("web.ai_fetch", "one", "https://example.test", content)
+    result = repository.save_fetch("tavily.extract", "one", "https://example.test", content)
     runtime = Runtime([RuntimeError("failure")] * 3 + ['["lead"]'])
     with caplog.at_level(logging.WARNING):
         await ToolSummaryService(repository).process(result.id, runtime, False)
@@ -105,7 +105,7 @@ async def test_summary_retries_then_uses_full_content_fallback(repository, caplo
 
 @pytest.mark.asyncio
 async def test_invalid_structured_output_is_retried(repository, caplog):
-    result = repository.save_fetch("web.ai_fetch", "one", "https://example.test", "source")
+    result = repository.save_fetch("tavily.extract", "one", "https://example.test", "source")
     runtime = Runtime(['{"wrong": "shape"}', '["valid fact"]'])
     with caplog.at_level(logging.WARNING):
         await ToolSummaryService(repository).process(result.id, runtime, None)
@@ -117,7 +117,7 @@ async def test_invalid_structured_output_is_retried(repository, caplog):
 
 @pytest.mark.asyncio
 async def test_lead_retries_then_falls_back_to_first_hundred_words(repository, caplog):
-    result = repository.save_fetch("web.ai_fetch", "one", "https://example.test", "source")
+    result = repository.save_fetch("tavily.extract", "one", "https://example.test", "source")
     long_point = " ".join(["word"] * 89 + ["end."] + ["word"] * 20)
     runtime = Runtime([json.dumps([long_point])] + [ValueError("invalid")] * 3)
     with caplog.at_level(logging.WARNING):
@@ -130,7 +130,7 @@ async def test_lead_retries_then_falls_back_to_first_hundred_words(repository, c
 
 @pytest.mark.asyncio
 async def test_summary_of_exactly_hundred_words_is_its_own_lead(repository):
-    result = repository.save_fetch("web.ai_fetch", "one", "https://example.test", "source")
+    result = repository.save_fetch("tavily.extract", "one", "https://example.test", "source")
     runtime = Runtime([json.dumps([" ".join(["word"] * 100)])])
     await ToolSummaryService(repository).process(result.id, runtime, None)
     stored = repository.get_result(result.id)
@@ -143,7 +143,7 @@ async def test_summary_stops_after_limit_is_reached(repository, monkeypatch):
     monkeypatch.setattr(summary_module, "settings", replace(
         summary_module.settings, tool_summary_chunk_tokens=5, tool_summary_max_chars=20,
     ))
-    result = repository.save_fetch("web.ai_fetch", "one", "https://example.test", "alpha beta gamma delta epsilon")
+    result = repository.save_fetch("tavily.extract", "one", "https://example.test", "alpha beta gamma delta epsilon")
     runtime = Runtime([json.dumps(["1234567890123456789012345"])])
     await ToolSummaryService(repository).process(result.id, runtime, None)
     stored = repository.get_result(result.id)

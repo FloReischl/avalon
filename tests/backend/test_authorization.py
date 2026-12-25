@@ -321,7 +321,7 @@ async def test_web_range_grant_matches_capability_and_all_supplied_arguments():
     manager = AuthorizationRequestManager()
     captured = []
     guard = PermissionGuard(repository, build_permission_registry(), manager, captured.append)
-    item = {"capability": "web.ai_fetch", "arguments": {"urls": ["https://one", "https://two"], "query": "Klima"}}
+    item = {"capability": "tavily.extract", "arguments": {"urls": ["https://one", "https://two"], "query": "Klima"}}
     executed = []
 
     async def capability(items):
@@ -329,7 +329,7 @@ async def test_web_range_grant_matches_capability_and_all_supplied_arguments():
 
     task = asyncio.create_task(guard.execute(1, "web", "search", [item], capability))
     await asyncio.sleep(0)
-    assert captured[0].formatted_items == ['web.ai_fetch: {"urls": ["https://one", "https://two"], "query": "Klima"}']
+    assert captured[0].formatted_items == ['tavily.extract: {"urls": ["https://one", "https://two"], "query": "Klima"}']
     manager.confirm(captured[0].id, [0], 3600)
     await task
     assert executed == [item]

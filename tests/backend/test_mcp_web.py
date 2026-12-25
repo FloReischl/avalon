@@ -64,8 +64,6 @@ def test_mcp_server_exposes_music_and_web_tools():
         "music.play_tracks",
         "web.serp_search",
         "web.httpx_fetch",
-        "web.ai_search",
-        "web.ai_fetch",
         "tavily.search",
         "tavily.extract",
         "workflow.execute",
@@ -131,11 +129,11 @@ def test_mcp_discovery_filters_only_permission_sets(monkeypatch):
             FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService()
         )
         tools = asyncio.run(mcp.list_tools())
-        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"]
+        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.serp_search", "web.httpx_fetch", "tavily.search", "tavily.extract"]
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"]
+    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "tavily.search", "tavily.extract"]
     assert lookups == [7]
 
 
@@ -168,7 +166,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"]
+    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "tavily.search", "tavily.extract"]
 
 
 def test_mcp_call_uses_central_permission_guard(monkeypatch):
@@ -407,14 +405,6 @@ def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
             return await capability(items)
 
     class FakeTavilyWebService:
-        def search(self, query, max_results, include_domains, exclude_domains):
-            assert (query, max_results, include_domains, exclude_domains) == ("Avalon", 4, None, None)
-            return [AiWebSearchResult(title="Avalon", url="https://example.test", snippet="Text", published_date=None, score=0.9)]
-
-        def get_content(self, urls, query):
-            assert (urls, query) == (["https://example.test"], "Avalon")
-            return [AiWebContentResponse(url=urls[0], content="# Avalon")]
-
         def tavily_search(self, query, topic, time_range, max_results, country, include_domains, exclude_domains):
             assert (query, topic, time_range, max_results, country, include_domains, exclude_domains) == ("Avalon", "news", "week", 4, None, ["example.com"], ["blocked.example"])
             return [AiWebSearchResult(title="Avalon", url="https://example.test", snippet="Text", published_date=None, score=0.9)]
@@ -431,21 +421,15 @@ def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
     token = current_agent_id.set(7)
     try:
         server = create_mcp_server(FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService())
-        search_args = {"query": "Avalon", "max_results": 4}
-        fetch_args = {"urls": ["https://example.test"], "query": "Avalon"}
-        search = asyncio.run(server.call_tool("web.ai_search", search_args))
-        fetch = asyncio.run(server.call_tool("web.ai_fetch", fetch_args))
         tavily_search_args = {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 4, "include_domains": ["example.com"], "exclude_domains": ["blocked.example"]}
         tavily_extract_args = {"urls": ["https://example.test"]}
-        asyncio.run(server.call_tool("tavily.search", tavily_search_args))
-        asyncio.run(server.call_tool("tavily.extract", tavily_extract_args))
+        search = asyncio.run(server.call_tool("tavily.search", tavily_search_args))
+        fetch = asyncio.run(server.call_tool("tavily.extract", tavily_extract_args))
     finally:
         current_agent_id.reset(token)
     assert search.structured_content["result"][0]["title"] == "Avalon"
     assert fetch.structured_content["result"][0]["content"] == "# Avalon"
     assert calls == [
-        ("web", "search", [{"capability": "web.ai_search", "arguments": search_args}]),
-        ("web", "search", [{"capability": "web.ai_fetch", "arguments": fetch_args}]),
         ("web", "search", [{"capability": "tavily.search", "arguments": tavily_search_args}]),
         ("web", "search", [{"capability": "tavily.extract", "arguments": tavily_extract_args}]),
     ]

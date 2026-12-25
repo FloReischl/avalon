@@ -1430,7 +1430,7 @@ Search prior Avalon conversations when the user refers to past discussions,
 }
 ```
 
-### `web.ai_fetch`
+### `tavily.extract`
 
 Extract web content as Markdown through Tavily.
 
@@ -1440,8 +1440,16 @@ Extract web content as Markdown through Tavily.
 {
   "properties": {
     "query": {
-      "title": "Query",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Query"
     },
     "urls": {
       "items": {
@@ -1452,10 +1460,9 @@ Extract web content as Markdown through Tavily.
     }
   },
   "required": [
-    "urls",
-    "query"
+    "urls"
   ],
-  "title": "ai_fetchArguments",
+  "title": "tavily_extractArguments",
   "type": "object"
 }
 ```
@@ -1526,20 +1533,32 @@ Extract web content as Markdown through Tavily.
   "required": [
     "result"
   ],
-  "title": "ai_fetchOutput",
+  "title": "tavily_extractOutput",
   "type": "object"
 }
 ```
 
-### `web.ai_search`
+### `tavily.search`
 
-Search the web through Tavily, optionally including or excluding domains.
+Search Tavily for web pages or news articles.
 
 **Input schema**
 
 ```json
 {
   "properties": {
+    "country": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Country"
+    },
     "exclude_domains": {
       "anyOf": [
         {
@@ -1578,12 +1597,39 @@ Search the web through Tavily, optionally including or excluding domains.
     "query": {
       "title": "Query",
       "type": "string"
+    },
+    "time_range": {
+      "anyOf": [
+        {
+          "enum": [
+            "day",
+            "week",
+            "month",
+            "year"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Time Range"
+    },
+    "topic": {
+      "default": "general",
+      "enum": [
+        "general",
+        "news"
+      ],
+      "title": "Topic",
+      "type": "string"
     }
   },
   "required": [
     "query"
   ],
-  "title": "ai_searchArguments",
+  "title": "tavily_searchArguments",
   "type": "object"
 }
 ```

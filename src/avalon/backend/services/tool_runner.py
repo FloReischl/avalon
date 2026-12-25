@@ -120,7 +120,7 @@ class ToolRunner:
                         result = await client.call_tool(name, arguments)
                     except Exception as exc:
                         raise RuntimeError("MCP tools/call failed.") from exc
-                    if name in {"web.serp_search", "web.ai_search", "tavily.search"} and not self._is_error_result(result):
+                    if name in {"web.serp_search", "tavily.search"} and not self._is_error_result(result):
                         self._persist_web_search_result(chat_id, name, result)
                     tool_result_cache[cache_key] = result
                 tool_messages.append(

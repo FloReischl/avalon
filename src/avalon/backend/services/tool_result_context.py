@@ -50,7 +50,7 @@ def build_tool_result_context(
                 ET.SubElement(child, "id").text = hit.ext_id
                 if age <= 2:
                     ET.SubElement(child, "data").text = json.dumps(hit.payload, ensure_ascii=False)
-        elif result.tool in {"web.ai_search", "tavily.search"}:
+        elif result.tool in {"tavily.search"}:
             if age == 0:
                 ET.SubElement(element, "query").text = result.payload["query"]
             for hit in repository.search_hits(result.id):

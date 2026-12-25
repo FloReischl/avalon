@@ -165,7 +165,7 @@ async def test_ai_search_summarizes_each_snippet_and_uses_leads_in_next_turn(tmp
             return json.dumps(["lead one" if "first snippet" in text else "lead two"])
 
     class Tavily:
-        def search(self, query, max_results, include_domains, exclude_domains):
+        def tavily_search(self, query, topic, time_range, max_results, country, include_domains, exclude_domains):
             return [
                 AiWebSearchResult(title="First", url="https://example.test/1", snippet="first snippet", published_date=None, score=1),
                 AiWebSearchResult(title="Second", url="https://example.test/2", snippet="second snippet", published_date=None, score=1),
@@ -182,7 +182,7 @@ async def test_ai_search_summarizes_each_snippet_and_uses_leads_in_next_turn(tmp
     invocation_token = current_invocation_id.set(turn.invocation_id)
     try:
         async with Client(server, mode="legacy") as client:
-            response = await client.call_tool("web.ai_search", {"query": "test"}, meta={
+            response = await client.call_tool("tavily.search", {"query": "test"}, meta={
                 "avalon/execution_context": {"chat_id": chat.id, "invocation_id": turn.invocation_id},
             })
             assert not response.is_error

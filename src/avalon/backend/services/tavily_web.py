@@ -21,41 +21,6 @@ class TavilyWebService:
             self._client = TavilyClient(api_key=get_secrets_config().tavily.api_key)
         return self._client
 
-    def search(self, query: str, max_results: int = 10, include_domains: list[str] | None = None, exclude_domains: list[str] | None = None) -> list[AiWebSearchResult]:
-        domain_filter = {"include_domains": include_domains, "include_domains_mode": "restrict"} if include_domains else {}
-        if exclude_domains:
-            domain_filter["exclude_domains"] = exclude_domains
-        response = self._tavily_client.search(query=query, topic="general", max_results=max_results, **domain_filter)
-        logger.debug("Tavily web search response: %s", response)
-        return [
-            AiWebSearchResult(
-                title=result["title"],
-                url=result["url"],
-                snippet=result["content"],
-                published_date=result.get("published_date"),
-                score=result["score"],
-            )
-            for result in response["results"]
-        ]
-
-    def get_content(self, urls: list[str], query: str) -> list[AiWebContentResponse]:
-        response = self._tavily_client.extract(
-            urls=urls, query=query, chunks_per_source=3, format="markdown"
-        )
-        logger.debug("Tavily web extract response: %s", response)
-        if response.get("failed_results"):
-            raise ValueError("Tavily could not extract all requested URLs.")
-        results = response["results"]
-        if not set(urls).issubset({result["url"] for result in results}):
-            raise ValueError("Tavily did not return content for all requested URLs.")
-        return [
-            AiWebContentResponse(
-                url=result["url"],
-                content=result["content"] if "content" in result else result["raw_content"],
-            )
-            for result in results
-        ]
-
     def tavily_search(self, query: str, topic: str = "general", time_range: str | None = None,
                       max_results: int = 10, country: str | None = None,
                       include_domains: list[str] | None = None, exclude_domains: list[str] | None = None) -> list[AiWebSearchResult]:

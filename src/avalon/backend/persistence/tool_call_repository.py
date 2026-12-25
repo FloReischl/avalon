@@ -20,8 +20,8 @@ _TRACKING_PARAMETERS = {
     "utm_campaign", "utm_source_platform", "utm_term", "utm_content",
 }
 _PREFIXES = {
-    "web.serp_search": "serp", "web.ai_search": "ai_src",
-    "web.httpx_fetch": "httpx", "web.ai_fetch": "ai_ft",
+    "web.serp_search": "serp",
+    "web.httpx_fetch": "httpx",
     "tavily.search": "tavily_src", "tavily.extract": "tavily_ext",
 }
 
@@ -58,7 +58,7 @@ class ToolCallRepository:
     def find_cached(self, tool: str, key: str, *, now: datetime | None = None) -> ToolCallResult | None:
         now = now or datetime.now(timezone.utc).replace(tzinfo=None)
         query = select(ToolCallResult).where(ToolCallResult.tool == tool, ToolCallResult.cache_key == key)
-        if tool in {"web.serp_search", "web.ai_search", "tavily.search"}:
+        if tool in {"web.serp_search", "tavily.search"}:
             query = query.where(ToolCallResult.created_at > now - timedelta(hours=12))
         with self._session_factory() as session:
             result = session.scalar(query.order_by(ToolCallResult.created_at.desc(), ToolCallResult.id.desc()).limit(1))

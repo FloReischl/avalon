@@ -59,11 +59,11 @@ def test_tool_context_ages_by_user_turn_and_cache_hit_resets_age(repositories):
     chats, tools = repositories
     chat = chats.create_chat_with_message("Test", "user", "First")
     httpx = tools.save_fetch("web.httpx_fetch", "httpx", "https://example.test/a", "HTTPX full")
-    ai_fetch = tools.save_fetch("web.ai_fetch", "ai-fetch", "https://example.test/b", "AI full")
+    ai_fetch = tools.save_fetch("tavily.extract", "ai-fetch", "https://example.test/b", "AI full")
     serp = tools.save_search("web.serp_search", "serp", "Search", {"keywords": "query"}, [
         {"title": "SERP title", "url": "https://example.test/a", "snippet": "SERP snippet"},
     ])
-    ai_search = tools.save_search("web.ai_search", "ai-search", "Search", {"query": "query"}, [
+    ai_search = tools.save_search("tavily.search", "ai-search", "Search", {"query": "query"}, [
         {"title": "AI title", "url": "https://example.test/b", "snippet": "AI snippet", "score": 0.9},
     ])
     ai_hit = tools.search_hits(ai_search.id)[0]
@@ -79,26 +79,26 @@ def test_tool_context_ages_by_user_turn_and_cache_hit_resets_age(repositories):
 
     first = context()
     assert first.findtext("httpx_fetch/content") == "HTTPX full"
-    assert first.findtext("ai_fetch/content") == "AI full"
+    assert first.findtext("tavily.extract/content") == "AI full"
     assert "SERP snippet" in first.findtext("serp_search/result/data")
-    assert "AI snippet" in first.findtext("ai_search/result/data")
+    assert "AI snippet" in first.findtext("tavily.search/result/data")
 
     chats.add_message(chat.id, "assistant", "First reply")
     chats.add_message(chat.id, "user", "Second")
     second = context()
     assert second.findtext("httpx_fetch/content") == "HTTPX full"
     assert "SERP snippet" in second.findtext("serp_search/result/data")
-    assert second.findtext("ai_search/result/lead") == "Snippet lead"
-    assert second.find("ai_search/result/data") is None
+    assert second.findtext("tavily.search/result/lead") == "Snippet lead"
+    assert second.find("tavily.search/result/data") is None
 
     chats.add_message(chat.id, "assistant", "Second reply")
     chats.add_message(chat.id, "user", "Third")
-    assert context().findtext("ai_fetch/content") == "AI full"
+    assert context().findtext("tavily.extract/content") == "AI full"
     chats.add_message(chat.id, "assistant", "Third reply")
     chats.add_message(chat.id, "user", "Fourth")
     fourth = context()
     assert fourth.findtext("httpx_fetch/lead") == "HTTPX lead"
-    assert fourth.findtext("ai_fetch/lead") == "AI lead"
+    assert fourth.findtext("tavily.extract/lead") == "AI lead"
     assert fourth.findtext("serp_search/query") == "query"
     assert fourth.find("serp_search/result/data") is None
     assert fourth.findtext("serp_search/result/id") == tools.search_hits(serp.id)[0].ext_id
@@ -260,14 +260,14 @@ async def test_fetch_tools_bound_each_result_with_shared_backwalk(repositories, 
             return WebContentResponse(url=url, content=text, truncated=False), text, "txt"
 
     class Tavily:
-        def get_content(self, urls, query):
+        def tavily_extract(self, urls, query):
             return [AiWebContentResponse(url=url, content=text) for url in urls]
 
     server = AuthorizedMcpServer("test")
     register_web_tools(server, object(), Content(), tavily_web_service=Tavily(), tool_results=repository)
     async with Client(server, mode="legacy") as client:
         httpx = await client.call_tool("web.httpx_fetch", {"url": "https://example.test/a"})
-        ai = await client.call_tool("web.ai_fetch", {"urls": ["https://example.test/b", "https://example.test/c"], "query": "q"})
+        ai = await client.call_tool("tavily.extract", {"urls": ["https://example.test/b", "https://example.test/c"], "query": "q"})
         assert httpx.structured_content["content"] == "12345678."
         assert httpx.structured_content["truncated"] is True
         assert [item["content"] for item in ai.structured_content["result"]] == ["12345678.", "12345678."]

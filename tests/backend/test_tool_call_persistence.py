@@ -79,11 +79,11 @@ def test_chat_association_preserves_turn_anchor_and_checks_agent(storage):
     factory, repository = storage
     chats = ChatRepository(factory)
     chat = chats.create_chat("Test")
-    first = repository.save_fetch("web.ai_fetch", "one", "https://example.test/1", "one")
-    second = repository.save_fetch("web.ai_fetch", "two", "https://example.test/2", "two")
+    first = repository.save_fetch("tavily.extract", "one", "https://example.test/1", "one")
+    second = repository.save_fetch("tavily.extract", "two", "https://example.test/2", "two")
     chats.add_message(chat.id, "user", "First turn")
     repository.associate(chat.id, first.id, "turn-1")
-    chats.add_technical_message(chat.id, type="tool_result", tool="web.ai_fetch", display=False, context=True, messages="{}")
+    chats.add_technical_message(chat.id, type="tool_result", tool="tavily.extract", display=False, context=True, messages="{}")
     repository.associate(chat.id, second.id, "turn-1")
     chats.add_message(chat.id, "user", "Second turn")
     repository.associate(chat.id, first.id, "turn-2")
@@ -113,11 +113,11 @@ async def test_four_tools_cache_independently_and_associate_chat(storage):
             return WebContentResponse(url=url, content="x" * 12000, truncated=False), "<html>original</html>", "html"
 
     class Tavily:
-        def search(self, query, max_results, include_domains, exclude_domains):
+        def tavily_search(self, query, topic, time_range, max_results, country, include_domains, exclude_domains):
             calls.append(("ai_search", query, max_results))
             return [AiWebSearchResult(title="A", url="https://example.test/a", snippet="AI snippet", published_date=None, score=1)]
 
-        def get_content(self, urls, query):
+        def tavily_extract(self, urls, query):
             calls.append(("ai_fetch", tuple(urls), query))
             return [AiWebContentResponse(url=url, content=f"Result for {query}") for url in urls]
 
@@ -131,8 +131,8 @@ async def test_four_tools_cache_independently_and_associate_chat(storage):
         for _ in range(2):
             serp = await client.call_tool("web.serp_search", {"keywords": "Avalon"}, meta=meta)
             httpx = await client.call_tool("web.httpx_fetch", {"url": "https://example.test/a?utm_source=x"}, meta=meta)
-            ai_search = await client.call_tool("web.ai_search", {"query": "Avalon"}, meta=meta)
-            ai_fetch = await client.call_tool("web.ai_fetch", {"urls": ["https://example.test/a"], "query": "one"}, meta=meta)
+            ai_search = await client.call_tool("tavily.search", {"query": "Avalon"}, meta=meta)
+            ai_fetch = await client.call_tool("tavily.extract", {"urls": ["https://example.test/a"], "query": "one"}, meta=meta)
             assert not any(result.is_error for result in (serp, httpx, ai_search, ai_fetch))
             assert len(httpx.structured_content["content"]) == 10000
             returned_ids.append((
@@ -140,9 +140,9 @@ async def test_four_tools_cache_independently_and_associate_chat(storage):
                 httpx.structured_content["id"], ai_search.structured_content["id"],
                 ai_search.structured_content["result_ids"], ai_fetch.structured_content["result"][0]["id"],
             ))
-        await client.call_tool("web.ai_search", {"query": "Avalon", "max_results": 2}, meta=meta)
-        await client.call_tool("web.ai_fetch", {"urls": ["https://example.test/a"], "query": "two"}, meta=meta)
-        repeated = await client.call_tool("web.ai_fetch", {
+        await client.call_tool("tavily.search", {"query": "Avalon", "max_results": 2}, meta=meta)
+        await client.call_tool("tavily.extract", {"urls": ["https://example.test/a"], "query": "two"}, meta=meta)
+        repeated = await client.call_tool("tavily.extract", {
             "urls": ["https://example.test/a?utm_source=x", "https://example.test/a"], "query": "two",
         }, meta=meta)
         assert repeated.structured_content["result"][0]["id"] == repeated.structured_content["result"][1]["id"]
@@ -159,7 +159,7 @@ async def test_four_tools_cache_independently_and_associate_chat(storage):
         associations = list(session.scalars(select(ChatToolCallResult)))
         assert len(associations) == 13
         assert next(item for item in associations if item.chat_id == second_chat.id).result_id == fetch.id
-        snippet = next(item for item in records if item.tool == "web.ai_search" and item.kind == "search_hit")
+        snippet = next(item for item in records if item.tool == "tavily.search" and item.kind == "search_hit")
         assert Path(snippet.markdown_file).read_text() == "AI snippet"
 
 
@@ -267,13 +267,13 @@ async def test_new_results_schedule_summary_once_but_cache_hits_do_not(storage):
             return WebContentResponse(url=url, content="page", truncated=False), "<p>page</p>", "html"
 
     class Tavily:
-        def search(self, query, max_results, include_domains, exclude_domains):
+        def tavily_search(self, query, topic, time_range, max_results, country, include_domains, exclude_domains):
             return [
                 AiWebSearchResult(title=title, url=f"https://example.test/{title}", snippet=title, published_date=None, score=1)
                 for title in ("one", "two")
             ]
 
-        def get_content(self, urls, query):
+        def tavily_extract(self, urls, query):
             return [AiWebContentResponse(url=url, content="page") for url in urls]
 
     server = AuthorizedMcpServer("test")
@@ -282,8 +282,8 @@ async def test_new_results_schedule_summary_once_but_cache_hits_do_not(storage):
     async with Client(server, mode="legacy") as client:
         for _ in range(2):
             assert not (await client.call_tool("web.httpx_fetch", {"url": "https://example.test/page"})).is_error
-            assert not (await client.call_tool("web.ai_search", {"query": "Avalon"})).is_error
-            assert not (await client.call_tool("web.ai_fetch", {
+            assert not (await client.call_tool("tavily.search", {"query": "Avalon"})).is_error
+            assert not (await client.call_tool("tavily.extract", {
                 "urls": ["https://example.test/page", "https://example.test/page?utm_source=x"], "query": "q",
             })).is_error
     assert len(scheduled) == 4
