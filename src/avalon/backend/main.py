@@ -212,6 +212,7 @@ class InferenceQueueMiddleware:
             await self.app(scope, receive, send)
             return
         invocation_id = dict(scope["headers"]).get(b"x-avalon-invocation-id", b"").decode("ascii") or None
+        logger.debug("Queue request: HTTP %s invocation=%s", scope.get("path"), invocation_id)
         messages = []
         while True:
             message = await receive()
@@ -332,6 +333,7 @@ def create_app() -> FastAPI:
     )
     application.state.workflow_engine = workflow_engine
     async def execute_scheduled_task(task, chat_id):
+        logger.debug("Queue request: scheduled task id=%s name=%s type=%s", task.id, task.name, task.task_type)
         turn, owner = await inference_queue.acquire()
         token = current_inference_turn.set(turn)
         try:

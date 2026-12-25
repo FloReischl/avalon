@@ -46,7 +46,10 @@ class InferenceQueue:
         if invocation_id is not None and active is not None and invocation_id == active.invocation_id:
             logger.debug("Joining inference invocation %s", invocation_id)
             return active, False
-        logger.debug("Waiting for inference queue")
+        logger.debug(
+            "Waiting for inference queue: requested invocation=%s active invocation=%s",
+            invocation_id, active.invocation_id if active is not None else None,
+        )
         await self._lock.acquire()
         turn = InferenceTurn(str(uuid4()))
         self._active = turn

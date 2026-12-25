@@ -79,6 +79,7 @@ class AuthorizedMcpServer(MCPServer):
             request.headers.get("X-Avalon-Invocation-ID")
             if request is not None else current_invocation_id.get()
         )
+        logger.debug("Queue request: MCP tool=%s invocation=%s request_present=%s", name, invocation_id, request is not None)
         turn, owner = await inference_queue.acquire(invocation_id)
         token = current_inference_turn.set(turn)
         try:
