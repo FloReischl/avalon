@@ -12,6 +12,8 @@ Die Entscheidung ist eine Heuristik und kann falsch sein. Die zusätzliche Infer
 
 In `config.py` werden `think_mode_decision_model_key` mit dem initialen Wert `avalon_prompt_analysis` sowie die Zeichengrenzen mit initial 100 und 4000 Zeichen konfiguriert. Der Key wird analog zu `semantic_search_extraction_model_key` über die bestehende Modellkonfiguration aufgelöst; Host, Modellname und Kontextgröße stammen aus dem zugeordneten Modelleint­rag. Das Analysemodell ist unabhängig vom für die Antwort gewählten Chatmodell. Vorgesehen ist ein kleines Modell wie `qwen3:1.7b`.
 
+`auto` kann außerdem als `think_mode` in der Modellkonfiguration gesetzt werden, beispielsweise in `deploy/blueprints/user.flo/models.yaml`.
+
 ## Entscheidung pro Turn
 
 Für `auto` gelten die folgenden Regeln in dieser Reihenfolge:
@@ -28,7 +30,7 @@ Das Analyseergebnis wird als boolescher Think-Wert an den eigentlichen Modellauf
 
 Der deutschsprachige Instruction Prompt verwendet einfache Few-Shot-Beispiele. Er erklärt, dass mehrstufiges Schlussfolgern, Fehlersuche, das Abwägen von Alternativen und das Auflösen widersprüchlicher Anforderungen für `true` sprechen; einfache Anfragen wie Übersetzungen, Zusammenfassungen, kreative Texte und Faktenfragen für `false`. Die konkrete Schwierigkeit ist maßgeblich, nicht allein die Kategorie. Die Beispiele enthalten beide Entscheidungen und verwenden dasselbe Ausgabeformat wie die eigentliche Antwort.
 
-Ollama erhält über `format` folgendes JSON-Schema:
+Das Analysemodell wird selbst mit `think=false` aufgerufen. Ollama erhält über `format` folgendes JSON-Schema:
 
 ```json
 {
@@ -52,7 +54,7 @@ Schlägt die Analyse-Inferenz fehl oder ist ihre Antwort ungültig, erfolgen zwe
 ## Prüfung und Abnahme
 
 - Explizites `true` und `false` unverändert weitergeben und prüfen, dass keine Analyse stattfindet.
-- Modellauflösung über den neuen Key und das strukturierte Ausgabeformat prüfen.
+- Modellauflösung über den neuen Key, `auto` in der Modellkonfiguration, `think=false` beim Analyseaufruf und das strukturierte Ausgabeformat prüfen.
 - Konfigurierte Zeichengrenzen und INFO-Protokollierung der Dauer je Analyse-Inferenzaufruf prüfen, einschließlich Audio-Call und fehlgeschlagener Versuche.
 - Für aktuelle Prompts mit 99, 100, 4000 und 4001 Zeichen sowie vorherige Turns mit 3999 und 4000 Zeichen die jeweiligen Regeln prüfen. Bei verkettetem Kontext keine weitere Längenprüfung vornehmen.
 - Vorherigen Turn und aktuelle Anfrage eindeutig getrennt an die Analyse übergeben; fehlenden vorherigen vollständigen Turn berücksichtigen.
