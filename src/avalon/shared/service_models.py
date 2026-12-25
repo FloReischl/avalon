@@ -81,23 +81,6 @@ class AiWebSearchResponse(BaseModel):
     result: list[AiWebSearchResult]
 
 
-class NewsSearchResult(BaseModel):
-    """One Tavily news search result."""
-
-    title: str
-    url: str
-    snippet: str
-    published_date: str | None
-    score: float
-
-
-class NewsContentResponse(BaseModel):
-    """Extracted content of one news article."""
-
-    url: str
-    content: str
-
-
 class MemoryResponse(BaseModel):
     """Persistent memory data exposed through MCP."""
 

@@ -9,7 +9,6 @@ from mcp.server.mcpserver.context import Context
 
 from avalon.backend.services.web_search import WebSearchService
 from avalon.backend.services.web_content import WebContentService
-from avalon.backend.services.tavily_news import TavilyNewsService
 from avalon.backend.services.tavily_web import TavilyWebService
 from avalon.backend.persistence.tool_call_repository import ToolCallRepository, cache_key, normalize_cache_url
 from avalon.backend.mcp.security import current_agent_id
@@ -21,8 +20,6 @@ from avalon.shared.service_models import (
     AiWebContentResponse,
     AiWebSearchResponse,
     AiWebSearchResult,
-    NewsContentResponse,
-    NewsSearchResult,
     WebContentResponse,
     WebSearchResponse,
     WebSearchResult,
@@ -34,13 +31,11 @@ logger = logging.getLogger(__name__)
 
 def register_web_tools(
     mcp: MCPServer, search_service: WebSearchService, content_service: WebContentService,
-    tavily_news_service: TavilyNewsService | None = None,
     tavily_web_service: TavilyWebService | None = None,
     tool_results: ToolCallRepository | None = None,
     tool_summary: ToolSummaryService | None = None,
 ) -> None:
     """Register web tools that delegate to application services."""
-    tavily_news_service = tavily_news_service or TavilyNewsService()
     tavily_web_service = tavily_web_service or TavilyWebService()
 
     def associate(ctx: Context, result) -> None:
@@ -280,27 +275,3 @@ def register_web_tools(
                 notice=f"Details: fetch_tool_call_result(id='{result.ext_id}')",
             ))
         return output
-
-    @mcp.tool(name="news.ai_search")
-    async def news_search(
-        query: str, days: int = 1, max_results: int = 10, include_domains: list[str] | None = None, exclude_domains: list[str] | None = None
-    ) -> list[NewsSearchResult]:
-        """Search current news through Tavily, optionally including or excluding domains."""
-        logger.info(
-            "tool=news.ai_search request=%s",
-            json.dumps({"query": query, "days": days, "max_results": max_results, **({"include_domains": include_domains} if include_domains else {}), **({"exclude_domains": exclude_domains} if exclude_domains else {})}, ensure_ascii=False, separators=(",", ":")),
-        )
-        result = tavily_news_service.news_search(query, days, max_results, include_domains, exclude_domains)
-        logger.debug(result)
-        return result
-
-    @mcp.tool(name="news.ai_fetch")
-    async def news_get_content(urls: list[str], query: str) -> list[NewsContentResponse]:
-        """Extract the full content of current-news articles through Tavily."""
-        logger.info(
-            "tool=news.ai_fetch request=%s",
-            json.dumps({"urls": urls, "query": query}, ensure_ascii=False, separators=(",", ":")),
-        )
-        result = tavily_news_service.news_get_content(urls, query)
-        logger.debug(result)
-        return result

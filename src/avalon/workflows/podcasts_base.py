@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from avalon.shared.service_models import NewsSearchResult, NewsContentResponse
+from avalon.shared.service_models import AiWebSearchResult, AiWebContentResponse
 from avalon.workflows import AvalonWorkflowClient
 
 
@@ -12,21 +12,22 @@ def get_topics(workflow_config: dict, debug_mode: bool):
     else:
         return workflow_config["topics"]
 
-async def news_ai_search(workflow: AvalonWorkflowClient, topic, workflow_config: dict, debug_mode: bool) -> list[NewsSearchResult]:
+async def news_ai_search(workflow: AvalonWorkflowClient, topic, workflow_config: dict, debug_mode: bool) -> list[AiWebSearchResult]:
     if debug_mode:
-        return [NewsSearchResult(**item) for item in workflow_config["testing"]["news_ai_search"]]
-    return await workflow.client.mcp.news.ai_search(
+        return [AiWebSearchResult(**item) for item in workflow_config["testing"]["news_ai_search"]]
+    return await workflow.client.mcp.tavily.search(
         query=topic["search_query"], 
-        days=7, 
+        topic="news",
+        time_range="week",
         max_results=int(topic["max_search_results"]), 
         include_domains=topic["include_domains"], 
         exclude_domains=topic["exclude_domains"]
     )
 
-async def news_ai_fetch(workflow: AvalonWorkflowClient, urls: list[str], query: str, workflow_config: dict, debug_mode: bool) -> list[NewsContentResponse]:
+async def news_ai_fetch(workflow: AvalonWorkflowClient, urls: list[str], query: str, workflow_config: dict, debug_mode: bool) -> list[AiWebContentResponse]:
     if debug_mode:
-        return [NewsContentResponse(**item) for item in workflow_config["testing"]["news_ai_fetch"]]
-    return await workflow.mcp.news.ai_fetch(urls, query)
+        return [AiWebContentResponse(**item) for item in workflow_config["testing"]["news_ai_fetch"]]
+    return await workflow.mcp.tavily.extract(urls, query)
 
 
 async def start_creation(workflow_config: dict, *, debug_mode: bool = False) -> None:

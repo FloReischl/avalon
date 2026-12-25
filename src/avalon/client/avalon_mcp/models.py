@@ -15,8 +15,6 @@ from avalon.shared.service_models import (
     MemoryResponse,
     MemorySearchResponse,
     MemoryDeletionResponse,
-    NewsContentResponse,
-    NewsSearchResult,
     WebContentResponse,
     WebSearchResult,
     WorkflowExecutionResponse,

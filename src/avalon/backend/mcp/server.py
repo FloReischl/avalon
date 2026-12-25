@@ -26,7 +26,6 @@ from avalon.backend.persistence.music_repository import MusicRepository
 from avalon.backend.services.music import MusicService
 from avalon.backend.services.web_search import WebSearchService
 from avalon.backend.services.web_content import WebContentService
-from avalon.backend.services.tavily_news import TavilyNewsService
 from avalon.backend.services.audio_creation import AudioCreationService
 from avalon.backend.persistence.authorization_repository import AuthorizationRepository
 from avalon.backend.persistence.database import create_database_engine, create_session_factory
@@ -191,13 +190,6 @@ class AuthorizedMcpServer(MCPServer):
             permission_catalog_id = repository.get_permission_catalog_id("web", "search")
             return (("web", "search", permission_catalog_id)
                     if permission_catalog_id is not None else None)
-        if name in {"news.ai_search", "news.ai_fetch"}:
-            permission_catalog_id = repository.get_permission_catalog_id("news", "search")
-            return (
-                ("news", "search", permission_catalog_id)
-                if permission_catalog_id is not None
-                else None
-            )
         if name.startswith("mail."):
             key = "write" if name in {
                 "mail.create_categories",
@@ -233,7 +225,6 @@ def create_mcp_server(
     *,
     web_search_service: WebSearchService,
     web_content_service: WebContentService,
-    tavily_news_service: TavilyNewsService | None = None,
     tool_results: ToolCallRepository | None = None,
     tool_summary: ToolSummaryService | None = None,
 ) -> MCPServer:
@@ -247,7 +238,6 @@ def create_mcp_server(
         mcp,
         web_search_service,
         web_content_service,
-        tavily_news_service or TavilyNewsService(),
         tool_results=tool_results,
         tool_summary=tool_summary,
     )

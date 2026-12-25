@@ -57,3 +57,26 @@ def test_skips_topic_when_no_results_or_fetch_fails(daily_news, monkeypatch, has
     asyncio.run(daily_news._run(workflow))
     assert fetch.await_count == int(has_results)
     assert workflow.add_agent_message.await_args.args[0].strip() == "Welcome"
+
+
+def test_ai_search_uses_tavily_news_for_one_day(daily_news):
+    from avalon.shared.service_models import AiWebSearchResult
+
+    hit = AiWebSearchResult(title="A", url="https://example.test", snippet="S", published_date=None, score=0.8)
+    search = AsyncMock(return_value=[hit])
+    workflow = SimpleNamespace(mcp=SimpleNamespace(tavily=SimpleNamespace(search=search)))
+    result = asyncio.run(daily_news.web_news_search(workflow, [{"type": "ai", "query": "AI", "max_results": 5}]))
+    search.assert_awaited_once_with(query="AI", topic="news", time_range="day", max_results=5)
+    assert result == [{"type": "ai", "url": hit.url, "summary": "S", "title": "A"}]
+
+
+def test_ai_article_uses_tavily_extract(daily_news, monkeypatch):
+    daily_news.TOPICS = [daily_news.Topic("AI", [], 100)]
+    candidate = {"type": "ai", "title": "A", "url": "https://example.test", "summary": "S"}
+    monkeypatch.setattr(daily_news, "web_news_search", AsyncMock(return_value=[candidate]))
+    extract = AsyncMock(return_value=[SimpleNamespace(content="Full article")])
+    llm = AsyncMock(side_effect=['{"title":"A","url":"https://example.test"}', "Abstract", "Welcome"])
+    workflow = SimpleNamespace(llm=llm, add_agent_message=AsyncMock(), get_agent=AsyncMock(return_value=SimpleNamespace(voice="voice")), mcp=SimpleNamespace(tavily=SimpleNamespace(extract=extract), content=SimpleNamespace(create_audio=AsyncMock())))
+    asyncio.run(daily_news._run(workflow))
+    extract.assert_awaited_once_with(["https://example.test"])
+    assert "Full article" in llm.await_args_list[1].args[0]

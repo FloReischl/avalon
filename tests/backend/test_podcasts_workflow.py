@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
+from avalon.shared.service_models import AiWebContentResponse, AiWebSearchResult
 from avalon.workflows import podcasts_base as module
 
 
@@ -15,12 +15,12 @@ def test_multiple_selected_articles_are_fetched_together_and_processed_separatel
         "creator_prompt": "Write {word_count}",
         "intro_prompt": "Intro {title}",
     }
-    module.news_ai_search = AsyncMock(return_value=[
-        NewsSearchResult(title="Candidate", url="https://one", snippet="Text", score=0.9, published_date=None)
-    ])
+    monkeypatch.setattr(module, "news_ai_search", AsyncMock(return_value=[
+        AiWebSearchResult(title="Candidate", url="https://one", snippet="Text", score=0.9, published_date=None)
+    ]))
     fetch = AsyncMock(return_value=[
-        NewsContentResponse(url="https://two", content="Second content"),
-        NewsContentResponse(url="https://one", content="First content"),
+        AiWebContentResponse(url="https://two", content="Second content"),
+        AiWebContentResponse(url="https://one", content="First content"),
     ])
     llm = AsyncMock(side_effect=[
         json.dumps([{"title": "First", "url": "https://one"}, {"title": "Second", "url": "https://two"}]),
@@ -29,7 +29,7 @@ def test_multiple_selected_articles_are_fetched_together_and_processed_separatel
     message = AsyncMock()
     audio = AsyncMock()
     workflow = SimpleNamespace(llm=llm, add_agent_message=message, get_agent=AsyncMock(return_value=SimpleNamespace(voice="josie")), mcp=SimpleNamespace(
-        news=SimpleNamespace(ai_fetch=fetch), content=SimpleNamespace(create_audio=audio)
+        tavily=SimpleNamespace(extract=fetch), content=SimpleNamespace(create_audio=audio)
     ))
 
     class Context:
@@ -69,3 +69,11 @@ def test_entrypoint_loads_its_config_and_passes_it_to_shared_workflow(monkeypatc
     asyncio.run(podcasts.main())
 
     start.assert_awaited_once_with({"topics": []}, debug_mode=False)
+
+
+def test_news_search_uses_tavily_for_one_week():
+    search = AsyncMock(return_value=[])
+    workflow = SimpleNamespace(client=SimpleNamespace(mcp=SimpleNamespace(tavily=SimpleNamespace(search=search))))
+    topic = {"search_query": "AI", "max_search_results": 5, "include_domains": ["example.com"], "exclude_domains": []}
+    assert asyncio.run(module.news_ai_search(workflow, topic, {}, False)) == []
+    search.assert_awaited_once_with(query="AI", topic="news", time_range="week", max_results=5, include_domains=["example.com"], exclude_domains=[])

@@ -47,7 +47,7 @@ async def web_news_search(workflow: AvalonWorkflowClient, searches: list[dict]) 
 
                 results.append(item)
         elif search["type"] == "ai":
-            hits = await workflow.mcp.news.ai_search(query=search["query"], days=int(search["days"]), max_results=int(search["max_results"]))
+            hits = await workflow.mcp.tavily.search(query=search["query"], topic="news", time_range="day", max_results=int(search["max_results"]))
             for hit in (x for x in hits if x.url not in seen):
                 seen.add(hit.url)
                 item = { "type": "ai", "url": hit.url, "summary": hit.snippet, "title": hit.title}
@@ -115,7 +115,7 @@ async def _run(workflow: AvalonWorkflowClient) -> None:
         if detail is None:
             continue
         if detail["type"] == "ai":
-            detail["content"] = (await workflow.mcp.news.ai_fetch([detail["url"]], ""))[0].content
+            detail["content"] = (await workflow.mcp.tavily.extract([detail["url"]]))[0].content
         detail_content = f"# {title}\n\n{detail["content"]}"
 
         prompt = f"Fasse folgenden Artikel auf deutsch in ca. {word_count} Wörtern zusammen. " \

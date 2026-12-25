@@ -25,7 +25,6 @@ from avalon.shared.api_schemas import (
     WorkflowConfirmationRequest,
     WorkflowRuntimeUpdateRequest,
 )
-from avalon.shared.service_models import NewsContentResponse, NewsSearchResult
 
 from .confirmation import ConfirmationTable
 

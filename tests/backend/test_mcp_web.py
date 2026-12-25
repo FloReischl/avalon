@@ -9,7 +9,6 @@ from avalon.backend.authorization.exceptions import PermissionDenied
 from avalon.backend.mcp.server import create_mcp_server
 from avalon.backend.mcp.web import register_web_tools
 from avalon.backend.mcp.security import current_agent_id
-from avalon.backend.services.tavily_news import TavilyNewsService
 import avalon.backend.mcp.server as mcp_server_module
 
 
@@ -69,8 +68,6 @@ def test_mcp_server_exposes_music_and_web_tools():
         "web.ai_fetch",
         "tavily.search",
         "tavily.extract",
-        "news.ai_search",
-        "news.ai_fetch",
         "workflow.execute",
         "content.create-audio",
         "file.copy",
@@ -95,10 +92,6 @@ def test_web_tool_output_schemas_describe_response_fields() -> None:
 
     assert set(schemas["web.serp_search"]["$defs"]["WebSearchResult"]["properties"]) == {"id", "title", "url", "snippet"}
     assert set(schemas["web.httpx_fetch"]["properties"]) == {"id", "url", "content", "truncated", "notice"}
-    assert set(schemas["news.ai_search"]["$defs"]["NewsSearchResult"]["properties"]) == {
-        "title", "url", "snippet", "published_date", "score"
-    }
-    assert set(schemas["news.ai_fetch"]["$defs"]["NewsContentResponse"]["properties"]) == {"url", "content"}
 
 
 def test_web_tool_input_schemas_use_new_parameters() -> None:
@@ -108,8 +101,6 @@ def test_web_tool_input_schemas_use_new_parameters() -> None:
 
     assert set(schemas["web.serp_search"]["properties"]) == {"keywords", "mode", "timelimit", "unseen", "max_results", "region"}
     assert set(schemas["web.httpx_fetch"]["properties"]) == {"url"}
-    assert set(schemas["news.ai_search"]["properties"]) == {"query", "days", "max_results", "include_domains", "exclude_domains"}
-    assert set(schemas["news.ai_fetch"]["properties"]) == {"urls", "query"}
 
 
 def test_mcp_discovery_filters_only_permission_sets(monkeypatch):
@@ -178,82 +169,6 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
         current_agent_id.reset(token)
 
     assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"]
-
-
-@pytest.mark.parametrize(
-    ("permission_catalog_ids", "expected_tools", "news_allowed"),
-    [
-        ({13}, ["news.ai_search", "news.ai_fetch"], True),
-        (set(), [], False),
-        ({11}, ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"], False),
-    ],
-)
-def test_mcp_news_tools_require_the_news_permission(
-    monkeypatch, permission_catalog_ids, expected_tools, news_allowed
-):
-    calls = []
-
-    class FakeRepository:
-        def __init__(self, _):
-            pass
-
-        def get_permission_set_catalog_ids(self, agent_id):
-            assert agent_id == 7
-            return permission_catalog_ids
-
-        def get_permission_catalog_id(self, context, key):
-            return {("web", "search"): 11, ("news", "search"): 13}.get((context, key))
-
-    class FakeEngine:
-        def dispose(self):
-            pass
-
-    class FakeGuard:
-        def __init__(self, *_):
-            pass
-
-        async def execute(self, _agent_id, context, key, items, capability, _source_label, **kwargs):
-            calls.append((context, key, kwargs["permission_catalog_id"]))
-            if kwargs["permission_catalog_id"] not in permission_catalog_ids:
-                raise PermissionDenied("news.search is not allowed by agent.")
-            return await capability(items)
-
-    class FakeTavilyClient:
-        def search(self, **_kwargs):
-            return {"results": []}
-
-        def extract(self, **_kwargs):
-            return {
-                "results": [{"url": "https://example.test", "content": "Article"}],
-                "failed_results": [],
-            }
-
-    monkeypatch.setattr(mcp_server_module, "AuthorizationRepository", FakeRepository)
-    monkeypatch.setattr(mcp_server_module, "PermissionGuard", FakeGuard)
-    monkeypatch.setattr(mcp_server_module, "create_database_engine", FakeEngine)
-    monkeypatch.setattr(mcp_server_module, "create_session_factory", lambda _: object())
-    token = current_agent_id.set(7)
-    try:
-        mcp = create_mcp_server(
-            FakeMusicService(),
-            web_search_service=FakeWebSearchService(),
-            web_content_service=FakeWebContentService(),
-            tavily_news_service=TavilyNewsService(FakeTavilyClient()),
-        )
-        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == expected_tools
-        for name, arguments in (
-            ("news.ai_search", {"query": "Avalon"}),
-            ("news.ai_fetch", {"urls": ["https://example.test"], "query": "Avalon"}),
-        ):
-            if news_allowed:
-                asyncio.run(mcp.call_tool(name, arguments))
-            else:
-                with pytest.raises(PermissionDenied, match="news.search"):
-                    asyncio.run(mcp.call_tool(name, arguments))
-    finally:
-        current_agent_id.reset(token)
-
-    assert calls == [("news", "search", 13), ("news", "search", 13)]
 
 
 def test_mcp_call_uses_central_permission_guard(monkeypatch):
@@ -464,55 +379,6 @@ def test_search_mcp_result_and_parameters():
     result = asyncio.run(mcp.call_tool("web.serp_search", {"keywords": "q", "mode": "news", "timelimit": "w", "unseen": True}))
     assert calls == [("q", "news", "w")]
     assert result.structured_content == {"result": [{"title": "News", "url": "https://example.test", "snippet": "Body", "source": "Source"}]}
-
-
-def test_news_tools_log_parameters_and_delegate(caplog):
-    class FakeTavilyClient:
-        def search(self, **kwargs):
-            assert kwargs == {"query": "Avalon", "topic": "news", "days": 2, "max_results": 3}
-            return {"results": [{
-                "title": "Avalon", "url": "https://example.test", "content": "Teaser",
-                "published_date": None, "score": 0.9,
-            }]}
-
-        def extract(self, **kwargs):
-            assert kwargs == {"urls": ["https://example.test"], "query": "Avalon", "chunks_per_source": 3}
-            return {"results": [{"url": "https://example.test", "content": "Article"}], "failed_results": []}
-
-    mcp = MCPServer("Test")
-    register_web_tools(mcp, FakeWebSearchService(), FakeWebContentService(), TavilyNewsService(FakeTavilyClient()))
-    with caplog.at_level(logging.INFO, logger="avalon.backend.mcp.web"):
-        assert asyncio.run(mcp.call_tool("news.ai_search", {"query": "Avalon", "days": 2, "max_results": 3})).structured_content == {
-            "result": [{
-                "title": "Avalon", "url": "https://example.test", "snippet": "Teaser",
-                "published_date": None, "score": 0.9,
-            }]
-        }
-        result = asyncio.run(mcp.call_tool("news.ai_fetch", {"urls": ["https://example.test"], "query": "Avalon"}))
-
-    assert result.structured_content == {"result": [{"url": "https://example.test", "content": "Article"}]}
-    requests = {record.message.split(" request=", 1)[0]: json.loads(record.message.split("request=", 1)[1]) for record in caplog.records if "tool=news.ai_" in record.message}
-    assert requests == {
-        "tool=news.ai_search": {"query": "Avalon", "days": 2, "max_results": 3},
-        "tool=news.ai_fetch": {"urls": ["https://example.test"], "query": "Avalon"},
-    }
-
-
-def test_news_tool_propagates_tavily_errors_as_mcp_errors():
-    class FailingTavilyClient:
-        def search(self, **kwargs):
-            raise ConnectionError("Tavily unavailable")
-
-    mcp = MCPServer("Test")
-    register_web_tools(
-        mcp,
-        FakeWebSearchService(),
-        FakeWebContentService(),
-        TavilyNewsService(FailingTavilyClient()),
-    )
-
-    with pytest.raises(Exception, match="Error executing tool news.ai_search"):
-        asyncio.run(mcp.call_tool("news.ai_search", {"query": "Avalon"}))
 
 
 def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
