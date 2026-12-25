@@ -206,23 +206,24 @@ def register_web_tools(
         return output
 
     @mcp.tool(name="tavily.search")
-    async def tavily_search(ctx: Context, query: str, topic: Literal["general", "news"] = "general", time_range: Literal["day", "week", "month", "year"] | None = None, max_results: int = 10, country: str | None = None) -> AiWebSearchResponse:
+    async def tavily_search(ctx: Context, query: str, topic: Literal["general", "news"] = "general", time_range: Literal["day", "week", "month", "year"] | None = None, max_results: int = 10, country: str | None = None, include_domains: list[str] | None = None, exclude_domains: list[str] | None = None) -> AiWebSearchResponse:
         """Search Tavily for web pages or news articles."""
         logger.info(
             "tool=tavily.search request=%s",
-            json.dumps({"query": query, "topic": topic, "time_range": time_range, "max_results": max_results, "country": country}, ensure_ascii=False, separators=(",", ":")),
+            json.dumps({"query": query, "topic": topic, "time_range": time_range, "max_results": max_results, "country": country, "include_domains": include_domains, "exclude_domains": exclude_domains}, ensure_ascii=False, separators=(",", ":")),
         )
         if tool_results is None:
-            return AiWebSearchResponse(result=tavily_web_service.tavily_search(query, topic, time_range, max_results, country))
+            return AiWebSearchResponse(result=tavily_web_service.tavily_search(query, topic, time_range, max_results, country, include_domains, exclude_domains))
         criteria = {
             "query": query, "topic": topic, "time_range": time_range,
             "max_results": max_results, "country": country,
+            "include_domains": include_domains, "exclude_domains": exclude_domains,
         }
         key = cache_key("tavily.search", criteria)
         result = tool_results.find_cached("tavily.search", key)
         created = result is None
         if result is None:
-            hits = tavily_web_service.tavily_search(query, topic, time_range, max_results, country)
+            hits = tavily_web_service.tavily_search(query, topic, time_range, max_results, country, include_domains, exclude_domains)
             result = tool_results.save_search(
                 "tavily.search", key, f"Search results for {query}", criteria,
                 [hit.model_dump(mode="json") for hit in hits],

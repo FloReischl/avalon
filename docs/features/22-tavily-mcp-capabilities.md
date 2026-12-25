@@ -6,7 +6,7 @@ Status: Entwurf; Implementierung und Abnahme offen
 
 Zwei neue MCP-Capabilities ergänzen die bestehenden Web- und News-Capabilities:
 
-- `tavily.search(query, topic="general", time_range=None, max_results=10, country=None)`: `topic` ist `general` oder `news`; `time_range` ist `day`, `week`, `month`, `year` oder `None`.
+- `tavily.search(query, topic="general", time_range=None, max_results=10, country=None, include_domains=None, exclude_domains=None)`: `topic` ist `general` oder `news`; `time_range` ist `day`, `week`, `month`, `year` oder `None`. `include_domains` und `exclude_domains` sind optionale Listen von Domains und werden an Tavily übergeben.
 - `tavily.extract(urls, query=None)`: `urls` ist eine Liste von URLs.
 
 Die Eingabeparameter werden entsprechend ihrer Bedeutung an die Tavily-API übergeben. Ohne Query liefert die Extraktion den vollständigen extrahierten Inhalt; mit Query liefert sie wie bisher bis zu drei relevante Ausschnitte pro URL.

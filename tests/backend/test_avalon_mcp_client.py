@@ -38,12 +38,12 @@ def test_tavily_client_forwards_arguments_and_deserializes_results():
             "tavily.extract": {"result": [{"url": "https://example.test", "content": "Text"}]},
         })
         client = AvalonMcpClient(transport)
-        assert (await client.tavily.search("q", topic="news", time_range="day", country="germany"))[0].title == "A"
+        assert (await client.tavily.search("q", topic="news", time_range="day", country="germany", include_domains=["example.com"], exclude_domains=["blocked.example"]))[0].title == "A"
         assert (await client.tavily.extract(["https://example.test"]))[0].content == "Text"
         return transport.calls
 
     assert run(exercise()) == [
-        ("call_tool", "tavily.search", {"query": "q", "topic": "news", "time_range": "day", "max_results": 10, "country": "germany"}, None),
+        ("call_tool", "tavily.search", {"query": "q", "topic": "news", "time_range": "day", "max_results": 10, "country": "germany", "include_domains": ["example.com"], "exclude_domains": ["blocked.example"]}, None),
         ("call_tool", "tavily.extract", {"urls": ["https://example.test"], "query": None}, None),
     ]
 

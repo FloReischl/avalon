@@ -103,16 +103,16 @@ async def test_new_tavily_capabilities_schemas_and_api_arguments():
     tools = {tool.name: tool for tool in await server.list_tools()}
     search = tools["tavily.search"].input_schema
     extract = tools["tavily.extract"].input_schema
-    assert set(search["properties"]) == {"query", "topic", "time_range", "max_results", "country"}
+    assert list(search["properties"]) == ["query", "topic", "time_range", "max_results", "country", "include_domains", "exclude_domains"]
     assert search["properties"]["topic"]["enum"] == ["general", "news"]
     assert search["properties"]["topic"]["default"] == "general"
     assert search["properties"]["max_results"]["default"] == 10
     assert extract["properties"]["query"]["default"] is None
-    await server.call_tool("tavily.search", {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 3, "country": "germany"})
+    await server.call_tool("tavily.search", {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 3, "country": "germany", "include_domains": ["example.com"], "exclude_domains": ["blocked.example"]})
     await server.call_tool("tavily.extract", {"urls": ["https://one"]})
     await server.call_tool("tavily.extract", {"urls": ["https://one"], "query": "Avalon"})
     assert client.calls == [
-        ("search", {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 3, "country": "germany"}),
+        ("search", {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 3, "country": "germany", "include_domains": ["example.com"], "exclude_domains": ["blocked.example"]}),
         ("extract", {"urls": ["https://one"], "format": "markdown"}),
         ("extract", {"urls": ["https://one"], "query": "Avalon", "chunks_per_source": 3, "format": "markdown"}),
     ]

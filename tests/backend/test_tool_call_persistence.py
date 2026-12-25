@@ -169,8 +169,8 @@ async def test_tavily_capabilities_cache_by_all_arguments(storage):
     calls = []
 
     class Tavily:
-        def tavily_search(self, query, topic, time_range, max_results, country):
-            calls.append((query, topic, time_range, max_results, country))
+        def tavily_search(self, query, topic, time_range, max_results, country, include_domains, exclude_domains):
+            calls.append((query, topic, time_range, max_results, country, include_domains, exclude_domains))
             return [AiWebSearchResult(title="A", url="https://example.test/a", snippet="S", published_date=None, score=1)]
 
         def tavily_extract(self, urls, query):
@@ -184,7 +184,7 @@ async def test_tavily_capabilities_cache_by_all_arguments(storage):
         repeated = await client.call_tool("tavily.search", {"query": "Avalon"})
         assert first.structured_content["id"] == repeated.structured_content["id"]
         assert first.structured_content["tool"] == "tavily.search"
-        for changed in ({"topic": "news"}, {"time_range": "week"}, {"max_results": 2}, {"country": "germany"}):
+        for changed in ({"topic": "news"}, {"time_range": "week"}, {"max_results": 2}, {"country": "germany"}, {"include_domains": ["example.com"]}, {"exclude_domains": ["blocked.example"]}):
             other = await client.call_tool("tavily.search", {"query": "Avalon", **changed})
             assert other.structured_content["id"] != first.structured_content["id"]
         first_extract = await client.call_tool("tavily.extract", {"urls": ["https://example.test/a"]})
@@ -195,7 +195,7 @@ async def test_tavily_capabilities_cache_by_all_arguments(storage):
         assert first_item["id"] != queried.structured_content["result"][0]["id"]
         assert first_item["truncated"] and len(first_item["content"]) == 10000
         assert repository.get_by_external_id(first_item["id"]).tool == "tavily.extract"
-    assert len(calls) == 7
+    assert len(calls) == 9
 
 
 @pytest.mark.asyncio

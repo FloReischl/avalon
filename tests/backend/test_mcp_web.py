@@ -549,8 +549,8 @@ def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
             assert (urls, query) == (["https://example.test"], "Avalon")
             return [AiWebContentResponse(url=urls[0], content="# Avalon")]
 
-        def tavily_search(self, query, topic, time_range, max_results, country):
-            assert (query, topic, time_range, max_results, country) == ("Avalon", "news", "week", 4, None)
+        def tavily_search(self, query, topic, time_range, max_results, country, include_domains, exclude_domains):
+            assert (query, topic, time_range, max_results, country, include_domains, exclude_domains) == ("Avalon", "news", "week", 4, None, ["example.com"], ["blocked.example"])
             return [AiWebSearchResult(title="Avalon", url="https://example.test", snippet="Text", published_date=None, score=0.9)]
 
         def tavily_extract(self, urls, query):
@@ -569,7 +569,7 @@ def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
         fetch_args = {"urls": ["https://example.test"], "query": "Avalon"}
         search = asyncio.run(server.call_tool("web.ai_search", search_args))
         fetch = asyncio.run(server.call_tool("web.ai_fetch", fetch_args))
-        tavily_search_args = {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 4}
+        tavily_search_args = {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 4, "include_domains": ["example.com"], "exclude_domains": ["blocked.example"]}
         tavily_extract_args = {"urls": ["https://example.test"]}
         asyncio.run(server.call_tool("tavily.search", tavily_search_args))
         asyncio.run(server.call_tool("tavily.extract", tavily_extract_args))

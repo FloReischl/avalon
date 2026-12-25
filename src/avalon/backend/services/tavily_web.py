@@ -57,9 +57,11 @@ class TavilyWebService:
         ]
 
     def tavily_search(self, query: str, topic: str = "general", time_range: str | None = None,
-                      max_results: int = 10, country: str | None = None) -> list[AiWebSearchResult]:
+                      max_results: int = 10, country: str | None = None,
+                      include_domains: list[str] | None = None, exclude_domains: list[str] | None = None) -> list[AiWebSearchResult]:
         response = self._tavily_client.search(
             query=query, topic=topic, time_range=time_range, max_results=max_results, country=country,
+            include_domains=include_domains, exclude_domains=exclude_domains,
         )
         logger.debug("Tavily search response: %s", response)
         return [
