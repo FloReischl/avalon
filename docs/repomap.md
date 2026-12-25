@@ -276,7 +276,9 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │       ├── 0025_add_recall_chat_search.py
 │       │       ├── 0026_clear_agent_memories.py
 │       │       ├── 0027_chat_model_settings.py
-│       │       └── 0028_tool_call_results.py
+│       │       ├── 0028_tool_call_results.py
+│       │       ├── 0029_remove_title_flags.py
+│       │       └── 0030_remove_legacy_web_ai_results.py
 │       ├── backend
 │       │   ├── agents_config.py
 │       │   ├── api
@@ -399,6 +401,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── tavily_news.py
 │       │   │   ├── tavily_web.py
 │       │   │   ├── text_limits.py
+│       │   │   ├── think_mode_decision.py
 │       │   │   ├── tool_result_context.py
 │       │   │   ├── tool_runner.py
 │       │   │   ├── tool_summary.py
@@ -568,6 +571,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_tavily_web_service.py
 │   │   ├── test_technical_messages.py
 │   │   ├── test_think_mode.py
+│   │   ├── test_think_mode_decision.py
 │   │   ├── test_tool_runner.py
 │   │   ├── test_tts_comparison_spike.py
 │   │   ├── test_tts_contract.py
@@ -670,7 +674,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Aktiver Kontext: Persona/Instructions des dem Chat zugeordneten Agenten + komprimierte Historie + Textnachrichten nach `compressed_through_seq`; `ProgressMessage` wird nicht in den LLM-/Kompressionskontext übernommen. Audio mit persistierter `chat_id` rekonstruiert denselben Kontext serverseitig.
 - Nach vollständigen Text- und Audioturns best-effort asynchrone Komprimierung. Terminales `chat_context_compression_failed` blockiert Text/Audioturns mit HTTP 409.
 - Aktueller Zeitpunkt/Lokation sowie Persona/Instructions des dem Chat zugeordneten Agenten werden als Systemkontext für Assistenten-Text verwendet, nie für STT oder automatische Titel.
-- Assistant-Text nur komplett erfolgreich persistieren; Abbruch/Fehler-Teilausgabe nie. Nach exakt zwei kompletten Textrunden ein Titelversuch; manuelle Titel unterdrücken ihn dauerhaft.
+- Assistant-Text nur komplett erfolgreich persistieren; Abbruch/Fehler-Teilausgabe nie. Auto-Titel: Retry nach vollständigen Text-/Audioturns (außer aktiven Audio-Calls; dort nach Call-Ende), solange `chat.title` dem `DEFAULT_TITLE_PATTERN` entspricht (Alembic `0029` entfernt `title_is_manual`/`auto_title_attempted`); Basis sind die ersten 4 Textnachrichten.
 - Chats: Pin, Umbenennen, physisch löschen, Markdown exportieren. Reihenfolge im Backend nach Aktivität; UI separiert angeheftete Chats. Löschen des sichtbaren Chats => leeres New Chat.
 - Attachments sind unabhängige, unveränderliche File-Artefakte in `~/.avalon/attachments/`; die n:m-Relation zu Messages hat keine weiteren Fachfelder. Sie werden per Copy-in einzeln für bestehende Messages erstellt, beim Löschen einer Message nicht entfernt und niemals automatisch in LLM-Kontext übernommen.
 - Audio-UI: Placeholder `🎤 Sprachnachricht` bleibt transient; erst das vollständige STT-Ergebnis wird normale persistierte User-Nachricht und Kontext. STT-Fehler/Timeout/leeres Ergebnis starten kein LLM und hinterlassen keine partielle User-Nachricht. Assistant-Generierung startet danach über den normalen Text-LLM-Pfad.
@@ -767,7 +771,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `backend/app/api/routes/authorization.py`: Pending-Requests und Confirm/Abort für die globale Permission-Inbox.
 - `backend/app/api/routes/events.py`, `backend/app/services/notification_hub.py`, `backend/app/services/chat_events.py`, `services/audio_call.py`: zentraler tokenfreier Notification-SSE `GET /api/v1/events`; aggregiert Authorization-Requests, Workflow-Confirmations, Workflow-Executions, Chat-Persistenz- und Audio-Call-Statusänderungen aus prozesslokalen Event-Managern. Audio-Call-Invalidierungen werden nur bei Änderungen von `active`, `chat_id`, `turn_active` oder `pending_speech` veröffentlicht. Eventtypen `authorization_requests_changed`, `workflow_confirmations_changed`, `workflow_execution`, `chats_changed`, `audio_call_status_changed`; initiale Invalidierung aller Typen, Keepalive nach 15 s Inaktivität, Subscription-Cleanup bei Disconnect/Cancellation. Keine Event-Persistenz oder Replay.
 - `backend/app/api/routes/runtime.py` — runtime control endpoints (warm-up).
-- `backend/app/api/routes/llm.py` — global configured LLM selection and stateless inference: authenticated `GET`/`PUT /api/v1/llm` expose configured keys/current model and delegate switches to the `/llm set` command operation; `POST /api/v1/llm/text` accepts caller-supplied `system`/`user`/`assistant` messages and returns non-streaming text without chat context, persistence, or tool calling.
+- `backend/app/api/routes/llm.py` — global configured LLM selection and stateless inference: authenticated `GET`/`PUT /api/v1/llm` expose configured keys/current model (`GET` filters by `model.visible`) and delegate switches to the `/llm set` command operation; `POST /api/v1/llm/text` accepts caller-supplied `system`/`user`/`assistant` messages and returns non-streaming text without chat context, persistence, or tool calling.
 - `backend/app/api/schemas.py`: öffentliche Verträge. `ChatRequest(chat_id?: positive int, message: non-empty)`, `ConversationMessage(role user|assistant, content)`, `AudioResponseRequest(messages, chat_id?)`, `HealthResponse`, Chat summary/detail (inkl. `agent_key`, `pinned`, `compression_error_code`, Message-Attachments), Rename (max. 200), Pin, TTS, Playback-ended, UI-Konfiguration/companion/Sprite-Regionen.
 - `routes/health.py`: `health() -> HealthResponse`.
 - `routes/runtime.py`: `POST /api/v1/runtime/warm-up`, stateless best-effort, Inhalt verwerfen.
@@ -812,7 +816,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ### Backend: Runtime, Audio und TTS-Adapter
 
 - `backend/app/runtime/base.py:ModelRuntime` Protocol ist text-only: async `health`, `warm_up`, `generate_text`; `generate_text_stream(messages)` für Chatantworten. STT gehört nicht zum Runtime-Vertrag.
-- `backend/app/models_config.py`: `ollama_servers` ist der autoritative Katalog; jeder Server liefert `base_url` für seine Modelle. Modell-Keys sind serverübergreifend eindeutig, `default` ist erforderlich; `long_term_memory` wird nur konfiguriert eingelesen.
+- `backend/app/services/think_mode_decision.py:ThinkModeDecision`: transient `think_mode="auto"`-Entscheidung für Chat- und Audio-Turns (bei aktivem Audio-Call übersprungen → `False`). Nutzt `settings.think_mode_decision_model_key` (`avalon_prompt_analysis`), `keep_alive="12h"`, `think=False`, `RESPONSE_FORMAT`. Schwellenwerte: `think_mode_short_prompt_chars=100`, `think_mode_long_prompt_chars=4000`.
+- `backend/app/models_config.py`: `ollama_servers` ist der autoritative Katalog; jeder Server liefert `base_url` für seine Modelle. Modell-Keys sind serverübergreifend eindeutig, `default` ist erforderlich; `long_term_memory` wird nur konfiguriert eingelesen; `visible: bool` steuert Sichtbarkeit in `GET /api/v1/llm`; `think_mode: bool | "auto" | None`.
 - `backend/app/runtime/base.py:ModelRuntime` Protocol ist text-only: async `warm_up`, `generate_text`, `generate_text_messages(messages)`; `generate_text_stream(messages)` für Chatantworten. STT gehört nicht zum Runtime-Vertrag.
 - `backend/app/runtime/ollama.py:OllamaRuntime`: Prozess-State-LLM je Inferenz lazy auflösen; aktive Text-/Titel-Inferenz zählen und LLM-Switch während Inferenz blockieren. Alle `/api/chat`-Inferenzpfade verwenden die `base_url`, den Modellnamen und `num_ctx` des aktiven Modells; es gibt keine Ollama-Discovery oder Startup-Erreichbarkeitsprüfung. Tool-Turns können Content und native Tool-Calls streamen, non-streaming Tool-Generierung bleibt separat verfügbar. Qwen2.5-Coder-Tool-Calls, die Ollama als eindeutiges JSON im Assistant-Content statt als `tool_calls` liefert, werden vor Ausgabe gepuffert und eng auf Ollamas natives Tool-Call-Format normalisiert.
 
@@ -847,7 +852,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ### Tauri und Desktop-Dateien
 
 - `src-tauri/src/main.rs`: Backend-Status, Icon, Snapshot/Input-shape/Resize/Chat-fokus/Exit Commands; companion-close Exit, Chat-close hide.
-- `src-tauri/src/backend.rs`: Hosting-Adresse aus `~/.avalon/config.yaml` laden und per Tauri-Command an Vue bereitstellen; einmaliger Health-Check des unabhängig gestarteten Backends, Status und Meldungen puffern, technische Fehler auf stderr.
+- `src-tauri/src/backend.rs`: Hosting-Adresse aus `~/.avalon/config.yaml` laden und per Tauri-Command an Vue bereitstellen; Health-Readiness-Polling (`HEALTH_ATTEMPTS=50`, `HEALTH_RETRY_DELAY=200ms`, `HEALTH_IO_TIMEOUT=250ms`) des unabhängig gestarteten Backends, Status und Meldungen puffern, technische Fehler auf stderr.
 - `src-tauri/src/input_shape.rs`: X11 SHAPE, Frontend-Rechtecke, native Window-ID; Alpha-Masken, Controls künftig unionieren.
 - `src-tauri/tauri.conf.json`: Window-Definitionen, Chat min `700x500`, initial `1100x800`.
 - `data/blueprints/desktop/avalon.desktop`: Launcher/Icon via `AVALON_ROOT`, Dev-Tauri, `StartupWMClass`; `deploy/install-desktop-entry.sh` substituiert/installiert nach `~/.local/share/applications`.
@@ -863,7 +868,9 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - UI/User-Konfiguration: `test_ui_config_contract.py`, `test_portrait_assets_contract.py`, `test_user_config.py`, `test_config.py`, `test_health.py`.
 - Commands/MCP/Musik/Web/Workflow/Content/File/Mail: `test_commands.py`, `test_mcp_music.py`, `test_mcp_web.py`, `test_mcp_content.py`, `test_audio_creation_service.py`, `test_file_copy.py`, `test_mail.py`, Workflow-MCP-/Service-/Runtime-Contract-Tests, `test_web_search_service.py`, `test_music_service.py`, `test_music_repository.py`, `test_music_adapters.py`; Agent-/MCP-/ToolRunner-Tests prüfen Bearer→Agent-Auflösung, agent-spezifische Discovery, zentrale Authorization, generischen Dispatch, Request-`_meta`-Kontext, Caching und Call-Deduplizierung. Mail-Tests prüfen Providerwechsel, Gmail-Metadaten/Thread-Suche, Special-Use-Ordner und Zeitgrenzen per Fake-IMAP. Tavily-Tests: `test_tavily_news_service.py`, `test_tavily_web_service.py` sowie MCP-/Authorization-Tests in `test_mcp_web.py`; HITL gegen die echte Tavily-API über `tests/integration/test_tavily_news_integration.py` mit dem gemeinsamen HITL-Aktivierungsmechanismus. Integrationen: `tests/integration/test_music_mcp.py`; `test_api_documentation.py` generiert deterministisch `docs/api/openapi.json`, `fastapi.md` und `mcp.md` aus den tatsächlichen FastAPI- und MCP-Contracts; opt-in MCP/Ollama-Spike `test_mcp_ollama_tool_calling_spike.py` mit bewusst volatiler lokaler Modellmatrix.
 - Frontend: `tests/frontend/App.spec.ts`, `ChatWindow.spec.ts`, `ManagementWindow.spec.ts`, `ConfirmationWindow.spec.ts`, `ConfirmationGrid.spec.ts`, `useTransientChat.spec.ts`; bei konkreten Flows ggf. auch `backend.spec.ts`, `backend.dialog.spec.ts`, `backendConfig.spec.ts`, `dialogSpeech.spec.ts`, `streamingAudio.spec.ts`, `useTransientChat.dialog.spec.ts`, `MarkdownMessage.spec.ts`, `externalLinks.spec.ts` prüfen. ConfirmationGrid-Tests decken die reale AG-Grid-Grenze einschließlich Modellabbildung, stabiler Row-IDs und Selection-Events ab.
-- Neuere Backend-Tests: `test_companion_assets.py`, `test_inference_queue.py`, `test_podcasts_workflow.py`, `test_qwen_idle.py`, `test_tool_call_full_flow.py`, `test_tool_call_persistence.py`, `test_tool_result_context.py`, `test_tool_summary.py`.
+- `tests/backend/test_think_mode.py`, `test_think_mode_decision.py`, `test_remove_legacy_web_ai_results_migration.py`.
+- Entfernt: `tests/backend/test_daily_news_workflow.py` (`29fe7973`).
+- Alembic `0030_remove_legacy_web_ai_results.py`: Legacy-Web-AI-MCP-Capabilities entfernt (`562d7273`); `news`-Category aus `agents.yaml` entfernt (`949f2abe`).
 
 - Fixture `tests/data/german-transcription.wav`: kleine reale faster-whisper-Integration für den CPU/int8-Produktions-STT-Pfad.
 
