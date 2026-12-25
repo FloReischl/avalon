@@ -110,7 +110,7 @@ def register_web_tools(
             json.dumps({"url": url}, ensure_ascii=False, separators=(",", ":")),
         )
         if tool_results is None:
-            return await content_service.get_content(url)
+            return await content_service.httpx_fetch(url)
         key = cache_key("web.httpx_fetch", {"url": normalize_cache_url(url)})
         result = tool_results.find_cached("web.httpx_fetch", key)
         created = result is None

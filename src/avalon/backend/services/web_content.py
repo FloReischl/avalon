@@ -21,7 +21,7 @@ class WebContentService:
     def __init__(self, history: WebReadHistoryRepository) -> None:
         self._history = history
 
-    async def get_content(self, url: str) -> WebContentResponse:
+    async def httpx_fetch(self, url: str) -> WebContentResponse:
         """Fetch, extract, and bound content, propagating fetch/extraction errors."""
         response, _, _ = await self.get_full_content(url)
         return WebContentResponse(

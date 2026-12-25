@@ -92,4 +92,7 @@ def configure_logging() -> None:
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("httpcore2").setLevel(logging.WARNING)
     logging.getLogger("hickory_net").setLevel(logging.WARNING)
+    logging.getLogger("hickory_resolver").setLevel(logging.WARNING)
     logging.getLogger("trafilatura").setLevel(logging.WARNING)
+    logging.getLogger("h2").setLevel(logging.WARNING)
+    logging.getLogger("cookie_store").setLevel(logging.WARNING)

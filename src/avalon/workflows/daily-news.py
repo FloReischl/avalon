@@ -168,5 +168,5 @@ def activate_debug_mode():
 
 if __name__ == "__main__":
     ## !!! ACTIVATE FOR DEBUGGING !!!
-    activate_debug_mode()
-    # asyncio.run(main())
+    # activate_debug_mode()
+    asyncio.run(main())
