@@ -275,7 +275,7 @@ describe("App", () => {
       "Backend ready",
     );
     expect(wrapper.find('[data-testid="startup-log"]').exists()).toBe(false);
-    expect(wrapper.get('[data-testid="avatar"]').attributes("alt")).toBe(
+    expect(wrapper.get('[data-testid="companion"]').attributes("alt")).toBe(
       "Frieda",
     );
     expect(wrapper.find('[data-testid="active-panel"]').exists()).toBe(false);
@@ -291,7 +291,7 @@ describe("App", () => {
     await flushPromises();
 
     expect(loadUiConfigMock).not.toHaveBeenCalled();
-    expect(wrapper.find('[data-testid="avatar"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="companion"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="startup-panel"]').exists()).toBe(true);
   });
 
@@ -369,10 +369,10 @@ describe("App", () => {
     await flushPromises();
 
     expect(loadUiConfigMock).toHaveBeenCalledTimes(1);
-    expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe(
+    expect(wrapper.get('[data-testid="companion"]').attributes("src")).toBe(
       "http://192.168.178.60:8095/api/v1/assets/companion/images/standard",
     );
-    expect(wrapper.get('[data-testid="avatar"]').attributes("alt")).toBe(
+    expect(wrapper.get('[data-testid="companion"]').attributes("alt")).toBe(
       "Frieda",
     );
     expect(setCompanionWindowTitleMock).toHaveBeenCalledWith("Avalon: Frieda");
@@ -395,9 +395,9 @@ describe("App", () => {
     await flushPromises();
     expect(loadCompanionConfigMock).toHaveBeenCalledWith("other");
     expect(setCompanionWindowTitleMock).toHaveBeenLastCalledWith("Avalon: Other");
-    expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("other.png");
-    expect(wrapper.get('[data-testid="avatar"]').element.style.height).toBe("36rem");
-    expect(wrapper.get('[data-testid="avatar"]').element.style.width).toBe("auto");
+    expect(wrapper.get('[data-testid="companion"]').attributes("src")).toBe("other.png");
+    expect(wrapper.get('[data-testid="companion"]').element.style.height).toBe("36rem");
+    expect(wrapper.get('[data-testid="companion"]').element.style.width).toBe("auto");
   });
 
   it("waits for the selected companion before playing a new call greeting", async () => {
@@ -416,7 +416,7 @@ describe("App", () => {
     try {
       await flushPromises();
       changeAgent?.("other");
-      await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+      await wrapper.get('[data-testid="companion-call"]').trigger("click");
       await flushPromises();
       expect(audioMock).not.toHaveBeenCalled();
       finishLoad?.({ name: "Other", companion: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
@@ -438,22 +438,22 @@ describe("App", () => {
     loadCompanionConfigMock.mockResolvedValue({ name: "Other", companion: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
     const wrapper = mount(App);
     await flushPromises();
-    await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+    await wrapper.get('[data-testid="companion-call"]').trigger("click");
     await flushPromises();
     changeAgent?.("other");
     await flushPromises();
     updateState?.({ state: "speaking", backendPending: false });
     await flushPromises();
-    expect(wrapper.get('[data-testid="avatar"]').attributes("data-avatar-state")).toBe("standard");
-    expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("other.png");
+    expect(wrapper.get('[data-testid="companion"]').attributes("data-companion-state")).toBe("standard");
+    expect(wrapper.get('[data-testid="companion"]').attributes("src")).toBe("other.png");
     expect(endAudioCallMock).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
-  it("reloads the avatar configuration after an avatar broker notification", async () => {
-    let onAvatarChanged: (() => void) | undefined;
+  it("reloads the companion configuration after an companion broker notification", async () => {
+    let onCompanionChanged: (() => void) | undefined;
     listenToBrokerEventMock.mockImplementation(async (event, handler) => {
-      if (event === "companion_changed") onAvatarChanged = handler;
+      if (event === "companion_changed") onCompanionChanged = handler;
       return () => {};
     });
     getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: ["Backend ready"] });
@@ -469,11 +469,11 @@ describe("App", () => {
 
     const wrapper = mount(App);
     await flushPromises();
-    onAvatarChanged?.();
+    onCompanionChanged?.();
     await flushPromises();
 
     expect(loadUiConfigMock).toHaveBeenLastCalledWith(true);
-    expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe("second.png");
+    expect(wrapper.get('[data-testid="companion"]').attributes("src")).toBe("second.png");
   });
 
   it("waits for UI config before making authenticated startup requests", async () => {
@@ -554,19 +554,19 @@ describe("App", () => {
     onRuntimeState?.({ state: "listening", backendPending: true });
     await flushPromises();
 
-    expect(wrapper.get('[data-testid="avatar-pending-balloon"]').text())
+    expect(wrapper.get('[data-testid="companion-pending-balloon"]').text())
       .toContain("Denke nach");
-    expect(wrapper.get('[data-testid="avatar"]').attributes("data-avatar-state"))
+    expect(wrapper.get('[data-testid="companion"]').attributes("data-companion-state"))
       .toBe("listening");
-    expect(wrapper.get('[data-testid="avatar"]').attributes("src"))
+    expect(wrapper.get('[data-testid="companion"]').attributes("src"))
       .toBe("listening.png");
-    expect(wrapper.get('[data-testid="avatar"]').attributes("data-avatar-frame"))
+    expect(wrapper.get('[data-testid="companion"]').attributes("data-companion-frame"))
       .toBe("0");
-    expect(wrapper.get('[data-testid="avatar"]').element.style.width)
+    expect(wrapper.get('[data-testid="companion"]').element.style.width)
       .toBe("auto");
 
     await vi.advanceTimersByTimeAsync(1000);
-    expect(wrapper.get('[data-testid="avatar"]').attributes("data-avatar-frame"))
+    expect(wrapper.get('[data-testid="companion"]').attributes("data-companion-frame"))
       .toBe("1");
   });
 
@@ -759,7 +759,7 @@ describe("App", () => {
     expect(wrapper.get('[data-testid="startup-log"]').text()).toContain(
       "Failed to load UI config: UI config request failed with HTTP 500",
     );
-    expect(wrapper.find('[data-testid="avatar"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="companion"]').exists()).toBe(false);
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       "[ui-config] failed to load UI config",
       expect.any(Error),
@@ -768,7 +768,7 @@ describe("App", () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it("opens the chat window when Avatar is double-clicked", async () => {
+  it("opens the chat window when Companion is double-clicked", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "ready",
       logs: ["Backend ready"],
@@ -777,27 +777,27 @@ describe("App", () => {
     const wrapper = mount(App);
     await flushPromises();
 
-    const avatarRegion = wrapper.get('[data-testid="avatar-region"]');
+    const companionRegion = wrapper.get('[data-testid="companion-region"]');
 
-    await avatarRegion.trigger("pointerdown", {
+    await companionRegion.trigger("pointerdown", {
       button: 0,
       clientX: 100,
       clientY: 100,
     });
-    await avatarRegion.trigger("pointerup");
-    await avatarRegion.trigger("pointerdown", {
+    await companionRegion.trigger("pointerup");
+    await companionRegion.trigger("pointerdown", {
       button: 0,
       clientX: 100,
       clientY: 100,
     });
-    await avatarRegion.trigger("pointerup");
-    await avatarRegion.trigger("dblclick");
+    await companionRegion.trigger("pointerup");
+    await companionRegion.trigger("dblclick");
 
     expect(startDraggingMock).not.toHaveBeenCalled();
     expect(showChatWindowMock).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps double-click working after Avatar has been dragged", async () => {
+  it("keeps double-click working after Companion has been dragged", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "ready",
       logs: ["Backend ready"],
@@ -806,9 +806,9 @@ describe("App", () => {
     const wrapper = mount(App);
     await flushPromises();
 
-    const avatarRegion = wrapper.get('[data-testid="avatar-region"]');
+    const companionRegion = wrapper.get('[data-testid="companion-region"]');
 
-    avatarRegion.element.dispatchEvent(
+    companionRegion.element.dispatchEvent(
       new MouseEvent("pointerdown", {
         bubbles: true,
         button: 0,
@@ -816,7 +816,7 @@ describe("App", () => {
         clientY: 100,
       }),
     );
-    avatarRegion.element.dispatchEvent(
+    companionRegion.element.dispatchEvent(
       new MouseEvent("pointermove", {
         bubbles: true,
         buttons: 1,
@@ -828,24 +828,24 @@ describe("App", () => {
 
     expect(startDraggingMock).toHaveBeenCalledTimes(1);
 
-    await avatarRegion.trigger("pointerdown", {
+    await companionRegion.trigger("pointerdown", {
       button: 0,
       clientX: 100,
       clientY: 100,
     });
-    await avatarRegion.trigger("pointerup");
-    await avatarRegion.trigger("pointerdown", {
+    await companionRegion.trigger("pointerup");
+    await companionRegion.trigger("pointerdown", {
       button: 0,
       clientX: 100,
       clientY: 100,
     });
-    await avatarRegion.trigger("pointerup");
-    await avatarRegion.trigger("dblclick");
+    await companionRegion.trigger("pointerup");
+    await companionRegion.trigger("dblclick");
 
     expect(showChatWindowMock).toHaveBeenCalledTimes(1);
   });
 
-  it("rebuilds the Avatar input shape immediately when the WebView already has the target size", async () => {
+  it("rebuilds the Companion input shape immediately when the WebView already has the target size", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "ready",
       logs: ["Backend ready"],
@@ -877,7 +877,7 @@ describe("App", () => {
     try {
       await flushPromises();
 
-      wrapper.get('[data-testid="avatar-stage"]').element.getBoundingClientRect =
+      wrapper.get('[data-testid="companion-stage"]').element.getBoundingClientRect =
         vi.fn(() => ({
           x: 0,
           y: 0,
@@ -890,8 +890,8 @@ describe("App", () => {
           toJSON: () => ({}),
         }));
 
-      const avatar = wrapper.get('[data-testid="avatar"]');
-      avatar.element.getBoundingClientRect = vi.fn(() => ({
+      const companion = wrapper.get('[data-testid="companion"]');
+      companion.element.getBoundingClientRect = vi.fn(() => ({
         x: 10,
         y: 20,
         top: 20,
@@ -903,7 +903,7 @@ describe("App", () => {
         toJSON: () => ({}),
       }));
 
-      await avatar.trigger("load");
+      await companion.trigger("load");
       await flushPromises();
 
       expect(resizeCompanionWindowMock).not.toHaveBeenCalled();
@@ -933,7 +933,7 @@ describe("App", () => {
     }
   });
 
-  it("waits for the WebView resize event before rebuilding the Avatar input shape", async () => {
+  it("waits for the WebView resize event before rebuilding the Companion input shape", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "ready",
       logs: ["Backend ready"],
@@ -953,7 +953,7 @@ describe("App", () => {
     try {
       await flushPromises();
 
-      wrapper.get('[data-testid="avatar-stage"]').element.getBoundingClientRect =
+      wrapper.get('[data-testid="companion-stage"]').element.getBoundingClientRect =
         vi.fn(() => ({
           x: 0,
           y: 0,
@@ -966,8 +966,8 @@ describe("App", () => {
           toJSON: () => ({}),
         }));
 
-      const avatar = wrapper.get('[data-testid="avatar"]');
-      avatar.element.getBoundingClientRect = vi.fn(() => ({
+      const companion = wrapper.get('[data-testid="companion"]');
+      companion.element.getBoundingClientRect = vi.fn(() => ({
         x: 10,
         y: 20,
         top: 20,
@@ -979,7 +979,7 @@ describe("App", () => {
         toJSON: () => ({}),
       }));
 
-      await avatar.trigger("load");
+      await companion.trigger("load");
       await flushPromises();
 
       expect(resizeCompanionWindowMock).toHaveBeenCalledTimes(1);
@@ -1005,7 +1005,7 @@ describe("App", () => {
     }
   });
 
-  it("resizes the Avatar in ten percent steps with Ctrl+ and Ctrl-", async () => {
+  it("resizes the Companion in ten percent steps with Ctrl+ and Ctrl-", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "ready",
       logs: ["Backend ready"],
@@ -1014,10 +1014,10 @@ describe("App", () => {
     const wrapper = mount(App);
     await flushPromises();
 
-    await wrapper.get('[data-testid="avatar"]').trigger("load");
+    await wrapper.get('[data-testid="companion"]').trigger("load");
     await flushPromises();
 
-    const stage = wrapper.get('[data-testid="avatar-stage"]');
+    const stage = wrapper.get('[data-testid="companion-stage"]');
     stage.element.getBoundingClientRect = vi.fn(() => ({
       x: 0,
       y: 0,
@@ -1040,7 +1040,7 @@ describe("App", () => {
     await flushPromises();
 
     expect(
-      wrapper.get('[data-testid="avatar-region"]').attributes("style"),
+      wrapper.get('[data-testid="companion-region"]').attributes("style"),
     ).toContain("26.4rem");
     expect(resizeCompanionWindowMock).toHaveBeenLastCalledWith(576, 696);
 
@@ -1054,12 +1054,12 @@ describe("App", () => {
     await flushPromises();
 
     expect(
-      wrapper.get('[data-testid="avatar-region"]').attributes("style"),
+      wrapper.get('[data-testid="companion-region"]').attributes("style"),
     ).toContain("24rem");
     expect(resizeCompanionWindowMock).toHaveBeenLastCalledWith(576, 696);
   });
 
-  it("limits Avatar keyboard resizing to fifty through one hundred fifty percent", async () => {
+  it("limits Companion keyboard resizing to fifty through one hundred fifty percent", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "ready",
       logs: ["Backend ready"],
@@ -1080,7 +1080,7 @@ describe("App", () => {
     }
 
     expect(
-      wrapper.get('[data-testid="avatar-region"]').attributes("style"),
+      wrapper.get('[data-testid="companion-region"]').attributes("style"),
     ).toContain("12rem");
 
     for (let index = 0; index < 20; index += 1) {
@@ -1095,7 +1095,7 @@ describe("App", () => {
     }
 
     expect(
-      wrapper.get('[data-testid="avatar-region"]').attributes("style"),
+      wrapper.get('[data-testid="companion-region"]').attributes("style"),
     ).toContain("36rem");
   });
 
@@ -1118,7 +1118,7 @@ describe("App", () => {
     expect(exitAvalonMock).toHaveBeenCalledTimes(1);
   });
 
-  it("renders the avatar-owned call button", async () => {
+  it("renders the companion-owned call button", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "ready",
       logs: ["Backend ready"],
@@ -1127,7 +1127,7 @@ describe("App", () => {
     const wrapper = mount(App);
     await flushPromises();
 
-    const callButton = wrapper.get('[data-testid="avatar-call"]');
+    const callButton = wrapper.get('[data-testid="companion-call"]');
 
     expect(callButton.attributes("aria-label")).toBe("Call Agent");
     expect(callButton.attributes("title")).toBe("Call Agent");
@@ -1145,21 +1145,21 @@ describe("App", () => {
     const wrapper = mount(App);
     await flushPromises();
     updateSelection({ agentKey: "other", agentId: 2, modelKey: "qwen", thinkMode: false, ready: true });
-    await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+    await wrapper.get('[data-testid="companion-call"]').trigger("click");
     await flushPromises();
     expect(setLlmMock).not.toHaveBeenCalled();
     expect(startAudioCallMock).toHaveBeenCalledWith(undefined, false, "other", "qwen");
     wrapper.unmount();
   });
 
-  it("shows the connecting state while starting an avatar call", async () => {
+  it("shows the connecting state while starting an companion call", async () => {
     getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
     let resolveCall!: (value: any) => void;
     startAudioCallMock.mockReturnValue(new Promise((resolve) => { resolveCall = resolve; }));
     requestRuntimeWarmUpMock.mockReturnValue(new Promise(() => {}));
     const wrapper = mount(App);
     await flushPromises();
-    const button = wrapper.get('[data-testid="avatar-call"]');
+    const button = wrapper.get('[data-testid="companion-call"]');
     await button.trigger("click");
     expect(button.classes()).toContain("audio-button--connecting");
     expect(button.attributes("title")).toBe("Verbindung wird aufgebaut");
@@ -1197,7 +1197,7 @@ describe("App", () => {
     const wrapper = mount(App);
     try {
       await flushPromises();
-      await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+      await wrapper.get('[data-testid="companion-call"]').trigger("click");
       await flushPromises();
       textStream.enqueue(new TextEncoder().encode('event: chunk\ndata: {"text":"Erster Satz. "}\n\n'));
       await flushPromises();
@@ -1205,7 +1205,7 @@ describe("App", () => {
       audioStream.enqueue(new Uint8Array([0, 0, 0, 1, 42]));
       await flushPromises();
       expect(streamAudioAddMock).toHaveBeenCalledWith(new Uint8Array([42]));
-      const callButton = wrapper.get('[data-testid="avatar-call"]');
+      const callButton = wrapper.get('[data-testid="companion-call"]');
       expect(callButton.classes()).toContain("audio-button--recording");
       expect(callButton.attributes("aria-label")).toBe("Sprachausgabe stoppen");
       expect(callButton.find('[data-testid="speaking-icon"]').exists()).toBe(true);
@@ -1242,9 +1242,9 @@ describe("App", () => {
     await flushPromises();
 
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/chats/42"))).toBe(true);
-    expect(wrapper.get('[data-testid="avatar-call"]').attributes("aria-label")).toBe("Dialog beenden");
-    expect(wrapper.get('[data-testid="avatar-call"]').classes()).toContain("audio-button--recording");
-    expect(wrapper.get('[data-testid="avatar-call"] rect').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="companion-call"]').attributes("aria-label")).toBe("Dialog beenden");
+    expect(wrapper.get('[data-testid="companion-call"]').classes()).toContain("audio-button--recording");
+    expect(wrapper.get('[data-testid="companion-call"] rect').exists()).toBe(true);
     wrapper.unmount();
   });
 
@@ -1262,12 +1262,12 @@ describe("App", () => {
     await flushPromises();
 
     expect(endAudioCallMock).toHaveBeenCalledOnce();
-    expect(wrapper.get('[data-testid="avatar-call"]').attributes("aria-label")).toBe("Call Agent");
+    expect(wrapper.get('[data-testid="companion-call"]').attributes("aria-label")).toBe("Call Agent");
     wrapper.unmount();
     error.mockRestore();
   });
 
-  it("plays the avatar greeting only after runtime warm-up is ready", async () => {
+  it("plays the companion greeting only after runtime warm-up is ready", async () => {
     getBackendSnapshotMock.mockResolvedValue({
       status: "ready",
       logs: ["Backend ready"],
@@ -1298,7 +1298,7 @@ describe("App", () => {
     try {
       await flushPromises();
 
-      await wrapper.get('[data-testid="avatar-call"]').trigger("click");
+      await wrapper.get('[data-testid="companion-call"]').trigger("click");
       await flushPromises();
 
       expect(startAudioCallMock).toHaveBeenCalledTimes(1);
@@ -1341,7 +1341,7 @@ describe("App", () => {
     await flushPromises();
 
     expect(
-      wrapper.get('[data-testid="avatar-region"]').attributes("style"),
+      wrapper.get('[data-testid="companion-region"]').attributes("style"),
     ).toContain("30rem");
   });
 

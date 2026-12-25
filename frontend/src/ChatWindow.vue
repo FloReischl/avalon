@@ -500,7 +500,7 @@ watch(
   ([state, pending]) => {
     void publishCompanionRuntimeState({ state, backendPending: pending })
       .catch((error) => {
-        console.error("[avatar-state] failed to publish runtime state", error);
+        console.error("[companion-state] failed to publish runtime state", error);
       });
   },
   { immediate: true },

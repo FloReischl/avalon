@@ -1,4 +1,4 @@
-"""Configured avatar and portrait asset endpoints."""
+"""Configured companion and portrait asset endpoints."""
 
 import logging
 import mimetypes

@@ -29,14 +29,14 @@ def _absolute_url(request: Request, path: str) -> str:
     return str(request.base_url).rstrip("/") + path
 
 
-def _avatar_asset_url(
+def _companion_asset_url(
     request: Request,
     path: str,
-    avatar_key: str,
+    agent_key: str,
 ) -> str:
     return (
         f"{_absolute_url(request, path)}"
-        f"?agent_key={avatar_key}&v={_UI_ASSET_CACHE_TOKEN}-{avatar_key}"
+        f"?agent_key={agent_key}&v={_UI_ASSET_CACHE_TOKEN}-{agent_key}"
     )
 
 
@@ -58,7 +58,7 @@ async def ui_config(
 ) -> UiConfigResponse:
     """Return only configuration intentionally exposed to the frontend."""
     state = get_avalon_state()
-    avatar = state.get_agent(agent_key) or state.get_agent("default")
+    selected_agent = state.get_agent(agent_key) or state.get_agent("default")
     agent = repository.get_agent_by_key(state.user_config.chat.agent_key)
     if agent is None:
         raise RuntimeError("Configured default chat agent does not exist.")
@@ -70,26 +70,26 @@ async def ui_config(
         defaultAgentKey=state.user_config.chat.agent_key,
         companionZoom=get_user_settings().companion_zoom,
         companion=UiCompanionResponse(
-            greetingAudioUrl=_avatar_asset_url(
+            greetingAudioUrl=_companion_asset_url(
                 request,
                 "/api/v1/assets/companion/greeting",
-                avatar.key,
+                selected_agent.key,
             ),
             standard=UiStandardImageResponse(
-                url=_avatar_asset_url(
+                url=_companion_asset_url(
                     request,
                     "/api/v1/assets/companion/images/standard",
-                    avatar.key,
+                    selected_agent.key,
                 ),
             ),
             animations=[
                 UiAnimationResponse(
                     key=animation.key,
                     category=animation.category,
-                    spriteSetUrl=_avatar_asset_url(
+                    spriteSetUrl=_companion_asset_url(
                         request,
                         f"/api/v1/assets/companion/images/{animation.key}",
-                        avatar.key,
+                        selected_agent.key,
                     ),
                     sprites=[
                         UiSpriteRegionResponse(
@@ -101,7 +101,7 @@ async def ui_config(
                         for sprite in animation.sprites
                     ],
                 )
-                for animation in avatar.images.animations
+                for animation in selected_agent.images.animations
             ],
         ),
     )

@@ -85,7 +85,7 @@
         "type": "object"
       },
       "AudioCallStartRequest": {
-        "description": "Start Avalon's one avatar audio call, optionally bound to a chat.",
+        "description": "Start Avalon's one companion audio call, optionally bound to a chat.",
         "properties": {
           "chat_id": {
             "anyOf": [
@@ -115,7 +115,7 @@
         "type": "object"
       },
       "AudioCallStatusResponse": {
-        "description": "Frontend-visible state of Avalon's one avatar audio call.",
+        "description": "Frontend-visible state of Avalon's one companion audio call.",
         "properties": {
           "active": {
             "title": "Active",
@@ -2155,7 +2155,7 @@
     },
     "/api/v1/audio/call/speech/consume": {
       "post": {
-        "description": "Return and clear one assistant response reserved for avatar TTS.",
+        "description": "Return and clear one assistant response reserved for companion TTS.",
         "operationId": "consume_audio_call_speech_api_v1_audio_call_speech_consume_post",
         "responses": {
           "200": {
@@ -2252,7 +2252,7 @@
     },
     "/api/v1/audio/call/turn/complete": {
       "post": {
-        "description": "Mark the active avatar call turn complete after local TTS playback.",
+        "description": "Mark the active companion call turn complete after local TTS playback.",
         "operationId": "complete_audio_call_turn_api_v1_audio_call_turn_complete_post",
         "responses": {
           "200": {

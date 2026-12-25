@@ -370,7 +370,7 @@ Operation ID: `end_audio_call_api_v1_audio_call_end_post`
 
 Consume Audio Call Speech
 
-Return and clear one assistant response reserved for avatar TTS.
+Return and clear one assistant response reserved for companion TTS.
 
 Operation ID: `consume_audio_call_speech_api_v1_audio_call_speech_consume_post`
 
@@ -481,7 +481,7 @@ Operation ID: `get_audio_call_status_api_v1_audio_call_status_get`
 
 Complete Audio Call Turn
 
-Mark the active avatar call turn complete after local TTS playback.
+Mark the active companion call turn complete after local TTS playback.
 
 Operation ID: `complete_audio_call_turn_api_v1_audio_call_turn_complete_post`
 
@@ -2616,11 +2616,11 @@ Metadata for one immutable attachment exposed to the UI.
 
 ### `AudioCallStartRequest`
 
-Start Avalon's one avatar audio call, optionally bound to a chat.
+Start Avalon's one companion audio call, optionally bound to a chat.
 
 ```json
 {
-  "description": "Start Avalon's one avatar audio call, optionally bound to a chat.",
+  "description": "Start Avalon's one companion audio call, optionally bound to a chat.",
   "properties": {
     "chat_id": {
       "anyOf": [
@@ -2653,11 +2653,11 @@ Start Avalon's one avatar audio call, optionally bound to a chat.
 
 ### `AudioCallStatusResponse`
 
-Frontend-visible state of Avalon's one avatar audio call.
+Frontend-visible state of Avalon's one companion audio call.
 
 ```json
 {
-  "description": "Frontend-visible state of Avalon's one avatar audio call.",
+  "description": "Frontend-visible state of Avalon's one companion audio call.",
   "properties": {
     "active": {
       "title": "Active",

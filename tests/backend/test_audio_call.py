@@ -57,7 +57,7 @@ def test_audio_call_end_clears_everything() -> None:
     assert state.end() == state.get_status().__class__(False, None, False)
 
 
-def test_audio_call_queues_one_text_response_until_avatar_consumes_it() -> None:
+def test_audio_call_queues_one_text_response_until_companion_consumes_it() -> None:
     state = AudioCallState()
     state.start(42)
     state.set_turn_active(True)

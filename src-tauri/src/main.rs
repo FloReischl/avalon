@@ -46,7 +46,7 @@ fn resize_companion_window(
     height: f64,
 ) -> Result<(), String> {
     if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
-        return Err("Avatar window size must be finite and positive".to_string());
+        return Err("Companion window size must be finite and positive".to_string());
     }
 
     window

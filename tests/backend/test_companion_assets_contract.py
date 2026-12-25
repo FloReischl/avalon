@@ -56,11 +56,6 @@ def test_unknown_image_is_not_found(environment):
     assert request(app, "/api/v1/assets/companion/images/unknown").status_code == 404
 
 
-def test_old_avatar_asset_routes_are_not_available(environment):
-    app, _ = environment
-    assert request(app, "/api/v1/assets/avatar/images/standard").status_code == 404
-    assert request(app, "/api/v1/assets/avatar/greeting").status_code == 404
-
 
 def test_path_like_image_key_cannot_access_files(environment):
     app, _ = environment

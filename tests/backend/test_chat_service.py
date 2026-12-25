@@ -282,16 +282,16 @@ async def test_command_turn_persists_request_and_response_without_runtime(
 async def test_unknown_slash_command_is_processed_by_runtime(service) -> None:
     chat_service, repository, runtime = service
 
-    turn = chat_service.start_turn(None, "/avatar foo test")
+    turn = chat_service.start_turn(None, "/unknown foo test")
     chunks = [chunk async for chunk in chat_service.stream_response(turn)]
 
     assert chunks == ["Hallo ", "Flo"]
     assert len(runtime.calls) == 1
-    assert_runtime_context(runtime.calls[0], [{"role": "user", "content": "/avatar foo test"}])
+    assert_runtime_context(runtime.calls[0], [{"role": "user", "content": "/unknown foo test"}])
 
     messages = repository.get_messages(turn.chat_id)
     assert [(message.role, message.content) for message in messages] == [
-        ("user", "/avatar foo test"),
+        ("user", "/unknown foo test"),
         ("assistant", "Hallo Flo"),
     ]
 
@@ -300,16 +300,16 @@ async def test_unknown_slash_command_is_processed_by_runtime(service) -> None:
 async def test_incomplete_slash_command_is_processed_by_runtime(service) -> None:
     chat_service, repository, runtime = service
 
-    turn = chat_service.start_turn(None, "/avatar")
+    turn = chat_service.start_turn(None, "/unknown")
     chunks = [chunk async for chunk in chat_service.stream_response(turn)]
 
     assert chunks == ["Hallo ", "Flo"]
     assert len(runtime.calls) == 1
-    assert_runtime_context(runtime.calls[0], [{"role": "user", "content": "/avatar"}])
+    assert_runtime_context(runtime.calls[0], [{"role": "user", "content": "/unknown"}])
 
     messages = repository.get_messages(turn.chat_id)
     assert [(message.role, message.content) for message in messages] == [
-        ("user", "/avatar"),
+        ("user", "/unknown"),
         ("assistant", "Hallo Flo"),
     ]
 

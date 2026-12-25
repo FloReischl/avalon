@@ -57,11 +57,11 @@ def test_ui_config_uses_requested_agent_and_exposes_only_ui_data(application):
             assert "private persona" not in responses[0].text
             assert "private instructions" not in responses[0].text
             for config, key in ((default, "default"), (other, "other"), (missing, "default")):
-                avatar = config["companion"]
-                urls = [avatar["standard"]["url"], avatar["greetingAudioUrl"]] + [a["spriteSetUrl"] for a in avatar["animations"]]
+                companion = config["companion"]
+                urls = [companion["standard"]["url"], companion["greetingAudioUrl"]] + [a["spriteSetUrl"] for a in companion["animations"]]
                 for url in urls:
                     assert parse_qs(urlsplit(url).query)["agent_key"] == [key]
-                assert any(a["category"] == "custom" for a in avatar["animations"])
+                assert any(a["category"] == "custom" for a in companion["animations"])
             assert default["companion"]["standard"]["url"] == missing["companion"]["standard"]["url"]
             assert default["companion"]["standard"]["url"] != other["companion"]["standard"]["url"]
     asyncio.run(verify())

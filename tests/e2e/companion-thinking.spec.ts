@@ -1,7 +1,7 @@
 import { expect, test } from "../../frontend/node_modules/@playwright/test";
 
-const standardImage = "data/blueprints/user.flo/avatars/standard/standard.png";
-const thinkingImage = "data/blueprints/user.flo/avatars/standard/thinking.png";
+const standardImage = "deploy/blueprints/user/agents/frieda/default.png";
+const thinkingImage = "deploy/blueprints/user/agents/frieda/thinking.png";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
       },
       __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
       __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: "main" } },
         transformCallback(callback: (event: unknown) => void) {
           const callbackId = nextCallbackId++;
           callbacks.set(callbackId, callback);
@@ -26,6 +27,9 @@ test.beforeEach(async ({ page }) => {
           callbacks.delete(callbackId);
         },
         async invoke(command: string, args: Record<string, unknown>) {
+          if (command === "get_backend_url") {
+            return window.location.origin;
+          }
           if (command === "get_backend_snapshot") {
             return { status: "ready", logs: [] };
           }
@@ -47,14 +51,15 @@ test.beforeEach(async ({ page }) => {
       body: JSON.stringify({
         name: "Frieda",
         agentBearerToken: "test-token",
+        defaultAgentKey: "default",
         companionZoom: 1,
         companion: {
           greetingAudioUrl: "/greeting.wav",
-          standard: { key: "standard", url: "/avatar/standard.png" },
+          standard: { key: "standard", url: "/companion/standard.png" },
           animations: [{
             key: "thinking",
             category: "state",
-            spriteSetUrl: "/avatar/thinking.png",
+            spriteSetUrl: "/companion/thinking.png",
             sprites: [
               { x: 77, y: 6, width: 213, height: 590 },
               { x: 411, y: 7, width: 215, height: 587 },
@@ -67,8 +72,8 @@ test.beforeEach(async ({ page }) => {
       }),
     });
   });
-  await page.route("**/avatar/standard.png", (route) => route.fulfill({ path: standardImage }));
-  await page.route("**/avatar/thinking.png", async (route) => {
+  await page.route("**/companion/standard.png", (route) => route.fulfill({ path: standardImage }));
+  await page.route("**/companion/thinking.png", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     await route.fulfill({ path: thinkingImage });
   });
@@ -76,9 +81,9 @@ test.beforeEach(async ({ page }) => {
 
 test("first and second thinking transitions render only decoded thinking sprite data", async ({ page }) => {
   await page.goto("/");
-  const avatar = page.getByTestId("avatar");
-  await expect(avatar).toHaveJSProperty("naturalWidth", 408);
-  const decodedImage = () => avatar.evaluate((image) => {
+  const companion = page.getByTestId("companion");
+  await expect(companion).toHaveJSProperty("naturalWidth", 408);
+  const decodedImage = () => companion.evaluate((image) => {
     const canvas = document.createElement("canvas");
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
@@ -99,19 +104,19 @@ test("first and second thinking transitions render only decoded thinking sprite 
       (window as Window & { __emitTauriEvent(event: string, payload: unknown): void })
         .__emitTauriEvent("companion-runtime-state", { state: "thinking", backendPending: true });
     });
-    await expect(avatar).toHaveAttribute("data-avatar-state", "thinking");
+    await expect(companion).toHaveAttribute("data-companion-state", "thinking");
     // `naturalWidth` becomes non-zero only after the browser has decoded the
     // newly selected source, so it is the observable image-load boundary.
-    await expect(avatar).toHaveJSProperty("naturalWidth", 1800);
-    await expect(avatar).toHaveAttribute("data-avatar-frame", "0");
-    await expect(avatar).toHaveCSS("transform", "matrix(1, 0, 0, 1, -77, -6)");
+    await expect(companion).toHaveJSProperty("naturalWidth", 1800);
+    await expect(companion).toHaveAttribute("data-companion-frame", "0");
+    await expect(companion).toHaveCSS("transform", "matrix(1, 0, 0, 1, -77, -6)");
     thinkingLoads.push(await decodedImage());
 
     await page.evaluate(() => {
       (window as Window & { __emitTauriEvent(event: string, payload: unknown): void })
         .__emitTauriEvent("companion-runtime-state", { state: "standard", backendPending: false });
     });
-    await expect(avatar).toHaveAttribute("data-avatar-state", "standard");
+    await expect(companion).toHaveAttribute("data-companion-state", "standard");
   }
 
   expect(standardData).toEqual({ width: 408, height: 612, checksum: expect.any(Number) });

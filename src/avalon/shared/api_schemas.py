@@ -348,7 +348,7 @@ class AudioResponseRequest(BaseModel):
 
 
 class AudioCallStartRequest(BaseModel):
-    """Start Avalon's one avatar audio call, optionally bound to a chat."""
+    """Start Avalon's one companion audio call, optionally bound to a chat."""
 
     chat_id: int | None = Field(default=None, gt=0)
     agent_key: str = "default"
@@ -357,7 +357,7 @@ class AudioCallStartRequest(BaseModel):
 
 
 class AudioCallStatusResponse(BaseModel):
-    """Frontend-visible state of Avalon's one avatar audio call."""
+    """Frontend-visible state of Avalon's one companion audio call."""
 
     active: bool
     chat_id: int | None

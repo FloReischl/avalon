@@ -81,7 +81,7 @@ body {
   z-index: 2;
 }
 
-.avatar-stage {
+.companion-stage {
   position: absolute;
   right: 1.5rem;
   bottom: 1.5rem;
@@ -93,17 +93,17 @@ body {
   width: max-content;
 }
 
-.avatar-region {
+.companion-region {
   display: block;
   cursor: grab;
   touch-action: none;
 }
 
-.avatar-region:active {
+.companion-region:active {
   cursor: grabbing;
 }
 
-.avatar {
+.companion {
   display: block;
   width: 100%;
   height: auto;
@@ -111,11 +111,11 @@ body {
   -webkit-user-drag: none;
 }
 
-.avatar-balloon { display: flex; gap: .45rem; align-items: center; padding: .4rem .7rem; border-radius: 1rem; color: #f5f7fa; background: rgba(12, 13, 16, .82); }
+.companion-balloon { display: flex; gap: .45rem; align-items: center; padding: .4rem .7rem; border-radius: 1rem; color: #f5f7fa; background: rgba(12, 13, 16, .82); }
 .workflow-decorator { margin-top: .5rem; padding: .55rem .7rem; border-left: 3px solid #6f9fff; border-radius: .25rem; color: #888888; background: rgba(46, 83, 145, .22); font-size: .88rem; }
 .workflow-decorator ul { margin: .35rem 0 0; padding-left: 1.15rem; }
-.avatar-spinner { width: .85rem; height: .85rem; border: 2px solid rgba(245, 247, 250, .35); border-top-color: #f5f7fa; border-radius: 50%; animation: avatar-spin .8s linear infinite; }
-@keyframes avatar-spin { to { transform: rotate(360deg); } }
+.companion-spinner { width: .85rem; height: .85rem; border: 2px solid rgba(245, 247, 250, .35); border-top-color: #f5f7fa; border-radius: 50%; animation: companion-spin .8s linear infinite; }
+@keyframes companion-spin { to { transform: rotate(360deg); } }
 
 .audio-control {
   display: flex;
@@ -124,7 +124,7 @@ body {
   gap: 0.2rem;
 }
 
-.avatar-control-buttons {
+.companion-control-buttons {
   display: flex;
   align-items: center;
   justify-content: center;

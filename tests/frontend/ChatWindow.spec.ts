@@ -435,7 +435,7 @@ describe("ChatWindow", () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it("uses the configured avatar name for assistant messages", async () => {
+  it("uses the configured companion name for assistant messages", async () => {
     loadUiConfigMock.mockResolvedValue({
       name: "Konfig-Frieda",
       companion: {
@@ -539,7 +539,7 @@ describe("ChatWindow", () => {
       {
         id: 42,
         agent_id: 1,
-        title: "Avatar Chat",
+        title: "Companion Chat",
         pinned: false,
         created_at: "2026-09-11T18:00:00",
       },
@@ -550,7 +550,7 @@ describe("ChatWindow", () => {
 
     expect(getChatsMock).toHaveBeenCalledTimes(2);
     expect(wrapper.get('[data-testid="chat-42"]').text()).toContain(
-      "Avatar Chat",
+      "Companion Chat",
     );
   });
 
@@ -846,7 +846,7 @@ describe("ChatWindow", () => {
     expect(wrapper.get('[data-testid="send-chat"]').attributes("disabled")).toBeUndefined();
   });
 
-  it("preserves audio recording outside avatar call ownership", () => {
+  it("preserves audio recording outside companion call ownership", () => {
     expect(true).toBe(true);
   });
 

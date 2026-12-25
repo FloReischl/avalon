@@ -7,7 +7,7 @@ export type UiSpriteRegion = {
   height: number;
 };
 
-export type UiAvatarAnimation = {
+export type UiCompanionAnimation = {
   key: string;
   category: string;
   spriteSetUrl: string;
@@ -25,7 +25,7 @@ export type UiConfig = {
       key: "standard";
       url: string;
     };
-    animations: UiAvatarAnimation[];
+    animations: UiCompanionAnimation[];
   };
 };
 

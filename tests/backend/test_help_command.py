@@ -121,7 +121,7 @@ async def test_help_handles_an_empty_registry():
 
 @pytest.mark.asyncio
 async def test_factory_registers_help_for_the_normal_command_path():
-    state = SimpleNamespace(avatars=(), llms=())
+    state = SimpleNamespace(llms=())
     registry = build_command_registry(state)  # type: ignore[arg-type]
     request = parse_command("/help llm")
 

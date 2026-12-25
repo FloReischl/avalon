@@ -132,7 +132,6 @@ async def test_start_failure_appends_clear_system_progress(monkeypatch, reposito
     monkeypatch.setattr(
         "avalon.backend.services.workflows.get_avalon_state",
         lambda: SimpleNamespace(
-            current_avatar=SimpleNamespace(persona="Test", instructions="Test"),
             get_agent=lambda key: (
                 SimpleNamespace(key="default", persona="Test", instructions="Test")
                 if key == "default"

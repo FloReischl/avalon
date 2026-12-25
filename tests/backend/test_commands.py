@@ -28,8 +28,8 @@ class StubCommand:
 
 
 def test_parse_command_returns_first_identifier_and_remaining_text():
-    assert parse_command("/avatar set standard") == CommandRequest(
-        key="avatar",
+    assert parse_command("/unknown set standard") == CommandRequest(
+        key="unknown",
         payload="set standard",
     )
 
@@ -49,8 +49,8 @@ def test_parse_command_ignores_leading_and_duplicate_separator_whitespace():
 
 
 def test_parse_command_is_case_insensitive():
-    assert parse_command("/AvAtAr SeT standard") == CommandRequest(
-        key="AvAtAr",
+    assert parse_command("/UnKnOwN SeT standard") == CommandRequest(
+        key="UnKnOwN",
         payload="SeT standard",
     )
 
@@ -63,11 +63,11 @@ def test_parse_command_accepts_identifier_characters():
 
 
 def test_parse_command_rejects_non_slash_prefix():
-    assert parse_command("avatar set standard") is None
+    assert parse_command("unknown set standard") is None
 
 
 def test_parse_command_rejects_invalid_first_identifier():
-    assert parse_command("/avatar! set standard") is None
+    assert parse_command("/unknown! set standard") is None
 
 
 def test_registry_matches_single_part_key():

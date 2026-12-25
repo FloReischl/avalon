@@ -26,14 +26,13 @@ def workflow_config(path: Path = WORKFLOW_FILE) -> WorkflowsConfig:
 
 
 @pytest.fixture(autouse=True)
-def configured_avatar_state(monkeypatch: pytest.MonkeyPatch) -> None:
+def configured_agent_state(monkeypatch: pytest.MonkeyPatch) -> None:
     agent = SimpleNamespace(
         key="default", persona="Test Persona", instructions="Test Instructions"
     )
     monkeypatch.setattr(
         "avalon.backend.services.workflows.get_avalon_state",
         lambda: SimpleNamespace(
-            current_avatar=agent,
             get_agent=lambda key: agent if key == "default" else None,
         ),
     )
