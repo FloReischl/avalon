@@ -57,15 +57,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │       ├── assets
 │   │       │   └── unknown-portrait.png
 │   │       ├── avalon.sqlite
-│   │       ├── avatars
-│   │       │   └── frieda
-│   │       │       ├── bend-forward.png
-│   │       │       ├── default.png
-│   │       │       ├── greeting.wav
-│   │       │       ├── listening.png
-│   │       │       ├── speaking.png
-│   │       │       └── thinking.png
-│   │       ├── avatars.yaml
 │   │       ├── config.yaml
 │   │       ├── models.yaml
 │   │       ├── user
@@ -114,7 +105,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   ├── 04-web-search.md
 │       │   └── 05-auth-model.md
 │       └── scree-mocks
-│           └── avatar-with-chat.odp
+│           └── companion-with-chat.odp
 ├── frontend
 │   ├── index.html
 │   ├── package.json
@@ -142,7 +133,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   │   ├── agents.ts
 │   │   │   ├── appLifecycle.ts
 │   │   │   ├── audioCallBinding.ts
-│   │   │   ├── avatarState.ts
+│   │   │   ├── companionState.ts
 │   │   │   ├── backendLifecycle.ts
 │   │   │   ├── backend.ts
 │   │   │   ├── chatExport.ts
@@ -388,7 +379,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │       │   │   ├── audio_call.py
 │       │   │   ├── audio_creation.py
 │       │   │   ├── audio_text_chat.py
-│       │   │   ├── avatar_events.py
+│       │   │   ├── companion_events.py
 │       │   │   ├── chat_events.py
 │       │   │   ├── chat_embeddings.py
 │       │   │   ├── chat_operations.py
@@ -520,9 +511,9 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── test_avalon_api_client.py
 │   │   ├── test_avalon_client.py
 │   │   ├── test_avalon_mcp_client.py
-│   │   ├── test_avatar_assets_contract.py
-│   │   ├── test_avatar_command.py
-│   │   ├── test_avatars_config.py
+│   │   ├── test_companion_assets_contract.py
+│   │   ├── test_companion_command.py
+│   │   ├── test_companions_config.py
 │   │   ├── test_chat_contract.py
 │   │   ├── test_chat_embeddings.py
 │   │   ├── test_chat_permission_reconcile.py
@@ -605,7 +596,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 │   │   ├── long-text.txt
 │   │   └── long-text.wav
 │   ├── e2e
-│   │   └── avatar-thinking.spec.ts
+│   │   └── companion-thinking.spec.ts
 │   ├── frontend
 │   │   ├── agents.spec.ts
 │   │   ├── App.spec.ts
@@ -655,21 +646,21 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 ## System
 
 - **Ziel:** lokaler Desktop-Companion mit Text-Chat, lokalem Speech-to-Text und lokalem TTS.
-- **Desktop:** Tauri; transparente Avatar-Shell plus normale Chat-Window; Vue in Tauri-Webviews, Python-Backend als eigener, von Tauri gestarteter/überwachter/beendeter Prozess.
-- **Frontend:** Vue 3, TypeScript, Vite in `frontend`; Roots: Avatar `frontend/src/App.vue`, Chat `frontend/src/ChatWindow.vue`; HTTP zum Backend.
+- **Desktop:** Tauri; transparente companion-Shell plus normale Chat-Window; Vue in Tauri-Webviews, Python-Backend als eigener, von Tauri gestarteter/überwachter/beendeter Prozess.
+- **Frontend:** Vue 3, TypeScript, Vite in `frontend`; Roots: companion `frontend/src/App.vue`, Chat `frontend/src/ChatWindow.vue`; HTTP zum Backend.
 - **Backend:** Python, FastAPI, MCP Python SDK v2 in `backend/app`; API, MCP, Application, SQLite-Persistenz, Runtime-Adapter, Audio, TTS, Konfiguration.
-- **Transport:** loopback-only `192.168.178.60:8095`, JSON, request-scoped SSE für Chat/Audio und ein zentraler langlebiger Notification-SSE `GET /api/v1/events`; API `/api/v1`, MCP `/mcp`. Der Avatar hält die einzige langlebige Frontend-EventSource und verteilt Notifications über Tauri Events an die Webviews. Fachliche API- und MCP-Requests tragen einen lokalen, unsigned Bearer-Token des jeweils wirksamen Agents zur Identifikation; `/health`, UI-Bootstrap einschließlich agent-spezifischer Token-Ausgabe, globale Invalidation-SSE sowie direkt geladene Avatar-/Attachment-Ressourcen sind explizit tokenfrei.
+- **Transport:** loopback-only `192.168.178.60:8095`, JSON, request-scoped SSE für Chat/Audio und ein zentraler langlebiger Notification-SSE `GET /api/v1/events`; API `/api/v1`, MCP `/mcp`. Der companion hält die einzige langlebige Frontend-EventSource und verteilt Notifications über Tauri Events an die Webviews. Fachliche API- und MCP-Requests tragen einen lokalen, unsigned Bearer-Token des jeweils wirksamen Agents zur Identifikation; `/health`, UI-Bootstrap einschließlich agent-spezifischer Token-Ausgabe, globale Invalidation-SSE sowie direkt geladene companion-/Attachment-Ressourcen sind explizit tokenfrei.
 - **MCP-Fähigkeiten:** `music.play_tracks`, `web.serp_search`, `web.httpx_fetch`, `web.ai_search`, `web.ai_fetch`, `news.ai_search`, `news.ai_fetch`, `workflow.execute`, `content.create-audio`, `file.copy`, `mail.set_provider`, `mail.get_provider_stats`, `mail.get_messages`, `mail.get_messages_by_thread`, `mail.get_mail`, `mail.get_attachment`, `mail.get_categories`, `mail.create_categories`, `mail.set_categories`, `mail.set_categories_batch`, `mail.unset_categories`.
 - **Authorization:** Agents sind die Authorization-Subjects; `permission_sets` begrenzen ihre möglichen Rechte, konkrete Grants werden persistent gespeichert. Capability-Aufrufe laufen über `PermissionGuard`; fehlende Grants können einen Human-in-the-loop-Request erzeugen, ohne Authorization-Details dem LLM offenzulegen.
 
 ### Desktop- und Fensterverhalten
 
-- `main`: Avatar, always-on-top, transparent, ohne Dekoration; Schließen beendet die App.
+- `main`: companion, always-on-top, transparent, ohne Dekoration; Schließen beendet die App.
 - `chat`: initial verborgen, resizable, mit Dekoration; Schließen versteckt Webview-State nur. Nativer Fenstertitel ist bei transientem Chat `New Chat - Avalon` und folgt bei persistierten Chats dem selektierten Chat-Titel (`<title> - Avalon`).
-- `management`: generisches Management-Window mit Tabs `Permissions`, `Confirmations`, `Logs` und `Tasks`. Permission-Ansicht unterstützt reaktive Authorization-Requests und proaktive Grant-Verwaltung; Workflow-Confirmations erlauben tabellarische Human-in-the-loop-Prüfung mit Edit/Validierung sowie Approve/Reject je Row. Beide verwenden das Avalon-eigene generische AG-Grid-Modell. Pending-State wird über den zentralen SSE-Broker und Tauri Events invalidiert und im bestehenden Avatar-Pending-Ballon aggregiert.
+- `management`: generisches Management-Window mit Tabs `Permissions`, `Confirmations`, `Logs` und `Tasks`. Permission-Ansicht unterstützt reaktive Authorization-Requests und proaktive Grant-Verwaltung; Workflow-Confirmations erlauben tabellarische Human-in-the-loop-Prüfung mit Edit/Validierung sowie Approve/Reject je Row. Beide verwenden das Avalon-eigene generische AG-Grid-Modell. Pending-State wird über den zentralen SSE-Broker und Tauri Events invalidiert und im bestehenden companion-Pending-Ballon aggregiert.
 
-- Avatar-Doppelklick zeigt/fokussiert vorhandenes Chatfenster. Geometrie-Persistenz nicht implementiert.
-- Chat-Laufzeitstatus geht über Tauri-Events an Avatar-Webview.
+- companion-Doppelklick zeigt/fokussiert vorhandenes Chatfenster. Geometrie-Persistenz nicht implementiert.
+- Chat-Laufzeitstatus geht über Tauri-Events an companion-Webview.
 - X11: native SHAPE-Inputregionen aus PNG-Alpha; beide Fenster erhalten das Avalon-Icon. Cinnamon/X11-Identität über Desktop-Entry mit `StartupWMClass=Avalon`.
 
 ## Gespräche und Kontext
@@ -709,7 +700,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Grants können zusätzlich proaktiv über den `Permissions`-Tab des Confirmation-Windows eines Chats verwaltet werden. Maßgeblich ist der effektive Agent des Chats. Permissions sind als Rows selektierbar; `Approve` und `Revoke` wirken gesammelt auf die Selektion. `duration` verwendet beim Approve die gemeinsame Expiry, `permanent` ignoriert sie und zeigt keine Expiry; Revoke ohne vorhandenen Grant ist ein No-op. Abgelaufene Duration-Grants gelten als nicht vorhanden. Neue Duration-Grants verwenden `default_expiry` des `permission_set` zur Initialisierung der konkreten Ablaufzeit. `range` kann ohne Capability-Request nicht proaktiv erzeugt werden; bestehende aktive Range-Grants werden nur read-only angezeigt.
 
 - Kein `permission_set` → `PermissionDenied` ohne Dialog. Benutzer-Abbruch → `AbortException`; Timeout → `AuthorizationTimeout`. Abort beendet die aktuelle Agent-/Tool-Operation.
-- `GET /api/v1/authorization-requests` liefert die globale Pending-Inbox; Confirm/Abort entscheiden Requests. `GET /api/v1/events` bündelt Invalidierungen der Authorization-Requests, Workflow-Confirmations und Workflow-Executions. Nur der Avatar hält diese SSE-Verbindung dauerhaft, verteilt die drei unveränderten Eventtypen über Tauri an die Webviews und invalidiert alle Bereiche beim Start sowie nach Reconnect. Confirmation-Window lädt initial und nach Tauri-Event; bei noch nicht sichtbarem Request pollt es höchstens 5 s in 500-ms-Abständen und stoppt sobald ein Request sichtbar ist.
+- `GET /api/v1/authorization-requests` liefert die globale Pending-Inbox; Confirm/Abort entscheiden Requests. `GET /api/v1/events` bündelt Invalidierungen der Authorization-Requests, Workflow-Confirmations und Workflow-Executions. Nur der companion hält diese SSE-Verbindung dauerhaft, verteilt die drei unveränderten Eventtypen über Tauri an die Webviews und invalidiert alle Bereiche beim Start sowie nach Reconnect. Confirmation-Window lädt initial und nach Tauri-Event; bei noch nicht sichtbarem Request pollt es höchstens 5 s in 500-ms-Abständen und stoppt sobald ein Request sichtbar ist.
 - Das Confirmation-Window unterstützt zwei Permission-Modi: reaktiv für offene Authorization-Requests unter dem Default-/UI-Agent und proaktiv für die Grants eines konkreten Chats unter dessen effektivem Agent. Das Chat-Kontextmenü öffnet den proaktiven Modus über `Permissions`; der separate Confirmation-Webview initialisiert den für seinen Modus erforderlichen Bearer selbst. Das generische Confirmation-Grid-Modell ist vom AG-Grid-Renderer getrennt; AG-Grid-Typen bleiben Frontend-Implementierungsdetail.
 - Workflow-Confirmations sind eine Workflow-Runtime-Funktion, keine MCP-Capability und kein Permission-Grant. Ein Workflow übergibt Schema und Rows und blockiert bis Confirm oder Cancel; die Execution bleibt dabei `running`. Der prozesslokale Confirmation-Manager ergänzt jede Row um `avalon_confirmation=unconfirmed`; Confirm liefert die vollständigen, ggf. editierten Rows mit `approved|rejected` zurück, Cancel wird als eigener Fehler an den Workflow gemeldet. Kein Timeout, keine Persistenz/Recovery und keine Queue für mehrere Confirmations. Die lokale Human-UI darf Confirmations agentübergreifend lesen/entscheiden, benötigt aber weiterhin einen gültigen Avalon-Agent-Bearer; Runtime-Aufrufe des Workflows bleiben an Parent-Agent und Execution gebunden.
 
@@ -718,13 +709,13 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 - Capture Python-Backend via `PipeWireRecorder`/`pw-record`; PTT und Dialog teilen Recorder und laufen nicht parallel. Kein hartes Aufnahmelimit.
 - PTT: Chatfenster gedrückt → `POST /audio/recording/start` → release `POST /audio/recording/stop` mit Client-Kontext/optional `chat_id`; Capture startet sofort, Whisper-Warm-up parallel.
-- Dialog: Avatar Call besitzt den kontinuierlichen Modus; Chat Call delegiert mit selektierter `chat_id`. `POST /audio/dialog/turn`; wartet vor Sprache unbegrenzt, RMS startet den Turn, konfigurierter Stillezeitraum beendet ihn.
+- Dialog: companion Call besitzt den kontinuierlichen Modus; Chat Call delegiert mit selektierter `chat_id`. `POST /audio/dialog/turn`; wartet vor Sprache unbegrenzt, RMS startet den Turn, konfigurierter Stillezeitraum beendet ihn.
 - STT ist unabhängig vom `ModelRuntime`: `faster-whisper` `small`, CPU-only/int8, fest `de`, `beam_size=5`. PCM wird während Capture in 10-s-Fenstern mit 2-s-Overlap/8-s-Step transkribiert; nur ein Whisper-Inference gleichzeitig. Finaler Tail nur für noch nicht vollständig abgedecktes Audio; Transkripte deterministisch über exakten normalisierten Wort-Overlap zusammenführen.
 - Nach Recording-Ende dürfen ausstehende STT-Arbeiten maximal 30 s den Turn aufhalten. STT-Fehler, Timeout oder leeres Endtranskript beenden den Turn ohne LLM-Aufruf. Bereits laufende blockierende Whisper-Inference darf im Worker auslaufen und hält bis dahin Single-Flight, ohne den fehlgeschlagenen Turn weiter zu blockieren.
-- Erfolgsfluss: Capture → STT → User-Message persistieren → `ModelRuntime.generate_text_stream`. Parallel: `DialogTextSegments` (Satz-/Zeilenumbruch + Rest) → `DialogSpeech` (serielle `POST /api/v1/tts/streaming`) → `StreamingAudio` (Web Audio, 80 ms Startpuffer). `playback_id`-Freigabe via `notifyTtsPlaybackEnded`. `onWaiting` steuert Avatar-Denk-/Sprechzustand. `stop()` bricht TTS/Playback ab (LLM läuft weiter); `discardPending()` verwirft ungestartete Abschnitte bei Textstream-Fehler. Kein Audio an LLM-Adapter.
+- Erfolgsfluss: Capture → STT → User-Message persistieren → `ModelRuntime.generate_text_stream`. Parallel: `DialogTextSegments` (Satz-/Zeilenumbruch + Rest) → `DialogSpeech` (serielle `POST /api/v1/tts/streaming`) → `StreamingAudio` (Web Audio, 80 ms Startpuffer). `playback_id`-Freigabe via `notifyTtsPlaybackEnded`. `onWaiting` steuert companion-Denk-/Sprechzustand. `stop()` bricht TTS/Playback ab (LLM läuft weiter); `discardPending()` verwirft ungestartete Abschnitte bei Textstream-Fehler. Kein Audio an LLM-Adapter.
 - Whisper lazy-load; Idle-Unload nach 10 min ohne STT-Nutzung, solange kein Audio-Call aktiv ist. Aktiver Audio-Call hält Whisper resident. Call-Readiness verlangt LLM- und Whisper-Warm-up; erst danach `greeting_audio`.
-- Avatar-Call ohne Chat bindet beim ersten erfolgreichen Sprachturn einen Chat; Bindung bleibt bis Call-Ende. Nach Read-Aloud startet Listener erneut, Ende nur explizit am Avatar.
-- Während Modell/TTS keine Audio-Barge-in. Stop von Antwort-Audio bricht Modell nicht ab; Stop vor TTS überspringt TTS. Call-State umfasst Aufnahme, Modellverarbeitung und Playback als aktiven Turn; Textantworten im gebundenen Call-Chat werden für Avatar-TTS eingereiht.
+- companion-Call ohne Chat bindet beim ersten erfolgreichen Sprachturn einen Chat; Bindung bleibt bis Call-Ende. Nach Read-Aloud startet Listener erneut, Ende nur explizit am companion.
+- Während Modell/TTS keine Audio-Barge-in. Stop von Antwort-Audio bricht Modell nicht ab; Stop vor TTS überspringt TTS. Call-State umfasst Aufnahme, Modellverarbeitung und Playback als aktiven Turn; Textantworten im gebundenen Call-Chat werden für companion-TTS eingereiht.
 - Capture-Vorgaben: `audio_wait_exceed_seconds` (Standard 0,7 s), RMS `0.008`, 16 kHz mono S16. MediaRecorder wurde nach WebKitGTK-Nullchunks verworfen.
 
 ### TTS
@@ -766,8 +757,8 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 - `backend/app/config.py`: eingefrorene `LlmConfig(key, model)`, `Settings`-Singleton. Relevante Felder: Netz/DB/CORS/Sprache, Audio-Silence, Kontextkompressions-Parameter, Ollama, `llm_models`, TTS-Engine/Device/Revision/Idle sowie Logging. `configure_logging()` konfiguriert Root-Logging auf INFO mit Logdatei und stderr-Stream. Für Start, Health, Runtime, Audio, TTS.
 - `backend/app/secrets_config.py`: lädt einmalig `~/.avalon/security/secrets.json`, validiert `tavily.api-key` und stellt Secrets ausschließlich prozesslokal bereit; Fehler stoppen den Backend-Start ohne Secret-Werte zu protokollieren.
-- `backend/app/state.py`: prozesslokaler Avatar, aktives LLM, Inferenzzähler, Switch-Guard; Standard-LLM beim Start, nicht persistent; Modellwechsel während Inferenz blockieren.
-- `backend/app/commands`: async Commands mit registrierten, whitespace-normalisierten Keys variabler Länge; Registry löst Invocations case-insensitiv per längstem passenden Key auf Token-Grenzen auf, Rest bleibt Payload. Aktuell `/avatar set <key>`, `/llm set <key>`, `/agent invite <key-or-name-prefix>`, `/help [command-prefix]`. Commands liefern über `get_help()` ihre eigene Usage/Beschreibung/Optionen und dynamischen verfügbaren Werte; `HelpCommand` aggregiert diese Registry-basiert, ohne Command-Wissen zu duplizieren, und filtert exakt bzw. nach vollständigem Key-Prefix. Agent-Invite löst zuerst exakte Keys, dann eindeutige Namenspräfixe auf und wechselt den aktiv zugeordneten Agenten direkt. Invite wechselt die persistierte Chat/Agent-Autorisierungsidentität; der bestehende Chatverlauf bleibt erhalten. LLM: unbekannt/nicht verfügbar ablehnen, gleiches Modell No-op, altes unloaden, Ziel aufwärmen, erst dann publizieren; bei Warm-up-Fehler altes wiederherstellen, bei Fehlschlag terminieren.
+- `backend/app/state.py`: prozesslokaler companion, aktives LLM, Inferenzzähler, Switch-Guard; Standard-LLM beim Start, nicht persistent; Modellwechsel während Inferenz blockieren.
+- `backend/app/commands`: async Commands mit registrierten, whitespace-normalisierten Keys variabler Länge; Registry löst Invocations case-insensitiv per längstem passenden Key auf Token-Grenzen auf, Rest bleibt Payload. Aktuell `/companion set <key>`, `/llm set <key>`, `/agent invite <key-or-name-prefix>`, `/help [command-prefix]`. Commands liefern über `get_help()` ihre eigene Usage/Beschreibung/Optionen und dynamischen verfügbaren Werte; `HelpCommand` aggregiert diese Registry-basiert, ohne Command-Wissen zu duplizieren, und filtert exakt bzw. nach vollständigem Key-Prefix. Agent-Invite löst zuerst exakte Keys, dann eindeutige Namenspräfixe auf und wechselt den aktiv zugeordneten Agenten direkt. Invite wechselt die persistierte Chat/Agent-Autorisierungsidentität; der bestehende Chatverlauf bleibt erhalten. LLM: unbekannt/nicht verfügbar ablehnen, gleiches Modell No-op, altes unloaden, Ziel aufwärmen, erst dann publizieren; bei Warm-up-Fehler altes wiederherstellen, bei Fehlschlag terminieren.
 - `backend/app/main.py`: `create_app() -> FastAPI`, `StderrExceptionMiddleware`, Agent-ASGI-Grenze, `app`; validiert Konfiguration, initialisiert State und AgentsConfig, verlangt Standard-LLM in Ollama, warnt bei anderen, Alembic + MCP-Session-Lifespan, mountet `/mcp`. Fachliche API-/MCP-Requests lösen den lokalen unsigned Bearer-Token zentral zur `agent_id` auf; API-Requests erhalten sie im ASGI-Scope, MCP über request-lokalen Agent-Kontext; alle Pfade unter `/api/v1/assets/` sind tokenfrei.
 - `backend/app/mcp/security.py`: gemeinsames lokales Bearer-Tokenformat zur Agent-Identifikation; erzeugt Tokens aus `agent_id` und löst sie wieder auf. Der Token ist innerhalb Avalons Local-Only/Linux-User-Security-Grenze ein Identitätstransport, kein externes Security-Credential; keine Signatur oder Expiry.
 - `backend/app/api/router.py`: Health root; UI, Assets, Runtime, Chat, Chatmanagement, Authorization, zentraler Notification-SSE, Audio/Call, TTS unter `/api/v1`.
@@ -779,7 +770,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `backend/app/api/routes/events.py`, `backend/app/services/notification_hub.py`, `backend/app/services/chat_events.py`, `services/audio_call.py`: zentraler tokenfreier Notification-SSE `GET /api/v1/events`; aggregiert Authorization-Requests, Workflow-Confirmations, Workflow-Executions, Chat-Persistenz- und Audio-Call-Statusänderungen aus prozesslokalen Event-Managern. Audio-Call-Invalidierungen werden nur bei Änderungen von `active`, `chat_id`, `turn_active` oder `pending_speech` veröffentlicht. Eventtypen `authorization_requests_changed`, `workflow_confirmations_changed`, `workflow_execution`, `chats_changed`, `audio_call_status_changed`; initiale Invalidierung aller Typen, Keepalive nach 15 s Inaktivität, Subscription-Cleanup bei Disconnect/Cancellation. Keine Event-Persistenz oder Replay.
 - `backend/app/api/routes/runtime.py` — runtime control endpoints (warm-up).
 - `backend/app/api/routes/llm.py` — global configured LLM selection and stateless inference: authenticated `GET`/`PUT /api/v1/llm` expose configured keys/current model and delegate switches to the `/llm set` command operation; `POST /api/v1/llm/text` accepts caller-supplied `system`/`user`/`assistant` messages and returns non-streaming text without chat context, persistence, or tool calling.
-- `backend/app/api/schemas.py`: öffentliche Verträge. `ChatRequest(chat_id?: positive int, message: non-empty)`, `ConversationMessage(role user|assistant, content)`, `AudioResponseRequest(messages, chat_id?)`, `HealthResponse`, Chat summary/detail (inkl. `agent_key`, `pinned`, `compression_error_code`, Message-Attachments), Rename (max. 200), Pin, TTS, Playback-ended, UI-Konfiguration/Avatar/Sprite-Regionen.
+- `backend/app/api/schemas.py`: öffentliche Verträge. `ChatRequest(chat_id?: positive int, message: non-empty)`, `ConversationMessage(role user|assistant, content)`, `AudioResponseRequest(messages, chat_id?)`, `HealthResponse`, Chat summary/detail (inkl. `agent_key`, `pinned`, `compression_error_code`, Message-Attachments), Rename (max. 200), Pin, TTS, Playback-ended, UI-Konfiguration/companion/Sprite-Regionen.
 - `routes/health.py`: `health() -> HealthResponse`.
 - `routes/runtime.py`: `POST /api/v1/runtime/warm-up`, stateless best-effort, Inhalt verwerfen.
 - `routes/chat.py`: request-scoped ChatService mit Ollama/Persistenz und ToolRunner; `format_sse_event`, Chat-/Authorization-SSE und Fehlerabbildung; Cancellation unverändert.
@@ -788,10 +779,10 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `routes/attachments.py`: `POST /messages/{message_id}/attachments` (Multipart-Copy-in) und `GET /attachments/{id}/download`.
 - `routes/audio.py`: Call status/start/end/turn-complete/speech-consume; recording start/abort/stop; dialog turn. Nutzt `AudioChatService`, `AudioCallState`, `ChatRepository`.
 - `routes/tts.py`: Synthese und Playback-Lifecycle; `TtsService`, Factory.
-- `routes/ui.py`: `GET /ui/config`, nur frontend-sichere effektive Standardavatar-Daten; fertige absolute Asset-URLs mit Prozess-Cache-Token, keine Persona/Instruktionen/Pfade/TTS.
-- `routes/assets.py`: Bilder `GET /assets/avatar/images/{key}`, Greeting `GET /assets/avatar/greeting`, Portraits `GET /assets/portraits/user` und `GET /assets/portraits/agents/{agent_key}`; case-insensitives Matching für Agent-Keys; fehlendes/unlesbares Portrait fällt mit Warning-Log auf `unknown_agent_portrait` zurück (HTTP 200); nur validierter effektiver Avatar für Avatar-Assets, keine Client-Pfade.
+- `routes/ui.py`: `GET /ui/config`, nur frontend-sichere effektive Standardcompanion-Daten; fertige absolute Asset-URLs mit Prozess-Cache-Token, keine Persona/Instruktionen/Pfade/TTS.
+- `routes/assets.py`: Bilder `GET /assets/companion/images/{key}`, Greeting `GET /assets/companion/greeting`, Portraits `GET /assets/portraits/user` und `GET /assets/portraits/agents/{agent_key}`; case-insensitives Matching für Agent-Keys; fehlendes/unlesbares Portrait fällt mit Warning-Log auf `unknown_agent_portrait` zurück (HTTP 200); nur validierter effektiver companion für companion-Assets, keine Client-Pfade.
 - `backend/app/user_config.py`: `~/.avalon/config.yaml` einmal laden, immutable; unbekannte Felder ablehnen. `hosting.host` und `hosting.port` sind Pflichtfelder und bestimmen die Backend-URL. Qwen-Host und -Port sowie das Pflichtfeld `ui.unknown_agent_portrait` werden validiert.
-- `backend/app/user_settings.py`: veränderliche Benutzerpräferenzen aus `~/.avalon/user-settings.yaml`; fehlende Datei/Keys verwenden Defaults, syntaktisch oder semantisch ungültige vorhandene Werte lassen den Start fehlschlagen. `avatar_zoom` ist ein Faktor von `0.5` bis `1.5`, Default `1.0`; optionales `user_portrait` fällt in-memory auf `unknown_agent_portrait` zurück; Laufzeitänderungen werden persistiert, externe Änderungen während des Prozesses nicht nachgeladen.
+- `backend/app/user_settings.py`: veränderliche Benutzerpräferenzen aus `~/.avalon/user-settings.yaml`; fehlende Datei/Keys verwenden Defaults, syntaktisch oder semantisch ungültige vorhandene Werte lassen den Start fehlschlagen. `companion_zoom` ist ein Faktor von `0.5` bis `1.5`, Default `1.0`; optionales `user_portrait` fällt in-memory auf `unknown_agent_portrait` zurück; Laufzeitänderungen werden persistiert, externe Änderungen während des Prozesses nicht nachgeladen.
 - `agents.yaml`, `backend/app/agents_config.py`: autoritative Agent-Konfiguration einschließlich Default-Agent, Pflichtfeld `portrait: Path` (Tilde-Expansion und Normalisierung), Persona/Instructions, optionalem Anzeige-`icon` und Permission-Catalog-Referenzen/-Sets; `icon` ist leer oder maximal ein Zeichen. Singleton-Lifecycle via `initialize_agents_config()` und `get_agents_config()`. Permission-Scopes dürfen strukturierte YAML-Werte enthalten und werden ohne Capability-spezifische Interpretation persistiert.
 
 ### Backend: Dienste und Persistenz
@@ -840,15 +831,15 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - `ManagementWindow.vue`: Management-Container mit Tabs `Permissions`, `Confirmations`, `Logs` und `Tasks`; Permission- und Workflow-Confirmation-Verhalten sowie Log-Streaming bleiben unverändert.
 - `components/ConfirmationGrid.vue`: generischer Avalon-Grid-Renderer auf AG Grid Community; rendert Avalon-eigenes Grid-Modell mit sichtbaren/editierbaren Columns, Cell-Validation und Row-Multi-Selection. Gefilterte Selection-Aktionen und programmgesteuerte Updates bleiben über das generische Modell zugänglich; Permission- und Workflow-Confirmation-Semantik bleiben außerhalb des Renderers.
 
-- `App.vue`: Backend-Readiness/UI-Config, Avatar/Sprites (`standard/listening/thinking/speaking`, 1 s je Sprite), unabhängiger Pending-Ballon; Pending aggregiert Authorization-Requests und Workflow-Confirmations und wird über deren SSE-Invalidierungen neu geladen. CORS-lesbare Bilder, Alpha-Shapes, Drag-Schwelle, Doppelklick, Skalierung 50–150 % mit persistentem `avatar_zoom` aus `~/.avalon/user-settings.yaml`; serialisierte native Resize/Shape-Neuberechnung. Globaler Call: Warm-up, Greeting, Listener/Processing/TTS-Schleife, Audio-Call-Status-Refresh über zentrale Broker-Invalidierung statt Idle-Polling, TTS-Queue aus gebundenem Textchat, Exit. Abhängigkeiten: `uiConfig`, Lifecycle, InputShape, ChatWindow, AvatarState, EventBroker, RuntimeWarmup, WindowDrag/Title.
+- `App.vue`: Backend-Readiness/UI-Config, companion/Sprites (`standard/listening/thinking/speaking`, 1 s je Sprite), unabhängiger Pending-Ballon; Pending aggregiert Authorization-Requests und Workflow-Confirmations und wird über deren SSE-Invalidierungen neu geladen. CORS-lesbare Bilder, Alpha-Shapes, Drag-Schwelle, Doppelklick, Skalierung 50–150 % mit persistentem `companion_zoom` aus `~/.avalon/user-settings.yaml`; serialisierte native Resize/Shape-Neuberechnung. Globaler Call: Warm-up, Greeting, Listener/Processing/TTS-Schleife, Audio-Call-Status-Refresh über zentrale Broker-Invalidierung statt Idle-Polling, TTS-Queue aus gebundenem Textchat, Exit. Abhängigkeiten: `uiConfig`, Lifecycle, InputShape, ChatWindow, companionState, EventBroker, RuntimeWarmup, WindowDrag/Title.
 - `services/dialogTextSegments.ts`, `dialogSpeech.ts`, `streamingAudio.ts`: Dialog-TTS-Streaming (`DialogTextSegments`: Satz-/Zeilenumbruch-Chunker; `DialogSpeech`: serielle `POST /api/v1/tts/streaming`-Queue, `discardPending()`/`stop()`, `notifyTtsPlaybackEnded`; `StreamingAudio`: Web-Audio-WAV-Chunk-Scheduler, `onWaiting`). Chat-Vorlesen nutzt ebenfalls `streamingAudio.ts` (Send stoppt Wiedergabe).
 - `ChatWindow.vue`: New Chat + Sidebar (Pinned separat); CRUD/Export/Dialogs, Streaming, Markdown/Milkdown, Sidebar-Splitter, Nachrichtenaktionen/-zeiten, Workflow-Progress-Decorator, Read aloud, PTT mit Countdown/Quick-release, Call-Delegation und Event-Recovery. Die Sidebar öffnet außerdem einen Chat-Suchdialog: debouncte Suche über die Backend-API, Relevanz-/Neueste-Sortierung, sichere Texthervorhebung sowie Auswahl über die bestehende Chat-Navigation. Persistierte User-Nachrichten außer der ersten können im Idle-Zustand nach Bestätigungsdialog mitsamt nachfolgenden Nachrichten gelöscht werden; nach erfolgreichem Backend-Delete lädt die Ansicht die Persistenz neu. Erfolgreiches Kopieren einer Nachricht zeigt direkt am Copy-Icon zwei Sekunden lang ein nachrichtenbezogenes `Kopiert`-Feedback ohne Layoutverschiebung; Timer werden bei Nachrichtenentfernung und Unmount bereinigt. Rendert bei jeder Nachricht ein kreisrundes 100px-Portrait (User rechts, message-gebundener Agent bzw. Chat-/Default-Fallback links) und agent-spezifische Rollenbeschriftung neben dem Nachrichtenballon; Agent-Daten stammen aus reactivem frontend/src/services/agents.ts Cache. Export bietet Markdown als Datei-Download oder denselben Markdown-Inhalt per Clipboard mit Assistant-Headern "### Assistant (<agent_name>)"; das Export-Submenu darf die Sidebar-Grenze überragen.. ProgressMessages bleiben an ihrer ursprünglichen chronologischen Position; `workflow_execution` und `chats_changed` invalidieren den Zustand und laden ihn aus der Persistenz neu; aufeinanderfolgende Chat-Invalidierungen werden pro Microtask gebündelt, und ältere Listenantworten dürfen keinen neueren Zustand überschreiben. Es gibt kein sekündliches Chat-Polling. Send/Recording bei sichtbarer Generation blockiert, Composer bleibt editierbar; Modell-, Agent- und Think-Dropdowns unterhalb des Composers laden ihren jeweiligen Zustand und sind bei Generierung bzw. Wechsel deaktiviert. Das Think-Dropdown übernimmt Capability und Default vom aktiven Modell und übergibt die lokale Auswahl an Chat und Audio-Call-Start. Beim Öffnen eines Chats stellt die Auswahl dessen zuletzt erfolgreich verwendetes Modell und Think-Wert wieder her, bei unbekanntem Modell den Default. Das Modell-Dropdown nutzt den gemeinsamen `/llm set`-Wechsel; das Agent-Dropdown persistiert bestehende Chatwechsel über `PUT /chats/{id}/agent`, aktualisiert den Agent-Token und übergibt die transiente Auswahl beim ersten Textturn. Text im aktiven Call außer laufendem gebundenem Turn möglich; Audio-Placeholder bis Transkript.
 - `services/backend.ts`: fachliche HTTP-Aufrufe verwenden zentral den aktuell gesetzten lokalen Agent-Bearer; `/ui/token?agent_id=...` liefert tokenfrei einen frischen Bearer für einen bekannten Agent. Beim Aktivieren eines persistierten Chats setzt `ChatWindow.vue` vor dessen fachlichen Requests einen frisch geladenen Token des effektiven Chat-Agents; separate Webviews besitzen eigenen Token-State. Globaler LLM-Status und -Wechsel via `GET`/`PUT /llm`. Die Chat-Suche ruft `GET /chats/search` mit `q` und `sort` auf. Persistierte Chat-CRUD einschließlich Agentwechsel und `DELETE /chats/{chat_id}/messages/{message_id}/following`, Text/Audio/Dialog-SSE, Workflow-Progress- und Workflow-Confirmation-Invalidierungen, Confirmation-Pending/Confirm/Cancel, TTS, Playback-Ende. Parsed `chat/processing/chunk/transcript_chunk/transcript_error/done/error`; `done` getrennt vom EOF, `AbortSignal`, unvollständige Streams ablehnen. Workflow-Invalidierungen führen zum Reload aus dem Backend statt zu einer zweiten Client-State-Wahrheit. Vor Änderung von API/Transport immer prüfen.
 - `composables/useTransientChat.ts`: sichtbarer/transienter und persistierter Zustand, parallele Chatstreams, same-chat-Sperre, EOF-Finalisierung, Rollback, Audio-Placeholder/Transkript/Kontext, Dialog-Pending-Übergang, stale Callbacks. Fehler mit Kontext nach `console.error`, erwartete Abbrüche ruhig.
 - `types/chat.ts`: Chat-Conversation unterscheidet persistierte Text-/Audio-Darstellung und Workflow-Progress; Progress enthält Workflow-/Lifecycle-Daten und den sichtbaren Message-Stack. Mit Hook/ChatWindow prüfen.
-- `uiConfig.ts`: tokenfreier Bootstrap über `GET /ui/config`, In-flight-Sharing und Webview-Cache; Transportfehler und HTTP-5xx werden nach dem Initialversuch bis zu 10-mal im Abstand von 500 ms retried, andere HTTP-Fehler unmittelbar propagiert. Liefert neben Avatarname/Greeting/Bildern/Animationen/Sprites den lokalen Bearer-Token des Default-Agent für nachfolgende fachliche Frontend-Requests.
-- `services/chatExport.ts`: Detail neu laden, gespeichertes Markdown chronologisch, `User`/Avatarname-H1, `---` nur zwischen Nachrichten, Dateiname säubern, Tauri Save/FS; Cancel No-op.
-- `services/avatarState.ts`: Tauri-Ereignis `AvatarVisualState` + `backendPending`, visueller Zustand getrennt von Pending.
+- `uiConfig.ts`: tokenfreier Bootstrap über `GET /ui/config`, In-flight-Sharing und Webview-Cache; Transportfehler und HTTP-5xx werden nach dem Initialversuch bis zu 10-mal im Abstand von 500 ms retried, andere HTTP-Fehler unmittelbar propagiert. Liefert neben companionname/Greeting/Bildern/Animationen/Sprites den lokalen Bearer-Token des Default-Agent für nachfolgende fachliche Frontend-Requests.
+- `services/chatExport.ts`: Detail neu laden, gespeichertes Markdown chronologisch, `User`/companionname-H1, `---` nur zwischen Nachrichten, Dateiname säubern, Tauri Save/FS; Cancel No-op.
+- `services/companionState.ts`: Tauri-Ereignis `companionVisualState` + `backendPending`, visueller Zustand getrennt von Pending.
 - `services/runtimeWarmup.ts`: Webview-single-flight, 60-s-Erfolgsthrottle, Fehler loggen/`false` ohne Chatfehler.
 - `services/messageTime.ts`: heute `HH:mm`, sonst `YYYY-MM-DD HH:mm`, persistierte Zeit oder pro transientem Objekt gecacht.
 - `services/appLifecycle.ts`, `chatWindow.ts`, `windowDrag.ts`, `inputShape.ts`, `windowTitle.ts`: Tauri-Grenzen zu `src-tauri/src/main.rs` bzw. `input_shape.rs`.
@@ -857,7 +848,7 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 
 ### Tauri und Desktop-Dateien
 
-- `src-tauri/src/main.rs`: Backend-Status, Icon, Snapshot/Input-shape/Resize/Chat-fokus/Exit Commands; Avatar-close Exit, Chat-close hide.
+- `src-tauri/src/main.rs`: Backend-Status, Icon, Snapshot/Input-shape/Resize/Chat-fokus/Exit Commands; companion-close Exit, Chat-close hide.
 - `src-tauri/src/backend.rs`: Hosting-Adresse aus `~/.avalon/config.yaml` laden und per Tauri-Command an Vue bereitstellen; einmaliger Health-Check des unabhängig gestarteten Backends, Status und Meldungen puffern, technische Fehler auf stderr.
 - `src-tauri/src/input_shape.rs`: X11 SHAPE, Frontend-Rechtecke, native Window-ID; Alpha-Masken, Controls künftig unionieren.
 - `src-tauri/tauri.conf.json`: Window-Definitionen, Chat min `700x500`, initial `1100x800`.
@@ -889,13 +880,13 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 | Runtime-Vertrag | `runtime/base.py`, `ollama.py`, `llama_cpp.py`, `services/chat.py`, Runtime/Ollama/Integrationstests; Runtime bleibt text-only |
 | Commands/Help oder LLM-Auswahl | `commands/base.py`, Parser, Registry, Factory, betroffene Commands einschließlich `help.py`, `state.py`; bei LLM-Auswahl zusätzlich `ollama.py`/`config.py`; Command-/LLM-/State-/Ollama-Tests |
 | Audio-Chat/Dialog/STT | `audio/capture.py`, `stt/whisper.py`, `services/audio_text_chat.py`, Audio-Call/State, Audio-Route/Router/Schemas, ChatWindow/Hook/backend/types, Audio-/STT-/Dialog-/Frontendtests; bei LLM-Grenze `runtime/base.py`/`ollama.py` |
-| Avatar-Feedback | Audio-Service/Route, Frontend Backend/Hook/ChatWindow/AvatarState/CallEvents/Warmup/App/Styles/UIConfig, Audio- und Dialog-/App-Tests |
+| companion-Feedback | Audio-Service/Route, Frontend Backend/Hook/ChatWindow/companionState/CallEvents/Warmup/App/Styles/UIConfig, Audio- und Dialog-/App-Tests |
 | TTS | `tts/base.py`, Factory, Qwen-Adapter und Container, TtsService/Route, Config und TTS-Tests; optional reale Integrationen |
 | Netzwerk/CORS | `config.py`, `main.py`, Startscript, Frontend `backend.ts`, Config/Health-Tests |
 | Agent-Identifikation/HTTP | `main.py`, `mcp/security.py`, API-Agent-Dependency/Wiring, `mcp/server.py`, `services/tool_runner.py`, Workflow-Service/-Runtime-Route, `routes/ui.py`, `frontend/src/uiConfig.ts`, `services/backend.ts`, Agent-/UI-/API-/MCP-/Workflow-Tests |
 | Frontend-Chat | ChatWindow, Hook, Backend, Types, Markdown-Komponenten, Links, ChatWindow-Service/Main, Frontendtests, Chat-Schemas/Route |
 | Confirmation/HITL/Permissions/Workflow-Confirmations | ConfirmationWindow, ConfirmationGrid und generisches Grid-Modell, Authorization- und Workflow-Confirmation-Frontend-Service/-Types, App/Pending/SSE, Frontend Main/Styles, Tauri Main/Config, Authorization- und Workflow-Routen/-Schemas, Workflow-Confirmation-Manager/Micro-SDK sowie Confirmation-/Authorization-/Workflow-Tests |
-| Desktop-Shell | Tauri Main/Backend/Config/Icon, Desktop Entry/Installer, Frontend Main/App/ChatWindow/ConfirmationWindow/Window-Services/Styles, User-Settings/Avatar-Zoom, App-Tests |
+| Desktop-Shell | Tauri Main/Backend/Config/Icon, Desktop Entry/Installer, Frontend Main/App/ChatWindow/ConfirmationWindow/Window-Services/Styles, User-Settings/companion-Zoom, App-Tests |
 | Native Inputregionen | `input_shape.rs`, Tauri Main, Frontend InputShape/App/Styles, App-Tests; Alpha-Regionen/CORS und post-resize Geometrie erhalten |
 | MCP/Capabilities | `main.py`, `mcp/server.py`, `mcp/music.py`, `mcp/web.py`, `mcp/workflow.py`, `mcp/content.py`, `mcp/file.py`, `services/tool_runner.py`, `authorization`, `persistence/authorization_repository.py`, `services/web_search.py`, `services/workflows.py`, `services/audio_creation.py`, `services/file_copy.py`, `workflows_config.py`, MusicService/Repository/Playlist/Player, TTS-Adapter, `pyproject.toml`, MCP-/ToolRunner-/Authorization-/Web-/Musik-/Workflow-/Content-/File-Tests, optionale Integrationen/Spikes |
 | Workflow-Lifecycle/Progress | `mcp/workflow.py`, `services/tool_runner.py`, `services/workflows.py`, Workflow-Runtime-Route/Schemas, `persistence/models.py`, Chat-/Workflow-Repositories, Alembic-Migration, Chat-Detail-Projektion, `frontend/src/types/chat.ts`, `services/backend.ts`, `ChatWindow.vue`/Workflow-Decorator sowie Workflow-Runtime-/Service-/MCP-/Frontend-Tests |
@@ -912,6 +903,6 @@ Arbeitsindex für Frieda: Impact-Analyse, Implementierungsplanung, Abhängigkeit
 - Dieser Index ist kompakt, nicht autoritativ — `docs/adrs/08-incremental-repo-map-as-ai-working-index.md`.
 - Kleine lokale Patches erst nach genauer Quellprüfung, dann Finaldiff/Testreview — `docs/adrs/09-prompt2code-source-patching.md`.
 - MCP ist die einheitliche Capability-Grenze; Capability-Verträge, agent-spezifische Discovery und Authorization gelten transportunabhängig. Inter-Process-MCP bleibt erforderlich, ein späterer In-Process-Pfad darf nur eine semantisch und sicherheitsseitig äquivalente Optimierung sein — `docs/adrs/10-mcp-as-unified-capability-interface.md`.
-- Implementiert: FastAPI/Health/Streaming-Chat, persistierte Chats/Kompression, abstrakte Conversation-Messages mit Text-/Workflow-Progress-Darstellung, WorkflowExecution-Lifecycle mit Runtime-API/SSE-Invalidierung, text-only Ollama-Runtime, Tauri-Shell/Backend-Lifecycle/Avatar-Interaktion/X11-Input-Shape, Chat-UI/Markdown, PTT/Dialog/Call mit CPU-faster-whisper-STT, MCP-Musik/Websuche/Web-Content/Workflow-Ausführung/Audio-Content-Erzeugung/File-Copy, lokales TTS inkl. Avatar Call read-aloud.
+- Implementiert: FastAPI/Health/Streaming-Chat, persistierte Chats/Kompression, abstrakte Conversation-Messages mit Text-/Workflow-Progress-Darstellung, WorkflowExecution-Lifecycle mit Runtime-API/SSE-Invalidierung, text-only Ollama-Runtime, Tauri-Shell/Backend-Lifecycle/companion-Interaktion/X11-Input-Shape, Chat-UI/Markdown, PTT/Dialog/Call mit CPU-faster-whisper-STT, MCP-Musik/Websuche/Web-Content/Workflow-Ausführung/Audio-Content-Erzeugung/File-Copy, lokales TTS inkl. companion Call read-aloud.
 - Verträge/Stubs: llama.cpp-Runtime. Nicht vorhanden: Production Packaging.
 - Offen: finale lokale LLM-Runtime und manuelle Abnahme der Qwen-TTS-Integration.
