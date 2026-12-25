@@ -28,7 +28,7 @@ class Settings:
     tts_idle_unload_seconds: float = 300.0
     embeddings_model_key: str = "avalon_embeddings"
     embeddings_model_keep_alive: str = "15m"
-    semantic_search_extraction_model_key: str = "avalon_search_extraction_model"
+    semantic_search_extraction_model_key: str = "avalon_prompt_analysis"
     semantic_search_extraction_model_keep_alive: str = "15m"
     semantic_search_min_similarity: float = 0.5
     embedding_dimension: int = 768
