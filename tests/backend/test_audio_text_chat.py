@@ -338,12 +338,42 @@ async def test_auto_audio_uses_transcript_and_does_not_persist_decision(tmp_path
     _ = [event async for event in service._stream_turn(
         captured(tmp_path), [], None, transcript="Umsetzen", think_mode="auto",
     )]
-    decide.assert_awaited_once_with("Umsetzen", ("Plan erstellen", "Der Plan"))
-    assert runtime.think_modes == [True]
+    if active_call:
+        decide.assert_not_awaited()
+        repository.get_text_messages.assert_not_called()
+    else:
+        decide.assert_awaited_once_with("Umsetzen", ("Plan erstellen", "Der Plan"))
+    assert runtime.think_modes == [not active_call]
     assert repository.creation_settings["think_mode"] is None
     repository.add_message.assert_called_once_with(
         7, "assistant", "Antwort", model_key="qwen", think_mode=None, preserve_think_mode=True,
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", [True, False])
+async def test_audio_call_keeps_explicit_think_mode(tmp_path, monkeypatch, mode):
+    from unittest.mock import Mock
+    from avalon.backend.services import audio_text_chat as audio_module
+    from avalon.backend.services.audio_call import AudioCallState
+
+    repository = FakeRepository()
+    repository.add_message = Mock()
+    call = AudioCallState()
+    call.start(None, mode)
+    runtime = FakeRuntime()
+    service = AudioTextChatService(
+        FakeRecorder(), runtime, repository, agents_provider=lambda: (DEFAULT_AGENT,),
+        compression_service=FakeCompressionService(), model_key_provider=lambda: "qwen",
+        call_state_provider=lambda: call,
+    )
+    decision = Mock()
+    monkeypatch.setattr(audio_module, "ThinkModeDecision", decision)
+    _ = [event async for event in service._stream_turn(
+        captured(tmp_path), [], None, transcript="Hallo", think_mode=mode,
+    )]
+    decision.assert_not_called()
+    assert runtime.think_modes == [mode]
 
 
 @pytest.mark.asyncio

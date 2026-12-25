@@ -308,6 +308,9 @@ class AudioTextChatService:
             if not transcript.strip():
                 raise AudioTurnError("Keine Sprache erkannt")
 
+            call = self._call_state_provider() if self._call_state_provider else None
+            call_status = call.get_status() if call is not None else None
+            is_call_turn = call_status is not None and call_status.active and call_status.chat_id == chat_id
             context, persistent_chat_id = self._persist_and_build_context(
                 transcript,
                 messages,
@@ -322,12 +325,16 @@ class AudioTextChatService:
 
             resolved_think_mode = think_mode
             if think_mode == "auto":
-                history = (self._repository.get_text_messages(persistent_chat_id)
-                           if self._repository is not None and persistent_chat_id is not None
-                           else [*messages, {"role": "user", "content": transcript}])
-                resolved_think_mode = await ThinkModeDecision(get_models_config()).decide(
-                    transcript, previous_text_turn(history)
-                )
+                if is_call_turn:
+                    resolved_think_mode = False
+                    logger.info("Think mode decision: false (audio call)")
+                else:
+                    history = (self._repository.get_text_messages(persistent_chat_id)
+                               if self._repository is not None and persistent_chat_id is not None
+                               else [*messages, {"role": "user", "content": transcript}])
+                    resolved_think_mode = await ThinkModeDecision(get_models_config()).decide(
+                        transcript, previous_text_turn(history)
+                    )
                 from avalon.backend.services.inference_queue import current_inference_turn
                 inference_turn = current_inference_turn.get()
                 if inference_turn is not None:
