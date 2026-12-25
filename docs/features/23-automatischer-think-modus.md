@@ -4,7 +4,7 @@ Status: Entwurf zur Freigabe
 
 ## Ziel und Umfang
 
-Neben den expliziten Think-Einstellungen `true` und `false` wird `auto` angeboten, auch im Audio-Call. Für einen Turn mit `auto` entscheidet eine vorgeschaltete Analyse, ob der eigentliche Modellaufruf Thinking verwenden soll. Explizites `true` beziehungsweise `false` wird unverändert verwendet und löst keine Analyse aus.
+Neben den expliziten Think-Einstellungen `true` und `false` wird `auto` angeboten, auch im Audio-Call und bei einzelnen STT-/Diktat-Eingaben im Chat. Für einen Turn mit `auto` entscheidet eine vorgeschaltete Analyse, ob der eigentliche Modellaufruf Thinking verwenden soll. Explizites `true` beziehungsweise `false` wird unverändert verwendet und löst keine Analyse aus.
 
 Die Entscheidung ist eine Heuristik und kann falsch sein. Die zusätzliche Inferenz benötigt Ressourcen und kann durch das Laden des Analysemodells zusätzliche Zeit verursachen.
 
@@ -24,7 +24,7 @@ Für `auto` gelten die folgenden Regeln in dieser Reihenfolge:
 
 Ein aktueller Prompt mit exakt 100 oder 4000 Zeichen wird allein analysiert. Ein vorheriger Turn mit exakt 4000 Zeichen wird nicht hinzugefügt. Ist kein vorheriger vollständiger Turn vorhanden, wird nur der aktuelle Prompt analysiert.
 
-Das Analyseergebnis wird als boolescher Think-Wert an den eigentlichen Modellaufruf übergeben und geloggt. Weder die Auswahl `auto` noch das Entscheidungsergebnis werden in der Datenbank persistiert. Jeder Input-Prompt mit `think=auto` durchläuft die Entscheidung erneut. Die Beurteilung gilt der aktuellen Anfrage; der optional hinzugefügte vorherige Turn dient als Kontext, etwa bei „Okay, bitte so umsetzen“ nach einem Plan. Im Audio-Call gelten diese Regeln pro Turn für die transkribierte User-Anfrage.
+Das Analyseergebnis wird als boolescher Think-Wert an den eigentlichen Modellaufruf übergeben und geloggt. Weder die Auswahl `auto` noch das Entscheidungsergebnis werden in der Datenbank persistiert. Jeder Input-Prompt mit `think=auto` durchläuft die Entscheidung erneut. Die Beurteilung gilt der aktuellen Anfrage; der optional hinzugefügte vorherige Turn dient als Kontext, etwa bei „Okay, bitte so umsetzen“ nach einem Plan. Im Audio-Call und bei einzelnen STT-/Diktat-Eingaben gelten diese Regeln pro Turn für die transkribierte User-Anfrage.
 
 ## Analyse-Prompt und Ausgabe
 
@@ -60,8 +60,6 @@ Schlägt die Analyse-Inferenz fehl oder ist ihre Antwort ungültig, erfolgen zwe
 - Vorherigen Turn und aktuelle Anfrage eindeutig getrennt an die Analyse übergeben; fehlenden vorherigen vollständigen Turn berücksichtigen.
 - Beide gültigen Entscheidungen an den eigentlichen Modellaufruf weitergeben. Bei Fehlern und ungültigen Antworten zwei Wiederholungsversuche, Fehlerprotokollierung und Fehlerweitergabe nach dem dritten Fehlversuch prüfen.
 - Die Entscheidung loggen; weder `auto` noch das Entscheidungsergebnis in der Datenbank speichern. Aufeinanderfolgende Turns mit `auto` jeweils neu entscheiden.
+- `auto` für Audio-Calls und einzelne STT-/Diktat-Eingaben anhand der transkribierten Anfrage prüfen.
 - Die Qualität der Heuristik mit repräsentativen Anfragen und kurzen Folgeanfragen beurteilen. Die abschließende Abnahme erfolgt durch Flo.
 
-## Offene Punkte vor Implementierungsfreigabe
-
-Der Geltungsbereich für Audio-Eingaben außerhalb von Audio-Calls wurde noch nicht festgelegt.
