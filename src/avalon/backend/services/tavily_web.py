@@ -55,3 +55,28 @@ class TavilyWebService:
             )
             for result in results
         ]
+
+    def tavily_search(self, query: str, topic: str = "general", time_range: str | None = None,
+                      max_results: int = 10, country: str | None = None) -> list[AiWebSearchResult]:
+        response = self._tavily_client.search(
+            query=query, topic=topic, time_range=time_range, max_results=max_results, country=country,
+        )
+        logger.debug("Tavily search response: %s", response)
+        return [
+            AiWebSearchResult(title=result["title"], url=result["url"], snippet=result["content"],
+                              published_date=result.get("published_date"), score=result["score"])
+            for result in response["results"]
+        ]
+
+    def tavily_extract(self, urls: list[str], query: str | None = None) -> list[AiWebContentResponse]:
+        arguments = {"urls": urls, "format": "markdown"}
+        if query is not None:
+            arguments.update(query=query, chunks_per_source=3)
+        response = self._tavily_client.extract(**arguments)
+        logger.debug("Tavily extract response: %s", response)
+        if response.get("failed_results"):
+            raise ValueError("Tavily could not extract all requested URLs.")
+        results = response["results"]
+        if not set(urls).issubset({result["url"] for result in results}):
+            raise ValueError("Tavily did not return content for all requested URLs.")
+        return [AiWebContentResponse(url=result["url"], content=result["content"] if "content" in result else result["raw_content"]) for result in results]

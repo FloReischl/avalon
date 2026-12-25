@@ -40,6 +40,21 @@ def _xml(context):
     return ET.fromstring(context.split("\n", 1)[1])
 
 
+def test_tavily_results_appear_in_chat_context(repositories):
+    chats, tools = repositories
+    chat = chats.create_chat_with_message("Test", "user", "First")
+    search = tools.save_search("tavily.search", "search", "Search", {"query": "q"}, [
+        {"title": "Title", "url": "https://example.test", "snippet": "Snippet"},
+    ])
+    extract = tools.save_fetch("tavily.extract", "extract", "https://example.test", "Extracted")
+    for result in (search, extract):
+        tools.associate(chat.id, result.id, "turn-1")
+    messages = chats.get_llm_context_messages(chat.id)
+    context = _xml(chats.get_tool_result_context(chat.id, messages))
+    assert "Snippet" in context.findtext("tavily.search/result/data")
+    assert context.findtext("tavily.extract/content") == "Extracted"
+
+
 def test_tool_context_ages_by_user_turn_and_cache_hit_resets_age(repositories):
     chats, tools = repositories
     chat = chats.create_chat_with_message("Test", "user", "First")

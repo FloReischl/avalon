@@ -391,7 +391,7 @@ class ChatRepository:
                                 technical_messages.c.context.is_(True),
                                 ~(
                                     (technical_messages.c.type == "tool_result")
-                                    & technical_messages.c.tool.in_(("web.serp_search", "web.ai_search"))
+                                    & technical_messages.c.tool.in_(("web.serp_search", "web.ai_search", "tavily.search"))
                                 ),
                             )
                         ),

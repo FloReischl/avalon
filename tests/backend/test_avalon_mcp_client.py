@@ -31,6 +31,23 @@ class FakeTransport:
         return response
 
 
+def test_tavily_client_forwards_arguments_and_deserializes_results():
+    async def exercise():
+        transport = FakeTransport({
+            "tavily.search": {"result": [{"title": "A", "url": "https://example.test", "snippet": "S", "published_date": None, "score": 1}]},
+            "tavily.extract": {"result": [{"url": "https://example.test", "content": "Text"}]},
+        })
+        client = AvalonMcpClient(transport)
+        assert (await client.tavily.search("q", topic="news", time_range="day", country="germany"))[0].title == "A"
+        assert (await client.tavily.extract(["https://example.test"]))[0].content == "Text"
+        return transport.calls
+
+    assert run(exercise()) == [
+        ("call_tool", "tavily.search", {"query": "q", "topic": "news", "time_range": "day", "max_results": 10, "country": "germany"}, None),
+        ("call_tool", "tavily.extract", {"urls": ["https://example.test"], "query": None}, None),
+    ]
+
+
 @pytest.mark.parametrize("domains", [None, []])
 def test_search_clients_omit_empty_domain_filters(domains):
     async def exercise():

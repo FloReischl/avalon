@@ -53,6 +53,13 @@ def test_search_cache_expires_after_twelve_hours_and_preserves_history(storage):
         assert session.scalar(select(ToolSearchHit)).snippet == "Example"
 
 
+def test_tavily_search_cache_expires_after_twelve_hours(storage):
+    _, repository = storage
+    result = repository.save_search("tavily.search", "key", "Search", {"query": "q"}, [])
+    assert repository.find_cached("tavily.search", "key", now=result.created_at + timedelta(hours=11)) is not None
+    assert repository.find_cached("tavily.search", "key", now=result.created_at + timedelta(hours=12)) is None
+
+
 def test_failed_fetch_storage_cleans_up_files(storage, monkeypatch, tmp_path):
     _, repository = storage
     original_write = Path.write_text
@@ -154,6 +161,41 @@ async def test_four_tools_cache_independently_and_associate_chat(storage):
         assert next(item for item in associations if item.chat_id == second_chat.id).result_id == fetch.id
         snippet = next(item for item in records if item.tool == "web.ai_search" and item.kind == "search_hit")
         assert Path(snippet.markdown_file).read_text() == "AI snippet"
+
+
+@pytest.mark.asyncio
+async def test_tavily_capabilities_cache_by_all_arguments(storage):
+    _, repository = storage
+    calls = []
+
+    class Tavily:
+        def tavily_search(self, query, topic, time_range, max_results, country):
+            calls.append((query, topic, time_range, max_results, country))
+            return [AiWebSearchResult(title="A", url="https://example.test/a", snippet="S", published_date=None, score=1)]
+
+        def tavily_extract(self, urls, query):
+            calls.append((tuple(urls), query))
+            return [AiWebContentResponse(url=url, content="x" * 12000) for url in urls]
+
+    server = AuthorizedMcpServer("test")
+    register_web_tools(server, object(), object(), tavily_web_service=Tavily(), tool_results=repository)
+    async with Client(server, mode="legacy") as client:
+        first = await client.call_tool("tavily.search", {"query": "Avalon"})
+        repeated = await client.call_tool("tavily.search", {"query": "Avalon"})
+        assert first.structured_content["id"] == repeated.structured_content["id"]
+        assert first.structured_content["tool"] == "tavily.search"
+        for changed in ({"topic": "news"}, {"time_range": "week"}, {"max_results": 2}, {"country": "germany"}):
+            other = await client.call_tool("tavily.search", {"query": "Avalon", **changed})
+            assert other.structured_content["id"] != first.structured_content["id"]
+        first_extract = await client.call_tool("tavily.extract", {"urls": ["https://example.test/a"]})
+        repeated_extract = await client.call_tool("tavily.extract", {"urls": ["https://example.test/a?utm_source=x"]})
+        queried = await client.call_tool("tavily.extract", {"urls": ["https://example.test/a"], "query": "q"})
+        first_item = first_extract.structured_content["result"][0]
+        assert first_item["id"] == repeated_extract.structured_content["result"][0]["id"]
+        assert first_item["id"] != queried.structured_content["result"][0]["id"]
+        assert first_item["truncated"] and len(first_item["content"]) == 10000
+        assert repository.get_by_external_id(first_item["id"]).tool == "tavily.extract"
+    assert len(calls) == 7
 
 
 @pytest.mark.asyncio

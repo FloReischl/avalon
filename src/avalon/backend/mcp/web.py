@@ -205,6 +205,81 @@ def register_web_tools(
             ))
         return output
 
+    @mcp.tool(name="tavily.search")
+    async def tavily_search(ctx: Context, query: str, topic: Literal["general", "news"] = "general", time_range: Literal["day", "week", "month", "year"] | None = None, max_results: int = 10, country: str | None = None) -> AiWebSearchResponse:
+        """Search Tavily for web pages or news articles."""
+        logger.info(
+            "tool=tavily.search request=%s",
+            json.dumps({"query": query, "topic": topic, "time_range": time_range, "max_results": max_results, "country": country}, ensure_ascii=False, separators=(",", ":")),
+        )
+        if tool_results is None:
+            return AiWebSearchResponse(result=tavily_web_service.tavily_search(query, topic, time_range, max_results, country))
+        criteria = {
+            "query": query, "topic": topic, "time_range": time_range,
+            "max_results": max_results, "country": country,
+        }
+        key = cache_key("tavily.search", criteria)
+        result = tool_results.find_cached("tavily.search", key)
+        created = result is None
+        if result is None:
+            hits = tavily_web_service.tavily_search(query, topic, time_range, max_results, country)
+            result = tool_results.save_search(
+                "tavily.search", key, f"Search results for {query}", criteria,
+                [hit.model_dump(mode="json") for hit in hits],
+            )
+        associate(ctx, result)
+        hits = tool_results.search_hits(result.id)
+        if created:
+            for hit in hits:
+                defer_summary(hit)
+        return AiWebSearchResponse(
+            id=result.ext_id, tool=result.tool, query=query,
+            timestamp=result.created_at.isoformat() + "Z",
+            result_ids=[hit.ext_id for hit in hits],
+            result=[AiWebSearchResult.model_validate({**hit.payload, "id": hit.ext_id}) for hit in hits],
+        )
+
+    @mcp.tool(name="tavily.extract")
+    async def tavily_extract(ctx: Context, urls: list[str], query: str | None = None) -> list[AiWebContentResponse]:
+        """Extract web content as Markdown through Tavily."""
+        logger.info(
+            "tool=tavily.extract request=%s",
+            json.dumps({"urls": urls, "query": query}, ensure_ascii=False, separators=(",", ":")),
+        )
+        if tool_results is None:
+            return tavily_web_service.tavily_extract(urls, query)
+        results = {}
+        missing = {}
+        created_ids = set()
+        for url in urls:
+            key = cache_key("tavily.extract", {"url": normalize_cache_url(url), "query": query})
+            result = tool_results.find_cached("tavily.extract", key)
+            if result is None:
+                missing.setdefault(key, url)
+            else:
+                results[key] = result
+        if missing:
+            for content in tavily_web_service.tavily_extract(list(missing.values()), query):
+                key = cache_key("tavily.extract", {"url": normalize_cache_url(content.url), "query": query})
+                result = tool_results.save_fetch("tavily.extract", key, content.url, content.content)
+                results[key] = result
+                created_ids.add(result.id)
+        output = []
+        for url in urls:
+            key = cache_key("tavily.extract", {"url": normalize_cache_url(url), "query": query})
+            result = results[key]
+            associate(ctx, result)
+            if result.id in created_ids:
+                defer_summary(result)
+                created_ids.remove(result.id)
+            content = tool_results.fetch_markdown(result)
+            bounded = limit_characters(content, settings.tool_result_max_chars, settings.tool_result_backwalk_fraction)
+            output.append(AiWebContentResponse(
+                id=result.ext_id, url=result.url, content=bounded, truncated=len(bounded) < len(content),
+                notice=f"Details: fetch_tool_call_result(id='{result.ext_id}')",
+            ))
+        return output
+
     @mcp.tool(name="news.ai_search")
     async def news_search(
         query: str, days: int = 1, max_results: int = 10, include_domains: list[str] | None = None, exclude_domains: list[str] | None = None

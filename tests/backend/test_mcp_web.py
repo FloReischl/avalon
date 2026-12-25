@@ -67,6 +67,8 @@ def test_mcp_server_exposes_music_and_web_tools():
         "web.httpx_fetch",
         "web.ai_search",
         "web.ai_fetch",
+        "tavily.search",
+        "tavily.extract",
         "news.ai_search",
         "news.ai_fetch",
         "workflow.execute",
@@ -138,11 +140,11 @@ def test_mcp_discovery_filters_only_permission_sets(monkeypatch):
             FakeMusicService(), web_search_service=FakeWebSearchService(), web_content_service=FakeWebContentService()
         )
         tools = asyncio.run(mcp.list_tools())
-        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"]
+        assert [tool.name for tool in asyncio.run(mcp.list_tools())] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"]
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"]
+    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"]
     assert lookups == [7]
 
 
@@ -175,7 +177,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
     finally:
         current_agent_id.reset(token)
 
-    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"]
+    assert [tool.name for tool in tools] == ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"]
 
 
 @pytest.mark.parametrize(
@@ -183,7 +185,7 @@ def test_mcp_discovery_exposes_web_content_with_matching_permission(monkeypatch)
     [
         ({13}, ["news.ai_search", "news.ai_fetch"], True),
         (set(), [], False),
-        ({11}, ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch"], False),
+        ({11}, ["web.serp_search", "web.httpx_fetch", "web.ai_search", "web.ai_fetch", "tavily.search", "tavily.extract"], False),
     ],
 )
 def test_mcp_news_tools_require_the_news_permission(
@@ -547,6 +549,14 @@ def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
             assert (urls, query) == (["https://example.test"], "Avalon")
             return [AiWebContentResponse(url=urls[0], content="# Avalon")]
 
+        def tavily_search(self, query, topic, time_range, max_results, country):
+            assert (query, topic, time_range, max_results, country) == ("Avalon", "news", "week", 4, None)
+            return [AiWebSearchResult(title="Avalon", url="https://example.test", snippet="Text", published_date=None, score=0.9)]
+
+        def tavily_extract(self, urls, query):
+            assert (urls, query) == (["https://example.test"], None)
+            return [AiWebContentResponse(url=urls[0], content="# Avalon")]
+
     monkeypatch.setattr(web_module, "TavilyWebService", FakeTavilyWebService)
     monkeypatch.setattr(mcp_server_module, "AuthorizationRepository", FakeRepository)
     monkeypatch.setattr(mcp_server_module, "PermissionGuard", FakeGuard)
@@ -559,6 +569,10 @@ def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
         fetch_args = {"urls": ["https://example.test"], "query": "Avalon"}
         search = asyncio.run(server.call_tool("web.ai_search", search_args))
         fetch = asyncio.run(server.call_tool("web.ai_fetch", fetch_args))
+        tavily_search_args = {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 4}
+        tavily_extract_args = {"urls": ["https://example.test"]}
+        asyncio.run(server.call_tool("tavily.search", tavily_search_args))
+        asyncio.run(server.call_tool("tavily.extract", tavily_extract_args))
     finally:
         current_agent_id.reset(token)
     assert search.structured_content["result"][0]["title"] == "Avalon"
@@ -566,4 +580,6 @@ def test_tavily_web_tools_use_web_permission_and_forward_arguments(monkeypatch):
     assert calls == [
         ("web", "search", [{"capability": "web.ai_search", "arguments": search_args}]),
         ("web", "search", [{"capability": "web.ai_fetch", "arguments": fetch_args}]),
+        ("web", "search", [{"capability": "tavily.search", "arguments": tavily_search_args}]),
+        ("web", "search", [{"capability": "tavily.extract", "arguments": tavily_extract_args}]),
     ]

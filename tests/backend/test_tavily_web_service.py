@@ -93,3 +93,37 @@ def test_web_search_excludes_without_including_domains():
     client = FakeTavilyClient()
     TavilyWebService(client).search("Avalon", exclude_domains=["blocked.example"])
     assert client.calls == [("search", {"query": "Avalon", "topic": "general", "max_results": 10, "exclude_domains": ["blocked.example"]})]
+
+
+@pytest.mark.asyncio
+async def test_new_tavily_capabilities_schemas_and_api_arguments():
+    client = FakeTavilyClient()
+    server = MCPServer("test")
+    register_web_tools(server, object(), object(), tavily_web_service=TavilyWebService(client))
+    tools = {tool.name: tool for tool in await server.list_tools()}
+    search = tools["tavily.search"].input_schema
+    extract = tools["tavily.extract"].input_schema
+    assert set(search["properties"]) == {"query", "topic", "time_range", "max_results", "country"}
+    assert search["properties"]["topic"]["enum"] == ["general", "news"]
+    assert search["properties"]["topic"]["default"] == "general"
+    assert search["properties"]["max_results"]["default"] == 10
+    assert extract["properties"]["query"]["default"] is None
+    await server.call_tool("tavily.search", {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 3, "country": "germany"})
+    await server.call_tool("tavily.extract", {"urls": ["https://one"]})
+    await server.call_tool("tavily.extract", {"urls": ["https://one"], "query": "Avalon"})
+    assert client.calls == [
+        ("search", {"query": "Avalon", "topic": "news", "time_range": "week", "max_results": 3, "country": "germany"}),
+        ("extract", {"urls": ["https://one"], "format": "markdown"}),
+        ("extract", {"urls": ["https://one"], "query": "Avalon", "chunks_per_source": 3, "format": "markdown"}),
+    ]
+
+
+@pytest.mark.parametrize("response", [
+    {"results": [], "failed_results": [{"url": "https://one"}]},
+    {"results": [], "failed_results": []},
+])
+def test_new_extract_rejects_partial_results(response):
+    client = FakeTavilyClient()
+    client.extract_response = response
+    with pytest.raises(ValueError, match="all requested URLs"):
+        TavilyWebService(client).tavily_extract(["https://one"])
