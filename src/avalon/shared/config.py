@@ -31,6 +31,7 @@ class Settings:
     semantic_search_extraction_model_key: str = "avalon_prompt_analysis"
     semantic_search_extraction_model_keep_alive: str = "15m"
     think_mode_decision_model_key: str = "avalon_prompt_analysis"
+    think_mode_decision_model_keep_alive: str = "12h"
     think_mode_short_prompt_chars: int = 100
     think_mode_long_prompt_chars: int = 4000
     semantic_search_min_similarity: float = 0.5

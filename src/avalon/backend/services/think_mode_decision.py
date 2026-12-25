@@ -87,6 +87,7 @@ class ThinkModeDecision:
                                 "think": False,
                                 "format": RESPONSE_FORMAT,
                                 "options": {"num_ctx": model.num_ctx},
+                                "keep_alive": settings.think_mode_decision_model_keep_alive,
                             },
                         )
                     finally:

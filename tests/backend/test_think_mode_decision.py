@@ -40,6 +40,7 @@ async def test_analysis_request_and_decision(decision, monkeypatch, caplog, valu
     decision._models_config.model_by_key.assert_called_once_with("avalon_prompt_analysis")
     assert payload["model"] == "analysis"
     assert payload["options"]["num_ctx"] == 4096
+    assert payload["keep_alive"] == "12h"
     assert payload["think"] is False
     assert payload["format"] == {"type": "object", "properties": {"think": {"type": "boolean"}},
                                  "required": ["think"], "additionalProperties": False}
