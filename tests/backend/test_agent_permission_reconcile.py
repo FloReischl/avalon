@@ -92,7 +92,7 @@ def test_web_capabilities_share_reconciled_permission_and_grant(tmp_path, monkey
             return [{"title": keywords, "url": "https://example.test", "snippet": "Found"}]
 
     class Content:
-        async def get_content(self, url):
+        async def httpx_fetch(self, url):
             return {"url": url, "content": "Article", "truncated": False}
 
     monkeypatch.setattr(mcp_server_module, "create_database_engine", lambda: create_database_engine(path))

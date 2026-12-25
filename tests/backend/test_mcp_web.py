@@ -36,7 +36,7 @@ class FakeWebContentService:
         self.urls: list[str] = []
         self.error = error
 
-    async def get_content(self, url: str) -> dict[str, str | bool]:
+    async def httpx_fetch(self, url: str) -> dict[str, str | bool]:
         self.urls.append(url)
         if self.error:
             raise self.error
