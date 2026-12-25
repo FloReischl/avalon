@@ -4,13 +4,13 @@ Status: Entwurf zur Freigabe
 
 ## Ziel und Umfang
 
-Neben den expliziten Think-Einstellungen `true` und `false` wird `auto` angeboten. Für einen Turn mit `auto` entscheidet eine vorgeschaltete Analyse, ob der eigentliche Modellaufruf Thinking verwenden soll. Explizites `true` beziehungsweise `false` wird unverändert verwendet und löst keine Analyse aus.
+Neben den expliziten Think-Einstellungen `true` und `false` wird `auto` angeboten, auch im Audio-Call. Für einen Turn mit `auto` entscheidet eine vorgeschaltete Analyse, ob der eigentliche Modellaufruf Thinking verwenden soll. Explizites `true` beziehungsweise `false` wird unverändert verwendet und löst keine Analyse aus.
 
 Die Entscheidung ist eine Heuristik und kann falsch sein. Die zusätzliche Inferenz benötigt Ressourcen und kann durch das Laden des Analysemodells zusätzliche Zeit verursachen.
 
 ## Konfiguration
 
-Die Einstellung `think_mode_decision_model_key` bestimmt das Analysemodell. Der Key wird analog zu `semantic_search_extraction_model_key` über die bestehende Modellkonfiguration aufgelöst; Host, Modellname und Kontextgröße stammen aus dem zugeordneten Modelleint­rag. Das Analysemodell ist unabhängig vom für die Antwort gewählten Chatmodell. Vorgesehen ist ein kleines Modell wie `qwen3:1.7b`.
+In `config.py` werden `think_mode_decision_model_key` mit dem initialen Wert `avalon_prompt_analysis` sowie die Zeichengrenzen mit initial 100 und 4000 Zeichen konfiguriert. Der Key wird analog zu `semantic_search_extraction_model_key` über die bestehende Modellkonfiguration aufgelöst; Host, Modellname und Kontextgröße stammen aus dem zugeordneten Modelleint­rag. Das Analysemodell ist unabhängig vom für die Antwort gewählten Chatmodell. Vorgesehen ist ein kleines Modell wie `qwen3:1.7b`.
 
 ## Entscheidung pro Turn
 
@@ -22,7 +22,7 @@ Für `auto` gelten die folgenden Regeln in dieser Reihenfolge:
 
 Ein aktueller Prompt mit exakt 100 oder 4000 Zeichen wird allein analysiert. Ein vorheriger Turn mit exakt 4000 Zeichen wird nicht hinzugefügt. Ist kein vorheriger vollständiger Turn vorhanden, wird nur der aktuelle Prompt analysiert.
 
-Das Analyseergebnis wird als boolescher Think-Wert an den eigentlichen Modellaufruf übergeben. Die Beurteilung gilt der aktuellen Anfrage; der optional hinzugefügte vorherige Turn dient als Kontext, etwa bei „Okay, bitte so umsetzen“ nach einem Plan.
+Das Analyseergebnis wird als boolescher Think-Wert an den eigentlichen Modellaufruf übergeben. Die Beurteilung gilt der aktuellen Anfrage; der optional hinzugefügte vorherige Turn dient als Kontext, etwa bei „Okay, bitte so umsetzen“ nach einem Plan. Im Audio-Call gelten diese Regeln pro Turn für die transkribierte User-Anfrage.
 
 ## Analyse-Prompt und Ausgabe
 
@@ -43,6 +43,8 @@ Ollama erhält über `format` folgendes JSON-Schema:
 
 Die Antwort wird eingelesen und gegen das erwartete Format validiert. Eine gültige Antwort enthält genau das boolesche Feld `think`. Das Schema sichert das Format ab, nicht die inhaltliche Richtigkeit der Entscheidung.
 
+Die Dauer jedes Analyse-Inferenzaufrufs wird auf INFO-Level protokolliert, auch im Audio-Call und bei fehlgeschlagenen Versuchen. So lässt sich der zeitliche Einfluss insbesondere auf Audio-Calls beurteilen.
+
 ## Fehlerbehandlung
 
 Schlägt die Analyse-Inferenz fehl oder ist ihre Antwort ungültig, erfolgen zwei Wiederholungsversuche. Schlagen alle drei Versuche fehl, wird der technische Fehlerkontext protokolliert und der Fehler geworfen. Der eigentliche Modellaufruf findet dann nicht statt; es gibt keinen Fallback auf `think=true` oder `think=false`.
@@ -51,6 +53,7 @@ Schlägt die Analyse-Inferenz fehl oder ist ihre Antwort ungültig, erfolgen zwe
 
 - Explizites `true` und `false` unverändert weitergeben und prüfen, dass keine Analyse stattfindet.
 - Modellauflösung über den neuen Key und das strukturierte Ausgabeformat prüfen.
+- Konfigurierte Zeichengrenzen und INFO-Protokollierung der Dauer je Analyse-Inferenzaufruf prüfen, einschließlich Audio-Call und fehlgeschlagener Versuche.
 - Für aktuelle Prompts mit 99, 100, 4000 und 4001 Zeichen sowie vorherige Turns mit 3999 und 4000 Zeichen die jeweiligen Regeln prüfen. Bei verkettetem Kontext keine weitere Längenprüfung vornehmen.
 - Vorherigen Turn und aktuelle Anfrage eindeutig getrennt an die Analyse übergeben; fehlenden vorherigen vollständigen Turn berücksichtigen.
 - Beide gültigen Entscheidungen an den eigentlichen Modellaufruf weitergeben. Bei Fehlern und ungültigen Antworten zwei Wiederholungsversuche, Fehlerprotokollierung und Fehlerweitergabe nach dem dritten Fehlversuch prüfen.
@@ -58,4 +61,4 @@ Schlägt die Analyse-Inferenz fehl oder ist ihre Antwort ungültig, erfolgen zwe
 
 ## Offene Punkte vor Implementierungsfreigabe
 
-Die bestehende Think-Einstellung wird in Chats gespeichert und auch für Audio-Eingaben und Companion-Calls verwendet. Der genaue Geltungsbereich von `auto` für diese Pfade und die Speicherung beziehungsweise Wiederherstellung der Auswahl wurden noch nicht festgelegt. Ebenso ist der konkrete Standardwert des neuen Modell-Keys noch offen.
+Die bestehende Think-Einstellung wird in Chats gespeichert und auch für Audio-Eingaben verwendet. Die Speicherung beziehungsweise Wiederherstellung der Auswahl und der Geltungsbereich für Audio-Eingaben außerhalb von Audio-Calls wurden noch nicht festgelegt.
