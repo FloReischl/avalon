@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from avalon.shared.api_schemas import (
     UiAnimationResponse,
-    UiAvatarResponse,
+    UiCompanionResponse,
     UiConfigResponse,
     AgentTokenResponse,
     UiSpriteRegionResponse,
@@ -68,17 +68,17 @@ async def ui_config(
         name=state.user_config.name,
         agentBearerToken=agent_token,
         defaultAgentKey=state.user_config.chat.agent_key,
-        avatarZoom=get_user_settings().avatar_zoom,
-        avatar=UiAvatarResponse(
+        companionZoom=get_user_settings().companion_zoom,
+        companion=UiCompanionResponse(
             greetingAudioUrl=_avatar_asset_url(
                 request,
-                "/api/v1/assets/avatar/greeting",
+                "/api/v1/assets/companion/greeting",
                 avatar.key,
             ),
             standard=UiStandardImageResponse(
                 url=_avatar_asset_url(
                     request,
-                    "/api/v1/assets/avatar/images/standard",
+                    "/api/v1/assets/companion/images/standard",
                     avatar.key,
                 ),
             ),
@@ -88,7 +88,7 @@ async def ui_config(
                     category=animation.category,
                     spriteSetUrl=_avatar_asset_url(
                         request,
-                        f"/api/v1/assets/avatar/images/{animation.key}",
+                        f"/api/v1/assets/companion/images/{animation.key}",
                         avatar.key,
                     ),
                     sprites=[
@@ -135,9 +135,9 @@ async def ui_agent_token(
 
 @router.put("/settings")
 async def update_user_settings(body: UserSettingsUpdateRequest) -> dict:
-    """Update user settings (e.g. avatar zoom)."""
-    zoom = body.avatar_zoom if body.avatar_zoom is not None else body.avatarZoom
+    """Update user settings (e.g. companion zoom)."""
+    zoom = body.companion_zoom if body.companion_zoom is not None else body.companionZoom
     if zoom is None:
-        raise ValueError("avatar_zoom or avatarZoom is required.")
+        raise ValueError("companion_zoom or companionZoom is required.")
     save_user_settings(zoom)
-    return {"status": "ok", "avatar_zoom": zoom}
+    return {"status": "ok", "companion_zoom": zoom}

@@ -136,7 +136,7 @@ class NotificationHub:
                 audio_call_queue,
                 self._audio_call_state.unsubscribe,
             ),
-            _Subscription("avatar_changed", companion_queue, self._companion_events.unsubscribe),
+            _Subscription("companion_changed", companion_queue, self._companion_events.unsubscribe),
         )
 
 

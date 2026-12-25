@@ -18,8 +18,8 @@ export type UiConfig = {
   name: string;
   agentBearerToken: string;
   defaultAgentKey: string;
-  avatarZoom: number;
-  avatar: {
+  companionZoom: number;
+  companion: {
     greetingAudioUrl: string;
     standard: {
       key: "standard";

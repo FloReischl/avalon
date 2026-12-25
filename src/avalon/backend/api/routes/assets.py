@@ -58,9 +58,9 @@ def _serve_portrait(target_path: Path | None, identifier: str) -> FileResponse:
     return FileResponse(portrait_path, media_type=media_type)
 
 
-@router.get("/avatar/images/{key}")
-async def avatar_image(key: str, agent_key: str = "default") -> FileResponse:
-    """Return one configured image of the effective avatar by logical key."""
+@router.get("/companion/images/{key}")
+async def companion_image(key: str, agent_key: str = "default") -> FileResponse:
+    """Return one configured image of the effective companion by logical key."""
     state = get_avalon_state()
     agent = state.get_agent(agent_key) or state.get_agent("default")
     images = agent.images
@@ -79,21 +79,21 @@ async def avatar_image(key: str, agent_key: str = "default") -> FileResponse:
         if animation is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Avatar image not found.",
+                detail="Companion image not found.",
             )
         asset = animation.sprite_set
 
     return FileResponse(asset)
 
 
-@router.get("/avatar/greeting")
-async def avatar_greeting_audio(agent_key: str = "default") -> FileResponse:
+@router.get("/companion/greeting")
+async def companion_greeting_audio(agent_key: str = "default") -> FileResponse:
     """Return the configured greeting audio of the requested agent."""
     state = get_avalon_state()
     agent = state.get_agent(agent_key) or state.get_agent("default")
     if not agent.audio.greeting.is_file():
-        logger.error("[avatar-assets] greeting audio unavailable: %s", agent.audio.greeting)
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Avatar greeting audio not found.")
+        logger.error("[companion-assets] greeting audio unavailable: %s", agent.audio.greeting)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Companion greeting audio not found.")
     return FileResponse(agent.audio.greeting)
 
 

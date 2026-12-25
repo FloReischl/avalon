@@ -314,10 +314,10 @@ describe("ChatWindow", () => {
     warmUpRuntimeMock.mockResolvedValue(undefined);
     loadUiConfigMock.mockResolvedValue({
       name: "Frieda",
-      avatar: {
+      companion: {
         standard: {
           key: "standard",
-          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/companion/images/standard",
         },
         animations: [],
       },
@@ -374,7 +374,7 @@ describe("ChatWindow", () => {
     let resolveUiConfig:
       | ((config: {
           name: string;
-          avatar: {
+          companion: {
             standard: {
               key: "standard";
               url: string;
@@ -398,10 +398,10 @@ describe("ChatWindow", () => {
 
     resolveUiConfig?.({
       name: "Frieda",
-      avatar: {
+      companion: {
         standard: {
           key: "standard",
-          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/companion/images/standard",
         },
         animations: [],
       },
@@ -438,10 +438,10 @@ describe("ChatWindow", () => {
   it("uses the configured avatar name for assistant messages", async () => {
     loadUiConfigMock.mockResolvedValue({
       name: "Konfig-Frieda",
-      avatar: {
+      companion: {
         standard: {
           key: "standard",
-          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/companion/images/standard",
         },
         animations: [],
       },

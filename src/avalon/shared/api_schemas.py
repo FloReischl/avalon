@@ -33,14 +33,14 @@ class UiSpriteRegionResponse(BaseModel):
 
 
 class UiStandardImageResponse(BaseModel):
-    """Static base image of the effective avatar."""
+    """Static base image of the effective companion."""
 
     key: Literal["standard"] = "standard"
     url: str
 
 
 class UiAnimationResponse(BaseModel):
-    """One configured animation of the effective avatar."""
+    """One configured animation of the effective companion."""
 
     key: str
     category: str
@@ -48,8 +48,8 @@ class UiAnimationResponse(BaseModel):
     sprites: list[UiSpriteRegionResponse]
 
 
-class UiAvatarResponse(BaseModel):
-    """Frontend rendering configuration for the effective avatar."""
+class UiCompanionResponse(BaseModel):
+    """Frontend rendering configuration for the effective companion."""
 
     greetingAudioUrl: str
     standard: UiStandardImageResponse
@@ -62,8 +62,8 @@ class UiConfigResponse(BaseModel):
     name: str
     agentBearerToken: str
     defaultAgentKey: str
-    avatarZoom: float
-    avatar: UiAvatarResponse
+    companionZoom: float
+    companion: UiCompanionResponse
 
 
 class AgentTokenResponse(BaseModel):
@@ -113,14 +113,14 @@ class ScheduledTaskResponse(ScheduledTaskRequest):
 class UserSettingsUpdateRequest(BaseModel):
     """Request payload for updating user settings."""
 
-    avatar_zoom: float | None = Field(default=None, ge=0.5, le=1.5)
-    avatarZoom: float | None = Field(default=None, ge=0.5, le=1.5)
+    companion_zoom: float | None = Field(default=None, ge=0.5, le=1.5)
+    companionZoom: float | None = Field(default=None, ge=0.5, le=1.5)
 
     @model_validator(mode="after")
     def validate_zoom(self) -> Self:
-        zoom = self.avatar_zoom if self.avatar_zoom is not None else self.avatarZoom
+        zoom = self.companion_zoom if self.companion_zoom is not None else self.companionZoom
         if zoom is None:
-            raise ValueError("avatar_zoom or avatarZoom is required.")
+            raise ValueError("companion_zoom or companionZoom is required.")
         return self
 
 

@@ -17,5 +17,5 @@ export async function resizeCompanionWindow(
   width: number,
   height: number,
 ): Promise<void> {
-  await invoke("resize_avatar_window", { width, height });
+  await invoke("resize_companion_window", { width, height });
 }

@@ -28,7 +28,7 @@ export function listenToChatCallSelection(handler: (selection: ChatCallSelection
   return listen<ChatCallSelection | null>("chat-call-selection", (event) => handler(event.payload));
 }
 
-const COMPANION_RUNTIME_STATE_EVENT = "avatar-runtime-state";
+const COMPANION_RUNTIME_STATE_EVENT = "companion-runtime-state";
 
 export function publishCompanionRuntimeState(
   state: CompanionRuntimeState,

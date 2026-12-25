@@ -111,13 +111,13 @@ Operation ID: `list_agents_api_v1_agents_get`
 }
 ```
 
-### `GET /api/v1/assets/avatar/greeting`
+### `GET /api/v1/assets/companion/greeting`
 
-Avatar Greeting Audio
+Companion Greeting Audio
 
 Return the configured greeting audio of the requested agent.
 
-Operation ID: `avatar_greeting_audio_api_v1_assets_avatar_greeting_get`
+Operation ID: `companion_greeting_audio_api_v1_assets_companion_greeting_get`
 
 **Parameters**
 
@@ -161,13 +161,13 @@ Operation ID: `avatar_greeting_audio_api_v1_assets_avatar_greeting_get`
 }
 ```
 
-### `GET /api/v1/assets/avatar/images/{key}`
+### `GET /api/v1/assets/companion/images/{key}`
 
-Avatar Image
+Companion Image
 
-Return one configured image of the effective avatar by logical key.
+Return one configured image of the effective companion by logical key.
 
-Operation ID: `avatar_image_api_v1_assets_avatar_images__key__get`
+Operation ID: `companion_image_api_v1_assets_companion_images__key__get`
 
 **Parameters**
 
@@ -2037,7 +2037,7 @@ Operation ID: `ui_config_api_v1_ui_config_get`
 
 Update User Settings
 
-Update user settings (e.g. avatar zoom).
+Update user settings (e.g. companion zoom).
 
 Operation ID: `update_user_settings_api_v1_ui_settings_put`
 
@@ -4233,11 +4233,11 @@ Plain text to synthesize as local speech.
 
 ### `UiAnimationResponse`
 
-One configured animation of the effective avatar.
+One configured animation of the effective companion.
 
 ```json
 {
-  "description": "One configured animation of the effective avatar.",
+  "description": "One configured animation of the effective companion.",
   "properties": {
     "category": {
       "title": "Category",
@@ -4270,13 +4270,13 @@ One configured animation of the effective avatar.
 }
 ```
 
-### `UiAvatarResponse`
+### `UiCompanionResponse`
 
-Frontend rendering configuration for the effective avatar.
+Frontend rendering configuration for the effective companion.
 
 ```json
 {
-  "description": "Frontend rendering configuration for the effective avatar.",
+  "description": "Frontend rendering configuration for the effective companion.",
   "properties": {
     "animations": {
       "items": {
@@ -4298,7 +4298,7 @@ Frontend rendering configuration for the effective avatar.
     "standard",
     "animations"
   ],
-  "title": "UiAvatarResponse",
+  "title": "UiCompanionResponse",
   "type": "object"
 }
 ```
@@ -4315,11 +4315,11 @@ Configuration intentionally exposed to the frontend.
       "title": "Agentbearertoken",
       "type": "string"
     },
-    "avatar": {
-      "$ref": "#/components/schemas/UiAvatarResponse"
+    "companion": {
+      "$ref": "#/components/schemas/UiCompanionResponse"
     },
-    "avatarZoom": {
-      "title": "Avatarzoom",
+    "companionZoom": {
+      "title": "Companionzoom",
       "type": "number"
     },
     "defaultAgentKey": {
@@ -4335,8 +4335,8 @@ Configuration intentionally exposed to the frontend.
     "name",
     "agentBearerToken",
     "defaultAgentKey",
-    "avatarZoom",
-    "avatar"
+    "companionZoom",
+    "companion"
   ],
   "title": "UiConfigResponse",
   "type": "object"
@@ -4381,11 +4381,11 @@ One rectangular sprite region exposed to the frontend.
 
 ### `UiStandardImageResponse`
 
-Static base image of the effective avatar.
+Static base image of the effective companion.
 
 ```json
 {
-  "description": "Static base image of the effective avatar.",
+  "description": "Static base image of the effective companion.",
   "properties": {
     "key": {
       "const": "standard",
@@ -4414,7 +4414,7 @@ Request payload for updating user settings.
 {
   "description": "Request payload for updating user settings.",
   "properties": {
-    "avatarZoom": {
+    "companionZoom": {
       "anyOf": [
         {
           "maximum": 1.5,
@@ -4425,9 +4425,9 @@ Request payload for updating user settings.
           "type": "null"
         }
       ],
-      "title": "Avatarzoom"
+      "title": "Companionzoom"
     },
-    "avatar_zoom": {
+    "companion_zoom": {
       "anyOf": [
         {
           "maximum": 1.5,
@@ -4438,7 +4438,7 @@ Request payload for updating user settings.
           "type": "null"
         }
       ],
-      "title": "Avatar Zoom"
+      "title": "Companion Zoom"
     }
   },
   "title": "UserSettingsUpdateRequest",

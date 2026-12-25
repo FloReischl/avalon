@@ -146,7 +146,7 @@ def test_typed_api_methods_send_paths_parameters_and_models():
 
 def test_binary_stream_empty_upload_and_errors_are_preserved():
     async def handler(request):
-        if request.url.path == "/api/v1/assets/avatar/greeting":
+        if request.url.path == "/api/v1/assets/companion/greeting":
             return httpx.Response(200, content=b"audio")
         if request.url.path == "/api/v1/events":
             return httpx.Response(200, content=b"data: ping\n\n")
@@ -161,7 +161,7 @@ def test_binary_stream_empty_upload_and_errors_are_preserved():
         client = AvalonClient(agent_key="test-agent", base_url="http://example.test")
         await client.http._http.aclose()
         client.http._http = httpx.AsyncClient(transport=mock_transport(handler))
-        assert await client.api.assets.get_avatar_greeting() == b"audio"
+        assert await client.api.assets.get_companion_greeting() == b"audio"
         assert await client.api.runtime.warm_up() is None
         assert (await client.api.attachments.upload(message_id=8, file=b"x", filename="x.txt", content_type="text/plain")).id == 1
         with pytest.raises(httpx.HTTPStatusError):

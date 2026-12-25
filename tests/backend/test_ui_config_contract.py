@@ -37,7 +37,7 @@ def application(monkeypatch):
     agents = {key: agent(key) for key in ("default", "other")}
     state = SimpleNamespace(get_agent=agents.get, user_config=SimpleNamespace(name="Example", chat=SimpleNamespace(agent_key="other")))
     monkeypatch.setattr(ui, "get_avalon_state", lambda: state)
-    monkeypatch.setattr(ui, "get_user_settings", lambda: SimpleNamespace(avatar_zoom=1.0))
+    monkeypatch.setattr(ui, "get_user_settings", lambda: SimpleNamespace(companion_zoom=1.0))
     app = FastAPI()
     app.include_router(ui.router, prefix="/api/v1")
     async def repository():
@@ -57,13 +57,13 @@ def test_ui_config_uses_requested_agent_and_exposes_only_ui_data(application):
             assert "private persona" not in responses[0].text
             assert "private instructions" not in responses[0].text
             for config, key in ((default, "default"), (other, "other"), (missing, "default")):
-                avatar = config["avatar"]
+                avatar = config["companion"]
                 urls = [avatar["standard"]["url"], avatar["greetingAudioUrl"]] + [a["spriteSetUrl"] for a in avatar["animations"]]
                 for url in urls:
                     assert parse_qs(urlsplit(url).query)["agent_key"] == [key]
                 assert any(a["category"] == "custom" for a in avatar["animations"])
-            assert default["avatar"]["standard"]["url"] == missing["avatar"]["standard"]["url"]
-            assert default["avatar"]["standard"]["url"] != other["avatar"]["standard"]["url"]
+            assert default["companion"]["standard"]["url"] == missing["companion"]["standard"]["url"]
+            assert default["companion"]["standard"]["url"] != other["companion"]["standard"]["url"]
     asyncio.run(verify())
 
 

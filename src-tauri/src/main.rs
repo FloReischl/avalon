@@ -40,7 +40,7 @@ fn set_window_input_regions(
 }
 
 #[tauri::command]
-fn resize_avatar_window(
+fn resize_companion_window(
     window: tauri::WebviewWindow,
     width: f64,
     height: f64,
@@ -148,7 +148,7 @@ fn main() {
             get_backend_snapshot,
             get_backend_url,
             set_window_input_regions,
-            resize_avatar_window,
+            resize_companion_window,
             show_chat_window,
             show_confirmation_window,
             hide_confirmation_window,

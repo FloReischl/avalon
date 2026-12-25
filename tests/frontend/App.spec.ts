@@ -215,12 +215,12 @@ describe("App", () => {
     setWindowInputRegionsMock.mockResolvedValue(undefined);
     loadUiConfigMock.mockResolvedValue({
       name: "Frieda",
-      avatar: {
+      companion: {
         greetingAudioUrl:
-          "http://192.168.178.60:8095/api/v1/assets/avatar/greeting",
+          "http://192.168.178.60:8095/api/v1/assets/companion/greeting",
         standard: {
           key: "standard",
-          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/companion/images/standard",
         },
         animations: [],
       },
@@ -329,7 +329,7 @@ describe("App", () => {
       expect.any(Function),
     );
     expect(listenToBrokerEventMock).toHaveBeenCalledWith(
-      "avatar_changed",
+      "companion_changed",
       expect.any(Function),
     );
     expect(startEventBrokerMock).toHaveBeenCalledTimes(1);
@@ -370,7 +370,7 @@ describe("App", () => {
 
     expect(loadUiConfigMock).toHaveBeenCalledTimes(1);
     expect(wrapper.get('[data-testid="avatar"]').attributes("src")).toBe(
-      "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
+      "http://192.168.178.60:8095/api/v1/assets/companion/images/standard",
     );
     expect(wrapper.get('[data-testid="avatar"]').attributes("alt")).toBe(
       "Frieda",
@@ -387,7 +387,7 @@ describe("App", () => {
     });
     getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
     loadCompanionConfigMock.mockResolvedValue({
-      name: "Other", avatar: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "other.png" }, animations: [] },
+      name: "Other", companion: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "other.png" }, animations: [] },
     });
     const wrapper = mount(App);
     await flushPromises();
@@ -419,7 +419,7 @@ describe("App", () => {
       await wrapper.get('[data-testid="avatar-call"]').trigger("click");
       await flushPromises();
       expect(audioMock).not.toHaveBeenCalled();
-      finishLoad?.({ name: "Other", avatar: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
+      finishLoad?.({ name: "Other", companion: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
       await flushPromises();
       expect(audioMock).toHaveBeenCalledWith("other.wav");
     } finally {
@@ -435,7 +435,7 @@ describe("App", () => {
     listenToCompanionRuntimeStateMock.mockImplementation(async (handler) => { updateState = handler; return () => {}; });
     getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: [] });
     requestRuntimeWarmUpMock.mockReturnValue(new Promise(() => {}));
-    loadCompanionConfigMock.mockResolvedValue({ name: "Other", avatar: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
+    loadCompanionConfigMock.mockResolvedValue({ name: "Other", companion: { greetingAudioUrl: "other.wav", standard: { key: "standard", url: "other.png" }, animations: [] } });
     const wrapper = mount(App);
     await flushPromises();
     await wrapper.get('[data-testid="avatar-call"]').trigger("click");
@@ -453,18 +453,18 @@ describe("App", () => {
   it("reloads the avatar configuration after an avatar broker notification", async () => {
     let onAvatarChanged: (() => void) | undefined;
     listenToBrokerEventMock.mockImplementation(async (event, handler) => {
-      if (event === "avatar_changed") onAvatarChanged = handler;
+      if (event === "companion_changed") onAvatarChanged = handler;
       return () => {};
     });
     getBackendSnapshotMock.mockResolvedValue({ status: "ready", logs: ["Backend ready"] });
     loadUiConfigMock
       .mockResolvedValueOnce({
         name: "Frieda",
-        avatar: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "first.png" }, animations: [] },
+        companion: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "first.png" }, animations: [] },
       })
       .mockResolvedValueOnce({
         name: "Josie",
-        avatar: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "second.png" }, animations: [] },
+        companion: { greetingAudioUrl: "greeting.wav", standard: { key: "standard", url: "second.png" }, animations: [] },
       });
 
     const wrapper = mount(App);
@@ -484,7 +484,7 @@ describe("App", () => {
 
     let resolveUiConfig: ((config: {
       name: string;
-      avatar: {
+      companion: {
         greetingAudioUrl: string;
         standard: { key: "standard"; url: string };
         animations: never[];
@@ -506,7 +506,7 @@ describe("App", () => {
 
     resolveUiConfig?.({
       name: "Frieda",
-      avatar: {
+      companion: {
         greetingAudioUrl: "greeting.wav",
         standard: { key: "standard", url: "standard.png" },
         animations: [],
@@ -531,7 +531,7 @@ describe("App", () => {
     );
     loadUiConfigMock.mockResolvedValue({
       name: "Frieda",
-      avatar: {
+      companion: {
         standard: { key: "standard", url: "standard.png" },
         animations: [
           {
@@ -1309,7 +1309,7 @@ describe("App", () => {
 
       expect(audioMock).toHaveBeenCalledTimes(1);
       expect(audioMock).toHaveBeenCalledWith(
-        "http://192.168.178.60:8095/api/v1/assets/avatar/greeting",
+        "http://192.168.178.60:8095/api/v1/assets/companion/greeting",
       );
       expect(playMock).toHaveBeenCalledTimes(1);
     } finally {
@@ -1325,13 +1325,13 @@ describe("App", () => {
     });
     loadUiConfigMock.mockResolvedValue({
       name: "Frieda",
-      avatarZoom: 1.25,
-      avatar: {
+      companionZoom: 1.25,
+      companion: {
         greetingAudioUrl:
-          "http://192.168.178.60:8095/api/v1/assets/avatar/greeting",
+          "http://192.168.178.60:8095/api/v1/assets/companion/greeting",
         standard: {
           key: "standard",
-          url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
+          url: "http://192.168.178.60:8095/api/v1/assets/companion/images/standard",
         },
         animations: [],
       },

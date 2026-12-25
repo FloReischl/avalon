@@ -47,8 +47,8 @@ test.beforeEach(async ({ page }) => {
       body: JSON.stringify({
         name: "Frieda",
         agentBearerToken: "test-token",
-        avatarZoom: 1,
-        avatar: {
+        companionZoom: 1,
+        companion: {
           greetingAudioUrl: "/greeting.wav",
           standard: { key: "standard", url: "/avatar/standard.png" },
           animations: [{
@@ -97,7 +97,7 @@ test("first and second thinking transitions render only decoded thinking sprite 
   for (let turn = 0; turn < 2; turn += 1) {
     await page.evaluate(() => {
       (window as Window & { __emitTauriEvent(event: string, payload: unknown): void })
-        .__emitTauriEvent("avatar-runtime-state", { state: "thinking", backendPending: true });
+        .__emitTauriEvent("companion-runtime-state", { state: "thinking", backendPending: true });
     });
     await expect(avatar).toHaveAttribute("data-avatar-state", "thinking");
     // `naturalWidth` becomes non-zero only after the browser has decoded the
@@ -109,7 +109,7 @@ test("first and second thinking transitions render only decoded thinking sprite 
 
     await page.evaluate(() => {
       (window as Window & { __emitTauriEvent(event: string, payload: unknown): void })
-        .__emitTauriEvent("avatar-runtime-state", { state: "standard", backendPending: false });
+        .__emitTauriEvent("companion-runtime-state", { state: "standard", backendPending: false });
     });
     await expect(avatar).toHaveAttribute("data-avatar-state", "standard");
   }

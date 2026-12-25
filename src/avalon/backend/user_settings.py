@@ -1,4 +1,4 @@
-"""Editable per-user Avalon user settings (e.g. avatar zoom)."""
+"""Editable per-user Avalon user settings (e.g. companion zoom)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def _resolve_default_portrait() -> Path | None:
 class UserSettings(BaseModel):
     """Validated user settings."""
 
-    avatar_zoom: float = Field(default=1.0, ge=0.5, le=1.5)
+    companion_zoom: float = Field(default=1.0, ge=0.5, le=1.5)
     user_portrait: Path | None = None
 
     @field_validator("user_portrait", mode="after")
@@ -50,7 +50,7 @@ def load_user_settings(path: Path = USER_SETTINGS_PATH) -> UserSettings:
     fallback_portrait = _resolve_default_portrait()
 
     if not path.is_file():
-        return UserSettings(avatar_zoom=1.0, user_portrait=fallback_portrait)
+        return UserSettings(companion_zoom=1.0, user_portrait=fallback_portrait)
 
     try:
         raw = path.read_text(encoding="utf-8")
@@ -60,19 +60,19 @@ def load_user_settings(path: Path = USER_SETTINGS_PATH) -> UserSettings:
         sys.exit(1)
 
     if data is None:
-        return UserSettings(avatar_zoom=1.0, user_portrait=fallback_portrait)
+        return UserSettings(companion_zoom=1.0, user_portrait=fallback_portrait)
 
     if not isinstance(data, dict):
         logger.error("Error: user settings file %s must contain a mapping.", path)
         sys.exit(1)
 
-    zoom_val = data.get("avatar_zoom", 1.0)
+    zoom_val = data.get("companion_zoom", 1.0)
     if zoom_val is None:
         zoom_val = 1.0
 
     if not isinstance(zoom_val, (int, float)) or isinstance(zoom_val, bool):
         logger.error(
-            "Error: avatar_zoom in %s must be a number between 0.5 and 1.5, got %r",
+            "Error: companion_zoom in %s must be a number between 0.5 and 1.5, got %r",
             path,
             zoom_val,
         )
@@ -81,7 +81,7 @@ def load_user_settings(path: Path = USER_SETTINGS_PATH) -> UserSettings:
     zoom = float(zoom_val)
     if not (0.5 <= zoom <= 1.5):
         logger.error(
-            "Error: avatar_zoom in %s must be between 0.5 and 1.5, got %s",
+            "Error: companion_zoom in %s must be between 0.5 and 1.5, got %s",
             path,
             zoom,
         )
@@ -100,18 +100,18 @@ def load_user_settings(path: Path = USER_SETTINGS_PATH) -> UserSettings:
     else:
         user_portrait = _resolve_runtime_path(Path(user_portrait_val))
 
-    return UserSettings(avatar_zoom=zoom, user_portrait=user_portrait)
+    return UserSettings(companion_zoom=zoom, user_portrait=user_portrait)
 
 
 def save_user_settings(
-    avatar_zoom: float,
+    companion_zoom: float,
     path: Path | None = None,
     user_portrait: Path | str | None = None,
 ) -> UserSettings:
-    """Persist avatar_zoom while preserving other existing user settings."""
+    """Persist companion_zoom while preserving other existing user settings."""
     target_path = path if path is not None else USER_SETTINGS_PATH
-    if not (0.5 <= avatar_zoom <= 1.5):
-        raise ValueError(f"avatar_zoom must be between 0.5 and 1.5, got {avatar_zoom}")
+    if not (0.5 <= companion_zoom <= 1.5):
+        raise ValueError(f"companion_zoom must be between 0.5 and 1.5, got {companion_zoom}")
 
     extra = {}
     if target_path.is_file():
@@ -122,7 +122,7 @@ def save_user_settings(
                 raise ValueError(f"User settings file {target_path} must contain a mapping.")
             extra = dict(data)
 
-    extra["avatar_zoom"] = float(avatar_zoom)
+    extra["companion_zoom"] = float(companion_zoom)
     if user_portrait is not None:
         extra["user_portrait"] = str(user_portrait)
 

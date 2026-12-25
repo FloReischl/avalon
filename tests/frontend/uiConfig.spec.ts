@@ -21,12 +21,12 @@ vi.mock("../../frontend/src/services/backend", () => ({
 const uiConfigResponse = {
   name: "Frieda",
   agentBearerToken: "test-token",
-  avatar: {
+  companion: {
     greetingAudioUrl:
-      "http://192.168.178.60:8095/api/v1/assets/avatar/greeting",
+      "http://192.168.178.60:8095/api/v1/assets/companion/greeting",
     standard: {
       key: "standard" as const,
-      url: "http://192.168.178.60:8095/api/v1/assets/avatar/images/standard",
+      url: "http://192.168.178.60:8095/api/v1/assets/companion/images/standard",
     },
     animations: [],
   },

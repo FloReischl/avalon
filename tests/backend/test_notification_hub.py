@@ -40,7 +40,7 @@ def test_notification_hub_initializes_and_routes_all_producers() -> None:
             assert await anext(stream) == 'event: workflow_execution\ndata: {}\n\n'
             assert await anext(stream) == 'event: chats_changed\ndata: {}\n\n'
             assert await anext(stream) == 'event: audio_call_status_changed\ndata: {}\n\n'
-            assert await anext(stream) == 'event: avatar_changed\ndata: {}\n\n'
+            assert await anext(stream) == 'event: companion_changed\ndata: {}\n\n'
 
             authorization_event = await _next_after_ready(
                 stream,
@@ -70,7 +70,7 @@ def test_notification_hub_initializes_and_routes_all_producers() -> None:
             )
             assert chat_event == 'event: chats_changed\ndata: {}\n\n'
             assert audio_call_event == 'event: audio_call_status_changed\ndata: {}\n\n'
-            assert companion_event == 'event: avatar_changed\ndata: {}\n\n'
+            assert companion_event == 'event: companion_changed\ndata: {}\n\n'
         finally:
             await stream.aclose()
 

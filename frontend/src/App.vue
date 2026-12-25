@@ -136,12 +136,12 @@ const isDialogConnecting = ref(false);
 const isDialogSpeaking = ref(false);
 const isDialogThinking = ref(false);
 
-const activeAnimation = computed(() => uiConfig.value?.avatar.animations.find(
+const activeAnimation = computed(() => uiConfig.value?.companion.animations.find(
   (animation) => animation.key === companionRuntimeState.value.state,
 ));
 
 const avatarUrl = computed(() => activeAnimation.value?.spriteSetUrl
-  ?? uiConfig.value?.avatar.standard.url ?? "");
+  ?? uiConfig.value?.companion.standard.url ?? "");
 
 const activeSprite = computed(() => {
   const sprites = activeAnimation.value?.sprites;
@@ -292,7 +292,7 @@ async function changeAvatarScale(delta: number) {
     const response = await fetch(`${BACKEND_BASE_URL}/api/v1/ui/settings`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ avatarZoom: nextScale / 100 }),
+      body: JSON.stringify({ companionZoom: nextScale / 100 }),
     });
 
     if (!response.ok) {
@@ -343,8 +343,8 @@ async function initializeUiConfig() {
   try {
     const config = await loadUiConfig();
     if (request === companionRequest) uiConfig.value = config;
-    if (config.avatarZoom !== undefined) {
-      avatarScalePercent.value = Math.round(config.avatarZoom * 100);
+    if (config.companionZoom !== undefined) {
+      avatarScalePercent.value = Math.round(config.companionZoom * 100);
     }
     if (request === companionRequest) void updateCompanionTitle("default", request);
 
@@ -391,7 +391,7 @@ async function playDialogGreeting() {
     await pending;
   } while (pending !== companionLoading);
   if (companionLoadFailed || !isDialogActive.value) return;
-  const greetingUrl = uiConfig.value?.avatar.greetingAudioUrl;
+  const greetingUrl = uiConfig.value?.companion.greetingAudioUrl;
   if (!greetingUrl) {
     console.error("[companion-call] greeting audio URL unavailable");
     return;
@@ -996,7 +996,7 @@ onMounted(async () => {
   }
 
   try {
-    const unlisten = await listenToBrokerEvent("avatar_changed", () => {
+    const unlisten = await listenToBrokerEvent("companion_changed", () => {
       void reloadAvatarConfig();
     });
     if (isUnmounted) {

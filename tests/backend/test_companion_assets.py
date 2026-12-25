@@ -27,14 +27,14 @@ def test_assets_follow_requested_agent_and_unknown_agent_uses_default(tmp_path, 
     async def verify():
         for key in ("default", "other", "missing"):
             expected = key if key in agents else "default"
-            image = await assets.avatar_image("standard", agent_key=key)
-            sprite = await assets.avatar_image("thinking", agent_key=key)
-            greeting = await assets.avatar_greeting_audio(agent_key=key)
+            image = await assets.companion_image("standard", agent_key=key)
+            sprite = await assets.companion_image("thinking", agent_key=key)
+            greeting = await assets.companion_greeting_audio(agent_key=key)
             assert image.path.read_bytes() == f"image-{expected}".encode()
             assert sprite.path.read_bytes() == f"sprite-{expected}".encode()
             assert greeting.path.read_bytes() == f"greeting-{expected}".encode()
         with pytest.raises(HTTPException) as error:
-            await assets.avatar_image("unknown")
+            await assets.companion_image("unknown")
         assert error.value.status_code == 404
 
     asyncio.run(verify())

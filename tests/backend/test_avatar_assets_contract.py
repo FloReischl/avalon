@@ -46,22 +46,28 @@ def test_image_and_greeting_follow_agent(environment, key):
     app, agents = environment
     expected = key if key in agents else "default"
     for path, content in (("images/standard", f"image-{expected}"), ("images/thinking", f"sprite-{expected}"), ("greeting", f"greeting-{expected}")):
-        response = request(app, f"/api/v1/assets/avatar/{path}", {"agent_key": key})
+        response = request(app, f"/api/v1/assets/companion/{path}", {"agent_key": key})
         assert response.status_code == 200
         assert response.content == content.encode()
 
 
 def test_unknown_image_is_not_found(environment):
     app, _ = environment
-    assert request(app, "/api/v1/assets/avatar/images/unknown").status_code == 404
+    assert request(app, "/api/v1/assets/companion/images/unknown").status_code == 404
+
+
+def test_old_avatar_asset_routes_are_not_available(environment):
+    app, _ = environment
+    assert request(app, "/api/v1/assets/avatar/images/standard").status_code == 404
+    assert request(app, "/api/v1/assets/avatar/greeting").status_code == 404
 
 
 def test_path_like_image_key_cannot_access_files(environment):
     app, _ = environment
-    assert request(app, "/api/v1/assets/avatar/images/%2e%2e%2fsecret").status_code == 404
+    assert request(app, "/api/v1/assets/companion/images/%2e%2e%2fsecret").status_code == 404
 
 
 def test_missing_greeting_returns_not_found(environment):
     app, agents = environment
     agents["default"].audio.greeting.unlink()
-    assert request(app, "/api/v1/assets/avatar/greeting").status_code == 404
+    assert request(app, "/api/v1/assets/companion/greeting").status_code == 404

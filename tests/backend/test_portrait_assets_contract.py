@@ -52,7 +52,7 @@ def portrait_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     user_portrait_file = tmp_path / "custom-user-portrait.png"
     user_portrait_file.write_bytes(b"USER_PORTRAIT_DATA")
 
-    mock_user_settings = UserSettings(avatar_zoom=1.0, user_portrait=user_portrait_file)
+    mock_user_settings = UserSettings(companion_zoom=1.0, user_portrait=user_portrait_file)
     monkeypatch.setattr(user_settings_module, "_user_settings", mock_user_settings)
 
     agent_portrait_file = tmp_path / "hedwig.png"
@@ -108,7 +108,7 @@ def test_user_portrait_falls_back_when_file_missing(
     portrait_environment, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     non_existent = portrait_environment["tmp_path"] / "non-existent-user.png"
-    mock_settings = UserSettings(avatar_zoom=1.0, user_portrait=non_existent)
+    mock_settings = UserSettings(companion_zoom=1.0, user_portrait=non_existent)
     monkeypatch.setattr(user_settings_module, "_user_settings", mock_settings)
 
     with caplog.at_level(logging.WARNING):
@@ -123,7 +123,7 @@ def test_user_portrait_falls_back_when_file_missing(
 def test_user_portrait_falls_back_when_portrait_is_none(
     portrait_environment, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    mock_settings = UserSettings(avatar_zoom=1.0, user_portrait=None)
+    mock_settings = UserSettings(companion_zoom=1.0, user_portrait=None)
     monkeypatch.setattr(user_settings_module, "_user_settings", mock_settings)
 
     with caplog.at_level(logging.WARNING):

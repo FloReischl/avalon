@@ -1483,7 +1483,7 @@
         "type": "object"
       },
       "UiAnimationResponse": {
-        "description": "One configured animation of the effective avatar.",
+        "description": "One configured animation of the effective companion.",
         "properties": {
           "category": {
             "title": "Category",
@@ -1514,8 +1514,8 @@
         "title": "UiAnimationResponse",
         "type": "object"
       },
-      "UiAvatarResponse": {
-        "description": "Frontend rendering configuration for the effective avatar.",
+      "UiCompanionResponse": {
+        "description": "Frontend rendering configuration for the effective companion.",
         "properties": {
           "animations": {
             "items": {
@@ -1537,7 +1537,7 @@
           "standard",
           "animations"
         ],
-        "title": "UiAvatarResponse",
+        "title": "UiCompanionResponse",
         "type": "object"
       },
       "UiConfigResponse": {
@@ -1547,11 +1547,11 @@
             "title": "Agentbearertoken",
             "type": "string"
           },
-          "avatar": {
-            "$ref": "#/components/schemas/UiAvatarResponse"
+          "companion": {
+            "$ref": "#/components/schemas/UiCompanionResponse"
           },
-          "avatarZoom": {
-            "title": "Avatarzoom",
+          "companionZoom": {
+            "title": "Companionzoom",
             "type": "number"
           },
           "defaultAgentKey": {
@@ -1567,8 +1567,8 @@
           "name",
           "agentBearerToken",
           "defaultAgentKey",
-          "avatarZoom",
-          "avatar"
+          "companionZoom",
+          "companion"
         ],
         "title": "UiConfigResponse",
         "type": "object"
@@ -1603,7 +1603,7 @@
         "type": "object"
       },
       "UiStandardImageResponse": {
-        "description": "Static base image of the effective avatar.",
+        "description": "Static base image of the effective companion.",
         "properties": {
           "key": {
             "const": "standard",
@@ -1625,7 +1625,7 @@
       "UserSettingsUpdateRequest": {
         "description": "Request payload for updating user settings.",
         "properties": {
-          "avatarZoom": {
+          "companionZoom": {
             "anyOf": [
               {
                 "maximum": 1.5,
@@ -1636,9 +1636,9 @@
                 "type": "null"
               }
             ],
-            "title": "Avatarzoom"
+            "title": "Companionzoom"
           },
-          "avatar_zoom": {
+          "companion_zoom": {
             "anyOf": [
               {
                 "maximum": 1.5,
@@ -1649,7 +1649,7 @@
                 "type": "null"
               }
             ],
-            "title": "Avatar Zoom"
+            "title": "Companion Zoom"
           }
         },
         "title": "UserSettingsUpdateRequest",
@@ -1936,10 +1936,10 @@
         ]
       }
     },
-    "/api/v1/assets/avatar/greeting": {
+    "/api/v1/assets/companion/greeting": {
       "get": {
         "description": "Return the configured greeting audio of the requested agent.",
-        "operationId": "avatar_greeting_audio_api_v1_assets_avatar_greeting_get",
+        "operationId": "companion_greeting_audio_api_v1_assets_companion_greeting_get",
         "parameters": [
           {
             "in": "query",
@@ -1972,16 +1972,16 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Avatar Greeting Audio",
+        "summary": "Companion Greeting Audio",
         "tags": [
           "assets"
         ]
       }
     },
-    "/api/v1/assets/avatar/images/{key}": {
+    "/api/v1/assets/companion/images/{key}": {
       "get": {
-        "description": "Return one configured image of the effective avatar by logical key.",
-        "operationId": "avatar_image_api_v1_assets_avatar_images__key__get",
+        "description": "Return one configured image of the effective companion by logical key.",
+        "operationId": "companion_image_api_v1_assets_companion_images__key__get",
         "parameters": [
           {
             "in": "path",
@@ -2023,7 +2023,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Avatar Image",
+        "summary": "Companion Image",
         "tags": [
           "assets"
         ]
@@ -3540,7 +3540,7 @@
     },
     "/api/v1/ui/settings": {
       "put": {
-        "description": "Update user settings (e.g. avatar zoom).",
+        "description": "Update user settings (e.g. companion zoom).",
         "operationId": "update_user_settings_api_v1_ui_settings_put",
         "requestBody": {
           "content": {
